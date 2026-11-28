@@ -12,6 +12,7 @@ import {
   chooseSegmentState,
   interpretLessonReply,
   labelsFromIds,
+  lastSeenFromAttempts,
   lessonQueueNext,
   stateFromServer,
   type ServerProgress,
@@ -171,5 +172,37 @@ describe('lessonQueueNext', () => {
 
   it('refused: drop at once so the queue is never blocked', () => {
     expect(lessonQueueNext(0, 'refused')).toEqual({ action: 'drop', why: 'refused' });
+  });
+});
+
+describe('lastSeenFromAttempts (S23, D-55(4))', () => {
+  const versions = [
+    { id: 'id-a', label: 'a' },
+    { id: 'id-b', label: 'b' },
+  ];
+
+  it('gives each version label its latest attempt time', () => {
+    const rows = [
+      { video_version_id: 'id-a', created_at: '2026-11-28T10:00:00Z' },
+      { video_version_id: 'id-a', created_at: '2026-11-28T12:00:00Z' },
+      { video_version_id: 'id-b', created_at: '2026-11-28T11:00:00Z' },
+    ];
+    expect(lastSeenFromAttempts(rows, versions)).toEqual({
+      a: Date.parse('2026-11-28T12:00:00Z'),
+      b: Date.parse('2026-11-28T11:00:00Z'),
+    });
+  });
+
+  it('skips worked-example tries, unknown versions and bad times', () => {
+    const rows = [
+      { video_version_id: null, created_at: '2026-11-28T10:00:00Z' },
+      { video_version_id: 'id-x', created_at: '2026-11-28T10:00:00Z' },
+      { video_version_id: 'id-b', created_at: 'not a time' },
+    ];
+    expect(lastSeenFromAttempts(rows, versions)).toEqual({});
+  });
+
+  it('no attempts: no times', () => {
+    expect(lastSeenFromAttempts([], versions)).toEqual({});
   });
 });

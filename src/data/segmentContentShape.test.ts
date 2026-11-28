@@ -56,9 +56,36 @@ describe('toTopicContent', () => {
   });
 
   it('reads the worked example as an object, a list or nothing', () => {
-    expect(t.segments['1A']?.workedExample).toBe('Worked 1A');
-    expect(t.segments['1B']?.workedExample).toBe('From a list');
+    expect(t.segments['1A']?.workedExample).toEqual({ text: 'Worked 1A', photoUrl: null });
+    expect(t.segments['1B']?.workedExample).toEqual({ text: 'From a list', photoUrl: null });
     expect(t.segments.OV?.workedExample).toBeNull();
+  });
+
+  it('keeps a worked-example photo only when it is a web address (S23)', () => {
+    const photo = (image_url: unknown) =>
+      toTopicContent({ ...row, segments: [segment('1A', 1, { worked_examples: { body: 'W', image_url } })] }).segments['1A']
+        ?.workedExample?.photoUrl;
+    expect(photo('https://media.example/1A.jpg')).toBe('https://media.example/1A.jpg');
+    expect(photo(' https://media.example/1A.jpg ')).toBe('https://media.example/1A.jpg');
+    expect(photo(null)).toBeNull();
+    expect(photo('')).toBeNull();
+    expect(photo('file:///sdcard/x.jpg')).toBeNull();
+  });
+
+  it('reads the reference reasoning for each question, empty when missing (S23)', () => {
+    const one = toTopicContent({
+      ...row,
+      segments: [
+        segment('1A', 1, {
+          check_items: [
+            { id: 'q1', try_number: 1, question: 'Q1', tap_options: [], tap_correct: [], reason_options: [], reference_reasoning: 'Because.' },
+            { id: 'q2', try_number: 2, question: 'Q2', tap_options: [], tap_correct: [], reason_options: [], reference_reasoning: null },
+          ],
+        }),
+      ],
+    });
+    expect(one.segments['1A']?.checkItems.map((i) => i.referenceReasoning)).toEqual(['Because.', '']);
+    expect(t.segments['1A']?.checkItems[0]?.referenceReasoning).toBe('');
   });
 
   it('keeps one correct-tap flag per tap option, in order (D-56)', () => {

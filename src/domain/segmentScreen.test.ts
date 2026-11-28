@@ -59,6 +59,18 @@ describe('planTry', () => {
     expect(planTry(state, versions, [])).toEqual({ kind: 'video', tryNumber: 1, label: 'b' });
   });
 
+  it('a later round with every version seen and no match picks the one seen longest ago (D-55(4), S23)', () => {
+    const state = trying({ status: 'moved_on', round: 2, triesUsed: 0, versionsSeen: ['a', 'b'], lastCodes: [] });
+    expect(planTry(state, versions, [], { a: 2000, b: 1000 })).toEqual({ kind: 'video', tryNumber: 1, label: 'b' });
+    expect(planTry(state, versions, [], { a: 1000, b: 2000 })).toEqual({ kind: 'video', tryNumber: 1, label: 'a' });
+  });
+
+  it('last-seen times never change round 1 or tries 2 and 3', () => {
+    expect(planTry(trying(), versions, [], { a: 1, b: 2 })).toEqual({ kind: 'video', tryNumber: 1, label: 'a' });
+    const t2 = trying({ triesUsed: 1, versionsSeen: ['a'], lastCodes: [] });
+    expect(planTry(t2, versions, [], { a: 1 })).toEqual({ kind: 'video', tryNumber: 2, label: 'b' });
+  });
+
   it('an ended or away round shows the end, not a question', () => {
     expect(planTry(trying({ phase: 'ended', status: 'complete' }), versions, [])).toEqual({ kind: 'ended' });
     expect(planTry(trying({ phase: 'away', status: 'moved_on' }), versions, [])).toEqual({ kind: 'ended' });
