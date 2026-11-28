@@ -1,8 +1,12 @@
 # ATLAS V1 status
 
-Last updated: 28 November 2026, team with Bright (S20). Sprint mode is on (D-30).
+Last updated: 28 November 2026, team with Bright (S21). Sprint mode is on (D-30).
 
 ## Current session
+
+S21, segment screen part 1, on `feat/S21-segment-screen` (cut from `feat/S20-attempts-data`). D-55. Tests first (`9efe067`): `src/domain/segmentScreen.ts` (version for each try from routing.ts, question for exactly that try, "Part n of 5", answer draft with changed answer and time taken), 32 tests at 100%. Content for the screen read without accepted answers and kept on the phone (`src/data/segmentContentShape.ts`, `segmentContent.ts`). `YourTurn` (Caveat heading, typing first, "Choose an answer instead" with 3 pills, Next) and `app/(lessons)/segment/[id].tsx` (header P10, board with the routed version, "Watch again" keeps the answer, worked-example card, placeholders for S22 and S23). `npm run try:segment` as TEST-P1: 21 of 21 PASS. Typecheck, lint, test (1015) pass, Android bundle builds. **Not proven: video to question on both phones** (`docs/test-script.md` "B6 segment screen", BL-8). Next: S22.
+
+## Earlier
 
 S20, segment progress and attempt saving, on `feat/S20-attempts-data` (cut from `main`, which Bright fast-forwarded to the S19 merge). D-54. Tests first (`42e04e4`): `src/domain/attempt.ts` (save-attempt input, server verdict rule), `src/domain/segmentSync.ts` (server row to reducer state, phone or server copy, queue keep or drop), `src/data/segmentEngine.ts` (reducer effects to repository calls, fake repository); all 100% covered. Migration `20261128120000_attempts_rounds.sql` on atlas-dev: rounds, `check_results`, no direct pupil inserts on attempts, consent on lesson writes (BL-15), the tries rule with rounds in SQL, `start_segment_round`. Edge Functions save-attempt (the only attempt writer, idempotent by the phone-made id) and raise-flag (stalled, borderline) deployed; ai-check keeps its result per attempt id. Phone: lesson write queue, segment repository, `useSegment`. `npm run try:attempt` 39 of 39 PASS, RLS 202 of 202, `try:check` and `test:signin` pass. Typecheck, lint, test (963) pass, Android bundle builds. BL-14 and BL-15 closed. **Not proven: on a phone** (no screen uses `useSegment` until S21). Next: S21.
 

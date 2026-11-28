@@ -1,0 +1,108 @@
+import { z } from 'zod';
+
+/**
+ * The lesson content query and its parser (runbook S21), with no phone
+ * imports, so scripts can run the same query from Node.
+ *
+ * The accepted answers are never read (D-55): the server judges answers
+ * (D-29), and the phone only shows the question and its options.
+ */
+export const LESSON_CONTENT_SELECT =
+  'code, title, subject, class_level, content_version, segments (code, title, sort_order, ' +
+  'video_versions (label, misconception_tags, interest_tags), ' +
+  'check_items (id, try_number, question, tap_options, reason_options), ' +
+  'worked_examples (body))';
+
+const reasonOption = z.object({ text: z.string(), code: z.string().nullable().optional() });
+
+const rowSchema = z.object({
+  code: z.string(),
+  title: z.string(),
+  subject: z.string(),
+  class_level: z.string(),
+  content_version: z.string().nullable(),
+  segments: z.array(
+    z.object({
+      code: z.string(),
+      title: z.string(),
+      sort_order: z.number(),
+      video_versions: z.array(
+        z.object({ label: z.string(), misconception_tags: z.array(z.string()), interest_tags: z.array(z.string()) }),
+      ),
+      check_items: z.array(
+        z.object({
+          id: z.string(),
+          try_number: z.number().int(),
+          question: z.string(),
+          tap_options: z.array(z.string()),
+          reason_options: z.array(reasonOption),
+        }),
+      ),
+      // One-to-one (segment_id is unique), so PostgREST gives an object; an array is accepted too.
+      worked_examples: z.union([z.object({ body: z.string() }), z.array(z.object({ body: z.string() })), z.null()]),
+    }),
+  ),
+});
+
+export type SegmentCheckItem = {
+  id: string;
+  tryNumber: number;
+  question: string;
+  tapOptions: string[];
+  reasonOptions: { text: string; code: string | null }[];
+};
+
+export type SegmentContent = {
+  code: string;
+  title: string;
+  versions: { label: string; misconceptionTags: string[]; interestTags: string[] }[];
+  checkItems: SegmentCheckItem[];
+  workedExample: string | null;
+};
+
+export type TopicContent = {
+  topicCode: string;
+  title: string;
+  subject: string;
+  classLevel: string;
+  contentVersion: string | null;
+  /** Every segment code in lesson order, the overview included. */
+  segmentCodes: string[];
+  segments: Record<string, SegmentContent>;
+};
+
+/** Pure: the database row as TopicContent. Throws when the row does not have the expected shape. */
+export function toTopicContent(row: unknown): TopicContent {
+  const r = rowSchema.parse(row);
+  const ordered = [...r.segments].sort((a, b) => a.sort_order - b.sort_order);
+  const segments: Record<string, SegmentContent> = {};
+  for (const s of ordered) {
+    const worked = Array.isArray(s.worked_examples) ? s.worked_examples[0] : s.worked_examples;
+    segments[s.code] = {
+      code: s.code,
+      title: s.title,
+      versions: [...s.video_versions]
+        .sort((a, b) => a.label.localeCompare(b.label))
+        .map((v) => ({ label: v.label, misconceptionTags: v.misconception_tags, interestTags: v.interest_tags })),
+      checkItems: [...s.check_items]
+        .sort((a, b) => a.try_number - b.try_number)
+        .map((i) => ({
+          id: i.id,
+          tryNumber: i.try_number,
+          question: i.question,
+          tapOptions: i.tap_options,
+          reasonOptions: i.reason_options.map((o) => ({ text: o.text, code: o.code ?? null })),
+        })),
+      workedExample: worked?.body ?? null,
+    };
+  }
+  return {
+    topicCode: r.code,
+    title: r.title,
+    subject: r.subject,
+    classLevel: r.class_level,
+    contentVersion: r.content_version,
+    segmentCodes: ordered.map((s) => s.code),
+    segments,
+  };
+}

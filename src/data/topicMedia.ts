@@ -1,7 +1,7 @@
 import type { TopicMedia } from '@/domain/videoPlan';
 
 import { OfflineError, withTimeout } from './pupilAuth';
-import { readManifest } from './videoCache';
+import { isTopicReady, readManifest } from './videoCache';
 import { supabase } from './supabase';
 
 type Row = {
@@ -93,4 +93,20 @@ export async function loadTopicMedia(topicCode: string): Promise<TopicMediaResul
     const manifest = await readManifest(topicCode);
     return manifest ? { kind: 'ok', media: manifest.media } : { kind: 'offline' };
   }
+}
+
+export type TopicPlayResult = { kind: 'ok'; media: TopicMedia; ready: boolean } | { kind: 'missing' } | { kind: 'offline' };
+
+/** The topic's media and whether every file is on the phone (D-46: at whatever quality was downloaded). */
+export async function loadTopicForPlay(topicCode: string): Promise<TopicPlayResult> {
+  const result = await loadTopicMedia(topicCode);
+  if (result.kind !== 'ok') return result;
+  let ready = false;
+  try {
+    ready = await isTopicReady(result.media);
+  } catch (e) {
+    // Not ready is the safe answer: the download screen checks every file again.
+    console.warn('isTopicReady failed', e);
+  }
+  return { kind: 'ok', media: result.media, ready };
 }

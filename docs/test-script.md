@@ -189,3 +189,32 @@ Before you start: Bright has set `ANTHROPIC_API_KEY` in the atlas-dev Supabase s
 
 1. Type something, then tap "Watch again". Let the video end.
 2. Expected: what you typed is still there.
+
+## B6 segment screen (S21)
+
+Run on Phone A and on Phone B. Signed in as a fake test pupil with consent. The Materials topic is downloaded.
+
+### a. Video to question
+1. From the topic, watch the overview, then tap "Go to the first part".
+2. Check the header: "Basic 7 Science · Materials", the 1A title, "Part 1 of 5".
+3. The board starts by itself, with captions under it. Let it play to the end.
+4. Pass: the last frame stays, "Your turn" fades in, in handwriting, and the screen scrolls down to it. No right or wrong anywhere, nothing red.
+
+### b. Typing and tapping
+1. Type an answer. "Next" turns on. Delete it all: "Next" turns off.
+2. Tap "Choose an answer instead". Three options appear as pills. Tap one: it fills in.
+3. Tap "Type my answer instead". Your typed words are still there.
+4. Pass: both ways work and switching back and forth loses nothing.
+
+### c. Watch again
+1. With some words typed, tap "Watch again".
+2. Pass: the same video starts from the beginning and the screen scrolls up to the board. At the end, your words are still in the box. No try is used.
+
+### d. Next
+1. Tap "Next".
+2. Pass: a calm line "Thank you. The next step is coming soon." (S22 builds the next steps.)
+
+### e. Offline
+1. Open 1A once with data. Close the app. Turn on airplane mode.
+2. Open the app and go to 1A again.
+3. Pass: the video plays, "Your turn" shows the question, and nothing waits on the network.

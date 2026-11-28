@@ -149,5 +149,20 @@ export const COPY = {
     thanks: 'Thanks. That helps me choose how to teach this.',
     next: 'Go to the first part',
   },
+  /** The segment screen, part 1 (runbook S21, FR-15). Never a verdict here. */
+  segment: {
+    part: (n: number, total: number) => `Part ${n} of ${total}`,
+    yourTurn: 'Your turn',
+    typeHint: 'Type your answer',
+    chooseInstead: 'Choose an answer instead',
+    typeInstead: 'Type my answer instead',
+    next: 'Next',
+    workedExample: 'Here is a worked example. Read it, then try the question.',
+    notReady: 'This part is not ready yet.',
+    /** Placeholders until S22 and S23 build these steps. */
+    nextStepSoon: 'Thank you. The next step is coming soon.',
+    endSoon: 'You have finished this part for now.',
+    backToTopic: 'Back to the topic',
+  },
   offline: 'No connection. Check the data and try again.',
 } as const;

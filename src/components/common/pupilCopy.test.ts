@@ -62,6 +62,22 @@ describe('home copy (runbook S15)', () => {
   });
 });
 
+describe('segment copy (runbook S21)', () => {
+  it('uses the runbook lines', () => {
+    expect(COPY.segment.part(2, 5)).toBe('Part 2 of 5');
+    expect(COPY.segment.yourTurn).toBe('Your turn');
+    expect(COPY.segment.typeHint).toBe('Type your answer');
+    expect(COPY.segment.chooseInstead).toBe('Choose an answer instead');
+    expect(COPY.segment.next).toBe('Next');
+  });
+
+  it('never says right, wrong or correct on this screen', () => {
+    for (const s of strings(COPY.segment)) {
+      expect(s).not.toMatch(/\b(right|wrong|correct|incorrect)\b/i);
+    }
+  });
+});
+
 describe('board copy (specs/video-board.md)', () => {
   it('builds the breadcrumb like "Basic 7 Science · Materials" (P10)', () => {
     expect(COPY.board.breadcrumb('Basic 7', 'Integrated Science', 'Materials')).toBe('Basic 7 Science · Materials');
