@@ -132,6 +132,13 @@ describe('checkResultSchema and checkReplySchema', () => {
     expect(checkReplySchema.safeParse({ error: 'forbidden' }).success).toBe(true);
   });
 
+  it('accepts the S25 wrapper fallback reasons (D-63)', () => {
+    for (const reason of ['bad_output', 'timeout', 'api_error']) {
+      expect(checkReplySchema.safeParse({ fallback: true, reason }).success).toBe(true);
+    }
+    expect(checkReplySchema.safeParse({ fallback: true, reason: 'tired' }).success).toBe(false);
+  });
+
   it('refuses anything else', () => {
     expect(checkReplySchema.safeParse({ ok: true }).success).toBe(false);
     expect(checkReplySchema.safeParse({ fallback: true }).success).toBe(false);

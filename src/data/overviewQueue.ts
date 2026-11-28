@@ -4,7 +4,7 @@ import { AppState } from 'react-native';
 
 import { interpretOverviewReply, OVERVIEW_TEXT_MAX, queueNext, type SendOutcome } from '@/domain/overview';
 
-import { getEnv } from './env';
+import { postAiFunction } from './aiClient';
 import { signedInUserId, withTimeout } from './pupilAuth';
 import { supabase } from './supabase';
 
@@ -29,8 +29,6 @@ export type QueuedOverview = {
   attempts: number;
 };
 
-/** Two AI tries of up to 20 seconds each, plus the saves. The pupil is not waiting. */
-const SEND_TIMEOUT_MS = 55_000;
 const RETRY_MS = 15_000;
 
 const key = (userId: string) => `atlas.overviewQueue.${userId}`;
@@ -77,33 +75,17 @@ async function sendOne(item: QueuedOverview): Promise<SendOutcome> {
     );
     if (pupil.error || !pupil.data) return 'offline';
 
-    const { supabaseUrl, supabaseAnonKey } = getEnv();
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
-    try {
-      const res = await fetch(`${supabaseUrl}/functions/v1/ai-overview`, {
-        method: 'POST',
-        headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          pupil_id: pupil.data.id,
-          topic_code: item.topicCode,
-          response_id: item.responseId,
-          summary_text: item.summary,
-          confusing_text: item.confusing,
-          client_created_at: item.clientCreatedAt,
-        }),
-        signal: controller.signal,
-      });
-      let body: unknown = null;
-      try {
-        body = await res.json();
-      } catch {
-        // interpretOverviewReply reads a missing body as a server error.
-      }
-      return interpretOverviewReply(res.status, body);
-    } finally {
-      clearTimeout(timer);
-    }
+    // S25: through the shared app AI client, 22 seconds at most, never a throw.
+    const reply = await postAiFunction('ai-overview', token, {
+      pupil_id: pupil.data.id,
+      topic_code: item.topicCode,
+      response_id: item.responseId,
+      summary_text: item.summary,
+      confusing_text: item.confusing,
+      client_created_at: item.clientCreatedAt,
+    });
+    // A reply with no JSON body is read as a server error by interpretOverviewReply.
+    return reply.kind === 'offline' ? 'offline' : interpretOverviewReply(reply.status, reply.body);
   } catch {
     return 'offline';
   }

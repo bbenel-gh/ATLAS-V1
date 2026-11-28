@@ -197,6 +197,21 @@ describe('runAiJob', () => {
     expect(String(r.attempts[0]?.logged.text)).toHaveLength(2_000);
   });
 
+  it('runs on the real clock and the default budget when none is given', async () => {
+    const calls: number[] = [];
+    const r = await runAiJob<CheckResult>({
+      userMessage: 'USER',
+      ask: async (_m, remaining) => {
+        calls.push(remaining);
+        return text(json(GOOD));
+      },
+      parse: parseCheckOutput,
+    });
+    expect('ok' in r && r.ok).toBe(true);
+    expect(calls[0]).toBeGreaterThan(AI_BUDGET_MS - 1_000);
+    expect(calls[0]).toBeLessThanOrEqual(AI_BUDGET_MS);
+  });
+
   it('a model reply meta (stop reason, usage) goes into the log', async () => {
     const r = await run(fakeModel([{ reply: { kind: 'text', text: json(GOOD), finished: true, model: 'm1', meta: { stop_reason: 'end_turn' } } }]));
     expect(r.attempts[0]?.logged).toMatchObject({ stop_reason: 'end_turn', result: expect.any(Object) });
@@ -217,6 +232,7 @@ describe('classifyOpenRouter', () => {
     expect(classifyOpenRouter(200, { choices: [] }, 'm1')).toMatchObject({ kind: 'text', text: '' });
     expect(classifyOpenRouter(200, { choices: [{ message: { content: 42 } }] }, 'm1')).toMatchObject({ kind: 'text', text: '' });
     expect(classifyOpenRouter(200, null, 'm1')).toMatchObject({ kind: 'text', text: '' });
+    expect(classifyOpenRouter(200, 'not json', 'm1')).toMatchObject({ kind: 'text', text: '', finished: false });
   });
 
   it('any HTTP error is an api_error with its status and a short message', () => {

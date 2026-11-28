@@ -88,12 +88,13 @@ export function parseCheckOutput(text: string): CheckResult | null {
 
 /**
  * What the ai-check function answers.
- * fallback: no AI verdict (the AI failed twice, or a daily cap is reached); the
- * app offers tap options (rule 5).
+ * fallback: no AI verdict; the app offers tap options (rule 5). Reasons from
+ * the S25 wrapper: bad_output (twice), timeout, api_error; cap (rule 13);
+ * "ai" is kept for a function deployed before S25.
  */
 export const checkReplySchema = z.union([
   z.strictObject({ ok: z.literal(true), result: checkResultSchema }),
-  z.strictObject({ fallback: z.literal(true), reason: z.enum(['ai', 'cap']) }),
+  z.strictObject({ fallback: z.literal(true), reason: z.enum(['ai', 'cap', 'bad_output', 'timeout', 'api_error']) }),
   z.strictObject({ error: z.enum(['bad_input', 'forbidden', 'server']) }),
 ]);
 export type CheckReply = z.infer<typeof checkReplySchema>;

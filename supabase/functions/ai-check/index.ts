@@ -5,7 +5,8 @@
  * POST { pupil_id, segment_code, try_number, question_id, answer_text,
  *        answer_mode, reason_text, reason_mode } with the pupil's own session.
  *   { ok: true, result }            verdicts, codes, read-back, safeguarding (checkResultSchema)
- *   { fallback: true, reason }      no verdict: "ai" (failed twice) or "cap" (rule 13); the app offers taps
+ *   { fallback: true, reason }      no verdict: "bad_output" (twice), "timeout", "api_error" (S25 wrapper)
+ *                                   or "cap" (rule 13); the app offers taps
  *   403 forbidden                   not this pupil, or no consent: nothing sent to the AI
  *   400 bad_input, 401, 500
  *
@@ -22,7 +23,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
-import { askModel } from '../_shared/askModel.ts';
+import { callAi } from '../_shared/callAi.ts';
 import { parseCheckOutput, type CheckReply, type CheckResult } from '../../../src/domain/aiSchemas.ts';
 import { pickProvider } from '../../../src/domain/aiProvider.ts';
 import {
@@ -40,7 +41,7 @@ import {
   type TapReason,
 } from '../../../src/domain/check.ts';
 import { forcedCheck } from '../../../src/domain/devForce.ts';
-import { AI_TIMEOUT_MS, capCheck, startOfUtcDay } from '../../../src/domain/overview.ts';
+import { capCheck, startOfUtcDay } from '../../../src/domain/overview.ts';
 import type { Verdict } from '../../../src/domain/aiSchemas.ts';
 
 function keyFromEnv(single: string, map: string): string {
@@ -63,7 +64,8 @@ const provider = pickProvider({ anthropicKey: apiKey, openrouterKey, openrouterM
 const admin = createClient(url, serviceKey, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 });
-const anthropic = provider.kind === 'anthropic' ? new Anthropic({ apiKey, maxRetries: 0, timeout: AI_TIMEOUT_MS }) : null;
+// The 20-second limit is per job, across both tries (S25, callAi).
+const anthropic = provider.kind === 'anthropic' ? new Anthropic({ apiKey, maxRetries: 0 }) : null;
 
 /** The model's answer for Claude structured outputs; parseCheckOutput still checks it. */
 const OUTPUT_JSON_SCHEMA = {
@@ -265,49 +267,48 @@ Deno.serve(async (req) => {
     const userMessage = buildCheckUserMessage(item, segment, input.answer_text, input.reason_text);
     const loggedInput = JSON.parse(userMessage) as Record<string, unknown>;
 
-    let ai: CheckResult | null = null;
-    for (let i = 0; i < 2 && !ai; i++) {
-      const cap = capCheck({ pupilToday: (mine.count ?? 0) + i, globalToday: (all.count ?? 0) + i, globalCap });
-      if (cap !== 'ok') return reply(200, { fallback: true, reason: 'cap' }, cap, started, pupilId);
-      const attempt = await askModel({
-        provider,
-        anthropic,
-        openrouterKey,
-        model: CHECK_MODEL,
-        system: CHECK_SYSTEM_PROMPT,
-        userMessage,
-        effort: 'low',
-        maxTokens: 4000,
-        jsonSchema: OUTPUT_JSON_SCHEMA,
-        parse: parseCheckOutput,
-      });
-      let dropped: string[] = [];
-      if (attempt.output) {
-        const codes = filterCodes(attempt.output.misconceptionCodes, segmentCodes);
-        dropped = codes.dropped;
-        ai = { ...attempt.output, misconceptionCodes: codes.kept };
-      }
-      const log = await admin.from('ai_calls').insert({
-        job: 'check',
-        model: attempt.model,
-        pupil_id: pupilId,
-        input: {
-          ...loggedInput,
-          segment_code: input.segment_code,
-          try_number: input.try_number,
-          question_id: input.question_id,
-          answer_mode: input.answer_mode,
-          reason_mode: input.reason_mode,
-          ai_try: i + 1,
-        },
-        output: { ...attempt.logged, dropped_codes: dropped },
-        ok: attempt.output !== null,
-        latency_ms: attempt.ms,
-      });
-      if (log.error) console.error(JSON.stringify({ outcome: 'log_failed', pupil_id: pupilId }));
-      if (dropped.length > 0) console.log(JSON.stringify({ outcome: 'codes_dropped', pupil_id: pupilId, codes: dropped }));
+    // S25: one shared AI wrapper (callAi): one retry with a reminder of the shape, 20 seconds
+    // across both tries, no retry on an API error, every attempt logged in ai_calls (rule 9).
+    let capHit: string | null = null;
+    const job = await callAi<CheckResult>({
+      admin,
+      job: 'check',
+      provider,
+      anthropic,
+      openrouterKey,
+      model: CHECK_MODEL,
+      system: CHECK_SYSTEM_PROMPT,
+      userMessage,
+      loggedInput: {
+        ...loggedInput,
+        segment_code: input.segment_code,
+        try_number: input.try_number,
+        question_id: input.question_id,
+        answer_mode: input.answer_mode,
+        reason_mode: input.reason_mode,
+      },
+      pupilId,
+      effort: 'low',
+      maxTokens: 4000,
+      jsonSchema: OUTPUT_JSON_SCHEMA,
+      parse: parseCheckOutput,
+      // Only this segment's codes go on; unknown ones are dropped and logged.
+      clean: (out) => {
+        const codes = filterCodes(out.misconceptionCodes, segmentCodes);
+        if (codes.dropped.length > 0) console.log(JSON.stringify({ outcome: 'codes_dropped', pupil_id: pupilId, codes: codes.dropped }));
+        return { output: { ...out, misconceptionCodes: codes.kept }, logged: { dropped_codes: codes.dropped } };
+      },
+      // Rule 13: the caps are checked before each try.
+      beforeTry: (i) => {
+        const cap = capCheck({ pupilToday: (mine.count ?? 0) + i, globalToday: (all.count ?? 0) + i, globalCap });
+        if (cap !== 'ok') capHit = cap;
+        return cap === 'ok';
+      },
+    });
+    if ('fallback' in job) {
+      return reply(200, { fallback: true, reason: job.reason }, capHit ?? `ai_${job.reason}`, started, pupilId);
     }
-    if (!ai) return reply(200, { fallback: true, reason: 'ai' }, 'ai_failed', started, pupilId);
+    const ai = job.output;
 
     const result = combineCheck({ ai, tapAnswer, tapReason });
 

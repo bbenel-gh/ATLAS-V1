@@ -304,3 +304,14 @@ Run once on Phone A with the dev build, as a fake test pupil who has not started
 4. 1A to 1E: in each part answer at least one try badly on purpose (Force "Wrong + wrong", or a wrong answer), so every part has at least one retry. Finish each part or let it move on.
 5. After 1E, "Next part". Pass: the exam screen (a placeholder until the exam sessions).
 6. Stop the timer. In the shift log write: the total time, the time per part, and every moment someone was unsure what to do or what a screen meant. These go to Bright.
+
+## B7 shared AI wrapper (S25)
+
+Run on Phone A with the dev build, in a part you have not finished.
+
+1. Force "Fallback", type an answer and a reason, check. Pass: at once, "I could not check that just now. Pick the one closest to what you meant." with the options; you carry on.
+2. Force "Timeout", type, check. Pass: "Reading your answer" for about 22 seconds, then the same message and options; you carry on.
+3. With no force, type an answer and a reason, check. Pass: the read-back as before.
+4. Airplane mode on, type, check. Pass: within 22 seconds the tap options; you carry on.
+5. Admin: in `ai_calls`, each real check has a row per try with `ok`, `latency_ms` and `try` in the input, and no name anywhere.
+

@@ -1,8 +1,12 @@
 # ATLAS V1 status
 
-Last updated: 28 November 2026, team with Bright (S24). Sprint mode is on (D-30).
+Last updated: 28 November 2026, team with Bright (S25). Sprint mode is on (D-30).
 
 ## Current session
+
+S25, shared AI wrapper (B7), on `feat/S25-ai-wrapper` (cut from `feat/S24-path-checklist` at `4111469`, worktree `../ATLAS-V1-S25`). D-63. `runAiJob` (`src/domain/aiCall.ts`, all 12 runbook failure cases tested) run by `_shared/callAi.ts` in ai-check and ai-overview; app calls through `src/data/aiClient.ts` with a 22-second limit. Deployed to atlas-dev. Proven: typecheck, lint, 1310 tests, the AI scripts on atlas-dev. Not proven: force panel fallback and timeout on a phone. `test:rls` 2 count failures from script rows (re-seed after phone testing). Also open: BUG-1 keyboard, third fix D-62 on `fix/keyboard-covers-field` (merged into S24 and S25), waiting for an iPhone and an Android check with the dev keyboard line.
+
+## Earlier
 
 S24, path checklist and Sprint 1 demo (the B6 gate), on `feat/S24-path-checklist` (cut from `fix/keyboard-covers-field` at `13707ea`, worktree `../ATLAS-V1-S24`). D-59. Dev-only Force verdict panel with 9 kinds, forced through ai-check with no model call (atlas-dev secret `ATLAS_DEV_FORCE`); `npm run check:stripped` proves it is absent from release bundles. `docs/path-checklist.md` and the Sprint 1 demo steps are ready for the team. Proven: typecheck, lint, 1158 tests, `check:stripped`, `try:force`, `try:attempt`, `try:why`, `try:segment`. Not proven: the checklist on both phones and the demo (team). `test:rls` 202 of 202 after re-seeding atlas-dev test rows once the team finished phone testing. Also on this chain: `fix/keyboard-covers-field` (BUG-1: D-58 failed on the phones, fixed again with react-native-keyboard-controller, D-60), merged in, waiting for the phone check.
 

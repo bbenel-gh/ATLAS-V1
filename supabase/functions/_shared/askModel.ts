@@ -1,23 +1,22 @@
 /**
  * One call to the model for an Edge Function, Claude or the D-50 stand-in.
- * Never throws: a failure is an attempt with no output and an error to log.
+ * Never throws, never parses: it gives back the raw reply (text, API error,
+ * timeout or network error) and runAiJob (src/domain/aiCall.ts, S25) decides
+ * what it means. Called through callAi.ts.
  *
  * Claude (rule 1: the key is a Supabase secret, the app never calls Anthropic):
- * official SDK, maxRetries 0 and a 20 s limit (the function retries once
- * itself, rule 3), server-side refusal fallback (`fallbacks: "default"`), and
- * stop_reason must be end_turn. The stand-in (OpenRouter free chain) is used
- * only while ANTHROPIC_API_KEY is unset, on atlas-dev with fake pupils.
- *
- * Used by ai-check (S19). ai-overview still has its own copy (D-52).
+ * official SDK, maxRetries 0 (runAiJob retries once itself, rule 3), the time
+ * left of the 20 seconds as the request timeout, server-side refusal fallback
+ * (`fallbacks: "default"`); the text counts as finished only on end_turn. The
+ * stand-in (OpenRouter free chain) is used only while ANTHROPIC_API_KEY is
+ * unset, on atlas-dev with fake pupils.
  */
 import Anthropic from '@anthropic-ai/sdk';
 
-import { AI_TIMEOUT_MS } from '../../../src/domain/overview.ts';
+import { classifyOpenRouter, type RawReply } from '../../../src/domain/aiCall.ts';
 import { loggedModel, type Provider } from '../../../src/domain/aiProvider.ts';
 
-export type ModelAttempt<T> = { output: T | null; logged: Record<string, unknown>; ms: number; model: string };
-
-export type AskOptions<T> = {
+export type AskOptions = {
   provider: Provider;
   anthropic: Anthropic | null;
   openrouterKey: string;
@@ -26,55 +25,54 @@ export type AskOptions<T> = {
   userMessage: string;
   effort: 'low' | 'medium' | 'high';
   maxTokens: number;
+  /** The time left of the job's 20 seconds. */
+  timeoutMs: number;
   /** JSON schema of the model's answer, for Claude structured outputs. zod still parses it (rule 3). */
   jsonSchema?: Record<string, unknown>;
-  parse: (text: string) => T | null;
 };
 
-const message = (e: unknown) => (e instanceof Error ? e.message.slice(0, 300) : null);
-
-export function askModel<T>(o: AskOptions<T>): Promise<ModelAttempt<T>> {
+export function askModel(o: AskOptions): Promise<RawReply> {
   if (o.provider.kind === 'openrouter') return askOpenRouter(o, o.provider.models);
   return askClaude(o);
 }
 
-async function askClaude<T>(o: AskOptions<T>): Promise<ModelAttempt<T>> {
-  const t0 = Date.now();
-  if (!o.anthropic) return { output: null, logged: { error: 'no AI key is set' }, ms: 0, model: o.model };
+async function askClaude(o: AskOptions): Promise<RawReply> {
+  if (!o.anthropic) return { kind: 'api_error', status: null, model: o.model, message: 'no AI key is set' };
   try {
-    const res = await o.anthropic.beta.messages.create({
-      model: o.model,
-      max_tokens: o.maxTokens,
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: {
-        effort: o.effort,
-        ...(o.jsonSchema ? { format: { type: 'json_schema', schema: o.jsonSchema } } : {}),
-      },
-      system: o.system,
-      messages: [{ role: 'user', content: o.userMessage }],
-    } as unknown as Anthropic.Beta.MessageCreateParamsNonStreaming);
+    const res = await o.anthropic.beta.messages.create(
+      {
+        model: o.model,
+        max_tokens: o.maxTokens,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        output_config: {
+          effort: o.effort,
+          ...(o.jsonSchema ? { format: { type: 'json_schema', schema: o.jsonSchema } } : {}),
+        },
+        system: o.system,
+        messages: [{ role: 'user', content: o.userMessage }],
+      } as unknown as Anthropic.Beta.MessageCreateParamsNonStreaming,
+      { timeout: Math.max(1, Math.round(o.timeoutMs)) },
+    );
     const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
-    const output = res.stop_reason === 'end_turn' ? o.parse(text) : null;
     return {
-      output,
-      logged: output
-        ? { result: output, stop_reason: res.stop_reason, served_by: res.model, usage: res.usage }
-        : { error: 'bad_output', stop_reason: res.stop_reason, text: text.slice(0, 2000) },
-      ms: Date.now() - t0,
+      kind: 'text',
+      text,
+      finished: res.stop_reason === 'end_turn',
       model: o.model,
+      meta: { stop_reason: res.stop_reason, served_by: res.model, usage: res.usage },
     };
   } catch (e) {
-    const status = e instanceof Anthropic.APIError ? e.status : undefined;
-    const kind =
-      e instanceof Anthropic.APIConnectionTimeoutError ? 'timeout' : e instanceof Anthropic.APIError ? 'api_error' : 'error';
-    return { output: null, logged: { error: kind, status: status ?? null, message: message(e) }, ms: Date.now() - t0, model: o.model };
+    if (e instanceof Anthropic.APIConnectionTimeoutError) return { kind: 'timeout', model: o.model };
+    if (e instanceof Anthropic.APIError) {
+      return { kind: 'api_error', status: e.status ?? null, model: o.model, message: e.message.slice(0, 300) };
+    }
+    return { kind: 'error', model: o.model };
   }
 }
 
 /** The D-50 stand-in: OpenRouter with a model chain, no app name or referrer, same prompt, limit and zod check. */
-async function askOpenRouter<T>(o: AskOptions<T>, models: string[]): Promise<ModelAttempt<T>> {
-  const t0 = Date.now();
+async function askOpenRouter(o: AskOptions, models: string[]): Promise<RawReply> {
   const chain = { kind: 'openrouter' as const, models };
   try {
     const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -89,32 +87,13 @@ async function askOpenRouter<T>(o: AskOptions<T>, models: string[]): Promise<Mod
           { role: 'user', content: o.userMessage },
         ],
       }),
-      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+      signal: AbortSignal.timeout(Math.max(1, Math.round(o.timeoutMs))),
     });
-    const body = (await res.json().catch(() => null)) as {
-      model?: string;
-      choices?: { message?: { content?: unknown }; finish_reason?: string | null }[];
-      usage?: unknown;
-      error?: { code?: unknown; message?: unknown };
-    } | null;
+    const body = (await res.json().catch(() => null)) as { model?: unknown } | null;
     const model = loggedModel(chain, o.model, typeof body?.model === 'string' ? body.model : undefined);
-    if (!res.ok || !body?.choices?.[0]) {
-      const msg = typeof body?.error?.message === 'string' ? body.error.message.slice(0, 300) : null;
-      return { output: null, logged: { error: 'api_error', status: res.status, code: body?.error?.code ?? null, message: msg }, ms: Date.now() - t0, model };
-    }
-    const choice = body.choices[0];
-    const text = typeof choice.message?.content === 'string' ? choice.message.content : '';
-    const output = choice.finish_reason === 'stop' ? o.parse(text) : null;
-    return {
-      output,
-      logged: output
-        ? { result: output, finish_reason: choice.finish_reason, usage: body.usage ?? null }
-        : { error: 'bad_output', finish_reason: choice.finish_reason ?? null, text: text.slice(0, 2000) },
-      ms: Date.now() - t0,
-      model,
-    };
+    return classifyOpenRouter(res.status, body, model);
   } catch (e) {
-    const kind = e instanceof DOMException && e.name === 'TimeoutError' ? 'timeout' : 'error';
-    return { output: null, logged: { error: kind }, ms: Date.now() - t0, model: loggedModel(chain, o.model) };
+    const timedOut = e instanceof DOMException && (e.name === 'TimeoutError' || e.name === 'AbortError');
+    return timedOut ? { kind: 'timeout', model: loggedModel(chain, o.model) } : { kind: 'error', model: loggedModel(chain, o.model) };
   }
 }
