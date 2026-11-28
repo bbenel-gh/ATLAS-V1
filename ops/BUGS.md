@@ -13,6 +13,4 @@ Severity, one of:
 
 | ID | Date | Phone | Screen | Steps | Expected | Actual | Severity | Session | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | | | |
-
-No bugs logged yet.
+| BUG-1 | 28 Nov 2026 | Test phones (reported by Bright) | Segment: Your turn, Why do you think so? | Watch the segment video, tap the answer box or the reason box and type | The box and the words stay in view above the keyboard | The keyboard covers the box; the pupil cannot see what they type | blocks pupil | S21 to S23 | Fixed on `fix/keyboard-covers-field` (D-58), to be checked on both phones |

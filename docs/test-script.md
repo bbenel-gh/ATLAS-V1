@@ -274,3 +274,16 @@ Run on Phone A and on Phone B. Signed in as a fake test pupil with consent who h
 ### e. Relearn
 1. On the "Well reasoned." card tap "Relearn". Pass: a fresh try 1 with a video. Status stays "Done" on the topic screen whatever happens next.
 2. Finish 1E. Pass: "Next part" goes to the exam screen (a placeholder until the exam sessions).
+
+## Keyboard (BUG-1, D-58)
+
+Run on Phone A and on Phone B, in a part you have not finished.
+
+1. Open a part, watch the video to "Your turn", tap the answer box.
+2. Pass: the keyboard opens and the whole box, with the question above it, is in view above the keyboard.
+3. Type six lines (press enter between them). Pass: the box stops growing after about five lines and the line you are typing stays in view.
+4. Tap "Next", "Sure", then the "Why do you think so?" box. Pass: as in step 2.
+5. Check, tap "Not quite" and edit the reason. Pass: as in step 2.
+6. Close the keyboard. Pass: the page settles with no jump. Scroll the board off screen: it pauses. "Watch again" still scrolls back to the board.
+7. Pass: the same for the overview questions on the topic screen and the name box in onboarding.
+
