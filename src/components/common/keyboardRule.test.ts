@@ -51,9 +51,14 @@ describe('keyboard rule: every typing box sits above the keyboard', () => {
     expect(files.length).toBeGreaterThan(10);
   });
 
-  it('Screen is the keyboard-aware scroll view', () => {
+  it('Screen is the keyboard-aware scroll view on every phone (D-62)', () => {
     const screen = files.find((f) => f.path === 'src/components/common/Screen.tsx');
-    expect(screen?.text).toMatch(/<KeyboardAwareScrollView[\s>]/);
+    // Android with the keyboard library: the library's scroll view follows the keyboard.
+    expect(screen?.text).toMatch(/<KeyboardAware(ScrollView)?[\s>]/);
+    // iPhone: React Native's own keyboard handling keeps the focused box in view.
+    expect(screen?.text).toMatch(/automaticallyAdjustKeyboardInsets/);
+    // Android without the library's native part: the page shrinks above the keyboard.
+    expect(screen?.text).toMatch(/<KeyboardAvoidingView[\s>]/);
   });
 
   it.each(files.filter((f) => f.path !== 'src/components/common/Screen.tsx').map((f) => [f.path, f.text]))(

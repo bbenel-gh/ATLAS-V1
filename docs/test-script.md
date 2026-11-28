@@ -275,9 +275,11 @@ Run on Phone A and on Phone B. Signed in as a fake test pupil with consent who h
 1. On the "Well reasoned." card tap "Relearn". Pass: a fresh try 1 with a video. Status stays "Done" on the topic screen whatever happens next.
 2. Finish 1E. Pass: "Next part" goes to the exam screen (a placeholder until the exam sessions).
 
-## Keyboard (BUG-1, D-60, D-61)
+## Keyboard (BUG-1, D-60 to D-62)
 
-Run on Phone A and on Phone B. First close Expo Go fully and open the project again, so the new keyboard code loads.
+Run on an iPhone and on at least one Android phone (the pilot phones are Android). First close Expo Go fully and open the project again, so the new keyboard code loads.
+
+Above "Sign out (dev only)" a small line says which keyboard handling the phone uses (Keyboard: iOS built-in, Android library or Android fallback). Write it down with your results for each phone.
 
 The rule, as in WhatsApp: when you tap a box, the keyboard slides up and the box slides up with it, sitting just above the keyboard. You always see what you type. The content above the box moves up too.
 
