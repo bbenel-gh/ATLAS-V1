@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DevSignOut } from '@/components/auth/DevSignOut';
@@ -8,21 +8,23 @@ import { BoardHeader } from '@/components/board/BoardHeader';
 import { TopicDownload } from '@/components/board/TopicDownload';
 import { useBoardScroll } from '@/components/board/useBoardScroll';
 import { VersionBoard } from '@/components/board/VersionBoard';
-import { Card } from '@/components/common/Card';
 import { CalmError } from '@/components/common/CalmError';
 import { COPY } from '@/components/common/copy';
 import { LoadingCalm } from '@/components/common/LoadingCalm';
-import { PillButton } from '@/components/common/PillButton';
 import { Screen } from '@/components/common/Screen';
 import { Body, Heading } from '@/components/common/Text';
 import { spacing } from '@/components/common/theme';
+import { OutcomeCard } from '@/components/lesson/OutcomeCard';
 import { WhyFlow } from '@/components/lesson/WhyFlow';
+import { WorkedExampleCard } from '@/components/lesson/WorkedExampleCard';
 import { YourTurn } from '@/components/lesson/YourTurn';
 import { loadLessonContent, type LessonContent, type SegmentContent } from '@/data/segmentContent';
 import type { EngineEvent } from '@/data/segmentEngine';
+import { fetchLastSeen } from '@/data/segmentRepo';
 import { MATERIALS_TOPIC } from '@/data/segments';
 import { loadTopicForPlay } from '@/data/topicMedia';
 import { useSegment } from '@/data/useSegment';
+import { nextPart, outcomeOf, returnOnOpen } from '@/domain/outcome';
 import {
   draftReducer,
   emptyDraft,
@@ -33,19 +35,23 @@ import {
   type AnswerRecord,
   type TryPlan,
 } from '@/domain/segmentScreen';
-import type { TriesResult } from '@/domain/tries';
+import type { SegmentState, TriesResult } from '@/domain/tries';
 import type { TopicMedia } from '@/domain/videoPlan';
 
 /**
- * Segment screen, part 1 (runbook S21, FR-14, FR-15). The id is the segment
- * code; `topic` is the topic code (Materials when missing). One scrolling
- * screen: header, the board with the version routing.ts chose, then "Your
- * turn" with this try's question. S22 continues after "Next".
+ * Segment screen (runbook S21 to S23; FR-14 to FR-26a). The id is the segment
+ * code; `topic` is the topic code (Materials when missing); `from=recommended`
+ * when opened from Home's Recommended. One scrolling screen: header, the
+ * board with the version routing.ts chose (or the worked-example card), then
+ * "Your turn", then the S22 steps. After each judged try (S23): the next try
+ * under "Let's look at it another way.", or the end of the round with "Next
+ * part" and "Relearn".
  */
 export default function Segment() {
-  const params = useLocalSearchParams<{ id: string; topic?: string }>();
+  const params = useLocalSearchParams<{ id: string; topic?: string; from?: string }>();
   const code = String(params.id ?? '');
   const topicCode = String(params.topic ?? MATERIALS_TOPIC);
+  const fromRecommended = params.from === 'recommended';
 
   const mediaQuery = useQuery({
     queryKey: ['topicMedia', topicCode],
@@ -59,20 +65,48 @@ export default function Segment() {
     staleTime: Infinity,
     retry: false,
   });
+  // When each version was last seen, for Relearn (D-55(4)). Never fails: {} when offline.
+  const lastSeenQuery = useQuery({
+    queryKey: ['lastSeen', code],
+    queryFn: () => fetchLastSeen(code),
+    staleTime: Infinity,
+    retry: false,
+  });
   const segment = useSegment(code);
+  // Versions shown in this visit: newer than anything the server has yet.
+  const [seenNow, setSeenNow] = useState<Record<string, number>>({});
   const [downloaded, setDownloaded] = useState(false);
   // A try with no verdict (safeguarding, S22) starts the same try again from a fresh answer.
   const [restarts, setRestarts] = useState(0);
 
   // Open round 1 once the saved state is known (start_segment_round, D-54).
   const startedRef = useRef(false);
-  const { ready, state, dispatch } = segment;
+  const { ready, state, dispatch: send } = segment;
   useEffect(() => {
     if (ready && state.phase === 'before' && !startedRef.current) {
       startedRef.current = true;
-      void dispatch({ type: 'started' }).catch((e: unknown) => console.warn('segment start failed', e));
+      void send({ type: 'started' }).catch((e: unknown) => console.warn('segment start failed', e));
     }
-  }, [ready, state.phase, dispatch]);
+  }, [ready, state.phase, send]);
+
+  const dispatch = useCallback(
+    (event: EngineEvent) => {
+      const label = event.type === 'attemptJudged' ? event.attempt.version_label : null;
+      if (label) setSeenNow((seen) => ({ ...seen, [label]: Date.now() }));
+      return send(event);
+    },
+    [send],
+  );
+
+  // Opened from Recommended: a fresh 3 tries at once (FR-26), once per visit.
+  const [returnTried, setReturnTried] = useState(false);
+  const returning = ready && !returnTried && returnOnOpen(state, fromRecommended);
+  useEffect(() => {
+    if (!returning) return;
+    void send({ type: 'returnedLater' })
+      .catch((e: unknown) => console.warn('segment return failed', e))
+      .finally(() => setReturnTried(true));
+  }, [returning, send]);
 
   const retry = () => {
     setDownloaded(false);
@@ -91,7 +125,7 @@ export default function Segment() {
   }
   const media = mediaQuery.data;
   const content = contentQuery.data;
-  if (!media || !content || !ready) {
+  if (!media || !content || !ready || lastSeenQuery.isPending || returning) {
     return (
       <Screen>
         <LoadingCalm />
@@ -124,9 +158,10 @@ export default function Segment() {
     );
   }
 
-  const plan = planTry(state, seg.versions, content.content.interests);
+  const lastSeen = { ...(lastSeenQuery.data ?? {}), ...seenNow };
+  const plan = planTry(state, seg.versions, content.content.interests, lastSeen);
   // A new try (or round) is a new key, so the board and the answer start fresh.
-  const tryKey = plan.kind === 'ended' ? 'ended' : `${state.round}-${plan.tryNumber}-${restarts}`;
+  const tryKey = plan.kind === 'ended' ? `ended-${state.round}` : `${state.round}-${plan.tryNumber}-${restarts}`;
   return (
     <SegmentTry
       key={tryKey}
@@ -135,6 +170,7 @@ export default function Segment() {
       seg={seg}
       lesson={content.content}
       media={media.media}
+      state={state}
       onMissing={retry}
       dispatch={dispatch}
       onRestart={() => setRestarts((n) => n + 1)}
@@ -148,6 +184,7 @@ function SegmentTry({
   seg,
   lesson,
   media,
+  state,
   onMissing,
   dispatch,
   onRestart,
@@ -157,6 +194,7 @@ function SegmentTry({
   seg: SegmentContent;
   lesson: LessonContent;
   media: TopicMedia;
+  state: SegmentState;
   onMissing: () => void;
   dispatch: (event: EngineEvent) => Promise<TriesResult>;
   onRestart: () => void;
@@ -164,6 +202,7 @@ function SegmentTry({
   const scroll = useBoardScroll();
   const [draft, onDraft] = useReducer(draftReducer, emptyDraft);
   const [answer, setAnswer] = useState<AnswerRecord | null>(null);
+  const [busy, setBusy] = useState(false);
 
   const topic = lesson.topic;
   const shortTitle = topic.title.split(': ').pop() ?? topic.title;
@@ -172,20 +211,44 @@ function SegmentTry({
   const journeyLabel = where ? COPY.segment.part(where.position, where.total) : code;
 
   if (plan.kind === 'ended') {
-    // S23 builds the end of a round (well reasoned, come back later, Relearn).
+    const end = outcomeOf(state, plan);
+    const kind = end.kind === 'complete' ? 'complete' : 'comeBack';
+    const reasoning = end.kind === 'complete' ? (itemForTry(seg.checkItems, end.tryNumber)?.referenceReasoning ?? '') : '';
+    // "Next part": the way forward is saved (the reducer already raised the stalled
+    // flag and Recommended), then the next segment, or the exam after the last one.
+    const goNext = async () => {
+      setBusy(true);
+      if (state.phase === 'ended') {
+        await dispatch({ type: 'movedOn' }).catch((e: unknown) => console.warn('move on failed', e));
+      }
+      const next = nextPart(topic.segmentCodes, code);
+      if (next.kind === 'segment') {
+        router.replace({ pathname: '/segment/[id]', params: { id: next.code, topic: topic.topicCode } });
+      } else if (next.kind === 'exam') {
+        router.replace({ pathname: '/exam/[id]', params: { id: topic.topicCode } });
+      } else {
+        router.replace({ pathname: '/topic/[id]', params: { id: topic.topicCode } });
+      }
+    };
+    // "Relearn" (D-48): the same segment as a fresh round of 3 tries. Status never goes down.
+    const relearn = () => {
+      setBusy(true);
+      void dispatch({ type: 'returnedLater' })
+        .catch((e: unknown) => console.warn('relearn failed', e))
+        .finally(() => setBusy(false));
+    };
     return (
       <Screen>
         <BoardHeader breadcrumb={breadcrumb} title={seg.title} journey={journeyLabel} />
-        <Body>{COPY.segment.endSoon}</Body>
-        <PillButton
-          variant="secondary"
-          label={COPY.segment.backToTopic}
-          onPress={() => router.replace({ pathname: '/topic/[id]', params: { id: topic.topicCode } })}
-        />
+        <OutcomeCard kind={kind} reasoning={reasoning} busy={busy} onNext={() => void goNext()} onRelearn={relearn} />
         <DevSignOut />
       </Screen>
     );
   }
+
+  // Try 2 or 3 after a failed try (FR-20). Never a verdict, never red.
+  const anotherWay =
+    outcomeOf(state, plan).kind === 'anotherWay' ? <Body accessibilityLiveRegion="polite">{COPY.segment.anotherWay}</Body> : null;
 
   const item = itemForTry(seg.checkItems, plan.tryNumber);
   const turn = item ? (
@@ -215,14 +278,12 @@ function SegmentTry({
   );
 
   if (plan.kind === 'workedExample') {
-    // No unseen version left: the worked-example card instead of a video (S23 finishes the card).
+    // No unseen version left: the worked-example card instead of a video (FR-20).
     return (
       <Screen>
         <BoardHeader breadcrumb={breadcrumb} title={seg.title} journey={journeyLabel} />
-        <Card>
-          <Body muted>{COPY.segment.workedExample}</Body>
-          <Body>{seg.workedExample ?? ''}</Body>
-        </Card>
+        {anotherWay}
+        <WorkedExampleCard example={seg.workedExample} />
         {turn}
         <DevSignOut />
       </Screen>
@@ -240,6 +301,7 @@ function SegmentTry({
   }
   return (
     <Screen onScroll={scroll.onScroll} scrollRef={scroll.scrollRef}>
+      {anotherWay}
       <VersionBoard
         topicCode={media.topicCode}
         version={version}

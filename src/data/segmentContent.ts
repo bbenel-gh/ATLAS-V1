@@ -4,7 +4,7 @@ import { OfflineError, signedInUserId, withTimeout } from './pupilAuth';
 import { LESSON_CONTENT_SELECT, toTopicContent, type TopicContent } from './segmentContentShape';
 import { supabase } from './supabase';
 
-export type { SegmentCheckItem, SegmentContent, TopicContent } from './segmentContentShape';
+export type { SegmentCheckItem, SegmentContent, TopicContent, WorkedExample } from './segmentContentShape';
 
 /**
  * What the segment screen needs from the content, for one topic (runbook S21).
@@ -22,9 +22,14 @@ async function readCache(userId: string, topicCode: string): Promise<LessonConte
     if (!text) return null;
     const parsed = JSON.parse(text) as LessonContent;
     if (!parsed.topic?.segments || !Array.isArray(parsed.interests)) return null;
-    // A copy kept before D-56 has no correct-tap flags: read it again from the server.
-    const flagged = Object.values(parsed.topic.segments).every((s) => s.checkItems.every((i) => Array.isArray(i.tapCorrect)));
-    return flagged ? parsed : null;
+    // A copy kept before D-56 (correct-tap flags) or S23 (reference reasoning,
+    // worked example as an object) is read again from the server.
+    const current = Object.values(parsed.topic.segments).every(
+      (s) =>
+        s.checkItems.every((i) => Array.isArray(i.tapCorrect) && typeof i.referenceReasoning === 'string') &&
+        (s.workedExample === null || typeof s.workedExample === 'object'),
+    );
+    return current ? parsed : null;
   } catch {
     return null;
   }

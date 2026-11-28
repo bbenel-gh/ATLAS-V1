@@ -40,6 +40,25 @@ export function labelsFromIds(ids: readonly string[], versions: readonly { id: s
 }
 
 /**
+ * When each version was last shown to this pupil (epoch ms by label), from
+ * their attempts (S23, D-55(4)). For the Relearn rule's "seen longest ago".
+ * Worked-example tries (no version), unknown versions and bad times are skipped.
+ */
+export function lastSeenFromAttempts(
+  rows: readonly { video_version_id: string | null; created_at: string }[],
+  versions: readonly { id: string; label: string }[],
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const r of rows) {
+    const label = versions.find((v) => v.id === r.video_version_id)?.label;
+    const at = Date.parse(r.created_at);
+    if (!label || Number.isNaN(at)) continue;
+    out[label] = Math.max(out[label] ?? at, at);
+  }
+  return out;
+}
+
+/**
  * Which state to show. Writes waiting: the phone copy. Nothing waiting: the
  * server, keeping the phone's "away" (the pupil already took the way forward)
  * when the server says that same round ended.

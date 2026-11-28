@@ -9,14 +9,19 @@
  * each with 3 tap options; no accepted answers reach the phone; versions
  * carry their tags; the pupil's interests are readable; the first version
  * for P1 comes from routing.ts.
+ * S23 adds: every question has its reference reasoning and every part a
+ * worked example under 120 words; on 1A, three failed tries give another
+ * version, then the worked example, then "come back"; a return opens a fresh
+ * round and a good answer ends with "Well reasoned"; after 1E comes the exam.
  */
 import { createClient } from '@supabase/supabase-js';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { LESSON_CONTENT_SELECT, toTopicContent } from '../src/data/segmentContentShape.ts';
+import { nextPart, outcomeOf } from '../src/domain/outcome.ts';
 import { planTry } from '../src/domain/segmentScreen.ts';
-import { initialSegmentState } from '../src/domain/tries.ts';
+import { initialSegmentState, reduceSegment, type SegmentEvent, type SegmentState } from '../src/domain/tries.ts';
 import { assertAtlasDev, parseEnvFile } from './lib/devTarget.ts';
 import { PUPILS } from './lib/testFixtures.ts';
 
@@ -71,6 +76,9 @@ for (const code of parts) {
     items.every((i) => i.tapCorrect.length === 3 && i.tapCorrect.filter(Boolean).length === 1),
     items.map((i) => JSON.stringify(i.tapCorrect)).join(' '),
   );
+  check(`${code}: every try has its reference reasoning (S23)`, items.every((i) => i.referenceReasoning.trim().length > 0));
+  const words = (s?.workedExample?.text ?? '').trim().split(/\s+/).filter(Boolean).length;
+  check(`${code}: a worked example under 120 words (S23)`, words > 0 && words < 120, `${words} words`);
   check(`${code}: at least 2 versions with tag lists`, (s?.versions.length ?? 0) >= 2 && s!.versions.every((v) => Array.isArray(v.interestTags)));
 }
 
@@ -83,6 +91,38 @@ if (first) {
   const plan = planTry(initialSegmentState, first.versions, interests);
   console.log(`      1A for P1 (interests: ${interests.join(', ') || 'none'}): ${JSON.stringify(plan)}`);
   check('1A try 1 shows a video version', plan.kind === 'video');
+
+  // S23: the outcome path on the real 1A content, through the same rules the screen uses.
+  let st: SegmentState = initialSegmentState;
+  const apply = (e: SegmentEvent) => {
+    const r = reduceSegment(st, e);
+    if (!r.ok) throw new Error(r.reason);
+    st = r.state;
+    return r.effects;
+  };
+  apply({ type: 'started' });
+  const shown: string[] = [];
+  let effects: { type: string }[] = [];
+  for (let t = 1; t <= 3; t++) {
+    const p = planTry(st, first.versions, interests);
+    shown.push(p.kind === 'video' ? p.label : p.kind);
+    if (t > 1) check(`1A try ${t}: "Let's look at it another way."`, outcomeOf(st, p).kind === 'anotherWay');
+    effects = apply({ type: 'attemptJudged', versionLabel: p.kind === 'video' ? p.label : null, answerCorrect: false, reasoningSound: false, codes: [] });
+  }
+  console.log(`      1A, three failed tries show: ${shown.join(' then ')}`);
+  check('1A: try 2 is a different version', shown[1] !== shown[0] && shown[1] !== 'workedExample');
+  check('1A: with 2 versions, try 3 is the worked example', first.versions.length !== 2 || shown[2] === 'workedExample');
+  const end = planTry(st, first.versions, interests);
+  check(`1A: after 3 failed tries, "We'll come back to this one" and a stalled flag`, outcomeOf(st, end).kind === 'comeBack' && st.status === 'moved_on' && effects.some((e) => e.type === 'raiseStalledFlag'));
+  apply({ type: 'movedOn' });
+  apply({ type: 'returnedLater' });
+  const back = planTry(st, first.versions, interests, { a: 1, b: 2 });
+  check('1A: a return opens a fresh 3 tries with a video', st.triesUsed === 0 && st.round === 2 && back.kind === 'video' && outcomeOf(st, back).kind === 'none');
+  effects = apply({ type: 'attemptJudged', versionLabel: back.kind === 'video' ? back.label : null, answerCorrect: true, reasoningSound: true, codes: [] });
+  const done = outcomeOf(st, planTry(st, first.versions, interests));
+  check('1A: then a good answer is "Well reasoned" and clears the flag', done.kind === 'complete' && effects.some((e) => e.type === 'clearStalledFlag'));
+  const last = parts[parts.length - 1] ?? '';
+  check(`After the last part (${last}) "Next part" goes to the exam`, nextPart(topic.segmentCodes, last).kind === 'exam');
 }
 
 await client.auth.signOut();

@@ -19,18 +19,24 @@ export type TryPlan =
 
 /**
  * What the next try shows. Try 1 of round 1: the first version by interests.
- * Try 1 of a later round: the Relearn rule (no last-seen times until S23).
+ * Try 1 of a later round: the Relearn rule, with the time each version was
+ * last seen (S23, D-55(4)); a version with no time counts as seen longest ago.
  * Tries 2 and 3: an unseen version from the last codes, else the worked example.
  * Deterministic, so coming back to the screen shows the same thing.
  */
-export function planTry(state: SegmentState, versions: readonly RoutableVersion[], interests: readonly string[]): TryPlan {
+export function planTry(
+  state: SegmentState,
+  versions: readonly RoutableVersion[],
+  interests: readonly string[],
+  lastSeenAt: Readonly<Record<string, number>> = {},
+): TryPlan {
   if (state.phase === 'ended' || state.phase === 'away') return { kind: 'ended' };
   const tryNumber = state.phase === 'before' ? 1 : state.triesUsed + 1;
   if (tryNumber === 1) {
     const label =
       state.round <= 1
         ? chooseFirstVersion(versions, interests)
-        : chooseRelearnVersion(versions, state.versionsSeen, state.lastCodes, interests, {});
+        : chooseRelearnVersion(versions, state.versionsSeen, state.lastCodes, interests, lastSeenAt);
     return { kind: 'video', tryNumber, label };
   }
   const next = chooseNextVersion(versions, state.versionsSeen, state.lastCodes, interests);

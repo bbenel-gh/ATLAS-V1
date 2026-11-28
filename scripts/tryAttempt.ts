@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { lastSeenFromAttempts } from '../src/domain/segmentSync.ts';
 import { runCliSql } from './lib/cliSql.ts';
 import { assertAtlasDev, parseEnvFile } from './lib/devTarget.ts';
 import { PUPILS, type TestUser } from './lib/testFixtures.ts';
@@ -212,6 +213,13 @@ async function main() {
   check('Stalled flag cleared', openFlags() === 0, `${openFlags()}`);
   const rounds = read(`select round, count(*) as n from public.attempts where pupil_id = '${P1}' and segment_id = '${seg.id}' group by round order by round;`);
   check('Attempts record their round (3 in round 1, 1 in round 2)', JSON.stringify(rounds.map((r) => [r.round, Number(r.n)])) === '[[1,3],[2,1]]', JSON.stringify(rounds));
+
+  // S23 (D-55(4)): the pupil's own attempts give each version a last-seen time, for Relearn.
+  const seen = await p1.client.from('attempts').select('video_version_id, created_at').eq('segment_id', seg.id).not('video_version_id', 'is', null);
+  const versionRows = read(`select id, label from public.video_versions where segment_id = '${seg.id}';`) as { id: string; label: string }[];
+  const lastSeen = seen.error ? {} : lastSeenFromAttempts(seen.data, versionRows);
+  check('Last-seen times read with the pupil session (S23)', !seen.error && Object.keys(lastSeen).length > 0 && Object.values(lastSeen).every((t) => t > 0),
+    JSON.stringify({ error: seen.error?.message, lastSeen }));
 
   clear(seg.id);
   const left = Number(read(`select count(*) as n from public.attempts where pupil_id = '${P1}' and segment_id = '${seg.id}';`)[0]?.n ?? -1);

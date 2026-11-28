@@ -8,14 +8,17 @@ import { z } from 'zod';
  * (D-29), and the phone only shows the question and its options. It reads
  * one flag per tap option instead (computed field public.tap_correct, D-56),
  * so it can judge a tap itself when the AI check is not available (rule 5).
+ * S23 adds the reference reasoning (one sentence under "Well reasoned.") and
+ * the worked-example photo.
  */
 export const LESSON_CONTENT_SELECT =
   'code, title, subject, class_level, content_version, segments (code, title, sort_order, ' +
   'video_versions (label, misconception_tags, interest_tags), ' +
-  'check_items (id, try_number, question, tap_options, tap_correct, reason_options), ' +
-  'worked_examples (body))';
+  'check_items (id, try_number, question, tap_options, tap_correct, reason_options, reference_reasoning), ' +
+  'worked_examples (body, image_url))';
 
 const reasonOption = z.object({ text: z.string(), code: z.string().nullable().optional() });
+const workedRow = z.object({ body: z.string(), image_url: z.string().nullable().optional() });
 
 const rowSchema = z.object({
   code: z.string(),
@@ -39,10 +42,11 @@ const rowSchema = z.object({
           tap_options: z.array(z.string()),
           tap_correct: z.array(z.boolean()),
           reason_options: z.array(reasonOption),
+          reference_reasoning: z.string().nullable().optional(),
         }),
       ),
       // One-to-one (segment_id is unique), so PostgREST gives an object; an array is accepted too.
-      worked_examples: z.union([z.object({ body: z.string() }), z.array(z.object({ body: z.string() })), z.null()]),
+      worked_examples: z.union([workedRow, z.array(workedRow), z.null()]),
     }),
   ),
 });
@@ -55,14 +59,19 @@ export type SegmentCheckItem = {
   /** One flag per tap option: is it a correct answer (D-56). */
   tapCorrect: boolean[];
   reasonOptions: { text: string; code: string | null }[];
+  /** The sound reasoning for this question, shown after "Well reasoned." ('' when none). */
+  referenceReasoning: string;
 };
+
+/** The worked-example card (FR-20): text under 120 words, and a photo when there is one. */
+export type WorkedExample = { text: string; photoUrl: string | null };
 
 export type SegmentContent = {
   code: string;
   title: string;
   versions: { label: string; misconceptionTags: string[]; interestTags: string[] }[];
   checkItems: SegmentCheckItem[];
-  workedExample: string | null;
+  workedExample: WorkedExample | null;
 };
 
 export type TopicContent = {
@@ -75,6 +84,12 @@ export type TopicContent = {
   segmentCodes: string[];
   segments: Record<string, SegmentContent>;
 };
+
+/** Only a real http(s) address is a photo; anything else shows the text alone. */
+function photoUrl(url: string | null | undefined): string | null {
+  const u = (url ?? '').trim();
+  return /^https?:\/\/\S+$/i.test(u) ? u : null;
+}
 
 /** Pure: the database row as TopicContent. Throws when the row does not have the expected shape. */
 export function toTopicContent(row: unknown): TopicContent {
@@ -98,8 +113,9 @@ export function toTopicContent(row: unknown): TopicContent {
           tapOptions: i.tap_options,
           tapCorrect: i.tap_correct,
           reasonOptions: i.reason_options.map((o) => ({ text: o.text, code: o.code ?? null })),
+          referenceReasoning: i.reference_reasoning ?? '',
         })),
-      workedExample: worked?.body ?? null,
+      workedExample: worked ? { text: worked.body, photoUrl: photoUrl(worked.image_url) } : null,
     };
   }
   return {

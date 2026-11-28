@@ -1,8 +1,12 @@
 # ATLAS V1 status
 
-Last updated: 28 November 2026, team with Bright (S22). Sprint mode is on (D-30).
+Last updated: 28 November 2026, team with Bright (S23). Sprint mode is on (D-30).
 
 ## Current session
+
+S23, segment outcomes, on `feat/S23-outcomes` (cut from `feat/S22-why-readback` at `a7e8d78`, worktree `../ATLAS-V1-S23`). D-57. Tests first: `src/domain/outcome.ts` (outcome per try from the saved state, next part, return from Recommended, part status), last-seen times for Relearn from the pupil's attempts. Screens: "Well reasoned." with one sentence of reasoning, "Let's look at it another way." before the next version, the worked-example card with photo, "We'll come back to this one. You're not behind.", "Next part" and "Relearn"; Home's moved-on card says "Waiting for you" and opens a fresh round; the topic screen lists each part's status quietly. Proven: typecheck, lint, 1118 tests, `try:segment` and `try:attempt` all PASS on atlas-dev. Not proven: the five outcomes on a phone (team, `docs/test-script.md` "B6 outcomes"). Next: S24 path checklist.
+
+## Earlier
 
 S22, confidence, reason, check and read-back, on `feat/S22-why-readback` (cut from `feat/S21-segment-screen` at `0906360`, worktree `../ATLAS-V1-S22`). D-56. Tests first (`5f00988`): `src/domain/tieBreak.ts` (what to ask after an unsure or fallback check, two taps on the phone, final verdict by the server's `resolveAttempt`) and `src/domain/whyFlow.ts` (sure, why, check, read-back with one edit, picks, safeguarding), 45 tests, both 100%. Migration `20261128150000_tap_correct.sql` on atlas-dev: computed field `tap_correct` so the phone judges taps offline without the accepted answers (amends D-55). Phone: `src/data/aiCheck.ts` (20 s, zod, fallback), `src/components/lesson/WhyFlow.tsx` wired after "Next" on the segment screen. `npm run try:why` as TEST-P1 on 1B, all PASS: read-back states the pupil's idea, one edit re-checks under the same id, unsure tie-break with a borderline flag holding the AI output, fallback with a fresh id saved with `ai_fallback`, phone verdict equals server verdict each time. `try:segment`, `try:check`, `try:attempt` pass. Typecheck, lint, test (1079) pass, Android bundle builds. **Not proven: on a phone** (`docs/test-script.md` "B6 why and read-back"). Next: S23.
 

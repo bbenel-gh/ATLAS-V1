@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { labelsFromIds, stateFromServer } from '@/domain/segmentSync';
+import { labelsFromIds, lastSeenFromAttempts, stateFromServer } from '@/domain/segmentSync';
 import type { SegmentState } from '@/domain/tries';
 
 import { queueLessonJob } from './lessonQueue';
@@ -92,6 +92,42 @@ export async function fetchServerSegment(segmentCode: string): Promise<SegmentSt
     });
   } catch {
     return null;
+  }
+}
+
+/**
+ * When each version of this segment was last shown to the pupil (epoch ms by
+ * label), from their own attempts (S23, D-55(4), D-57). {} when offline: the
+ * Relearn rule then counts every seen version as seen longest ago, and the
+ * label decides. Never blocks the screen.
+ */
+export async function fetchLastSeen(segmentCode: string): Promise<Record<string, number>> {
+  try {
+    const userId = await signedInUserId();
+    if (!userId) return {};
+    const pupil = await withTimeout((signal) =>
+      supabase.from('pupils').select('id').eq('user_id', userId).abortSignal(signal).maybeSingle(),
+    );
+    if (pupil.error || !pupil.data) return {};
+    const seg = await withTimeout((signal) =>
+      supabase.from('segments').select('id, video_versions (id, label)').eq('code', segmentCode).abortSignal(signal).limit(1).maybeSingle(),
+    );
+    if (seg.error || !seg.data) return {};
+    const pupilId = pupil.data.id;
+    const segmentId = seg.data.id;
+    const rows = await withTimeout((signal) =>
+      supabase
+        .from('attempts')
+        .select('video_version_id, created_at')
+        .eq('pupil_id', pupilId)
+        .eq('segment_id', segmentId)
+        .not('video_version_id', 'is', null)
+        .abortSignal(signal),
+    );
+    if (rows.error) return {};
+    return lastSeenFromAttempts(rows.data, seg.data.video_versions);
+  } catch {
+    return {};
   }
 }
 

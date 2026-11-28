@@ -246,3 +246,31 @@ Run on Phone A and on Phone B. Signed in as a fake test pupil with consent. The 
 ### e. Two taps
 1. Choose an answer and choose a reason (both tapped), with airplane mode on.
 2. Pass: the read-back appears at once, made from your two choices, with no waiting.
+
+## B6 outcomes (S23)
+
+Run on Phone A and on Phone B. Signed in as a fake test pupil with consent who has not started 1A. The Materials topic is downloaded. To fail a try on purpose, choose a wrong answer and a wrong reason (two taps, no AI needed).
+
+### a. Retry and worked example
+1. Open 1A. Watch the video. Fail try 1.
+2. Pass: "Let's look at it another way." and a different video starts at the top of the screen, then the try 2 question.
+3. Fail try 2. Pass: "Let's look at it another way." and the worked-example card (text, and a photo if one loads) instead of a video, then the try 3 question.
+
+### b. Come back later
+1. Fail try 3.
+2. Pass: "We'll come back to this one. You're not behind." with "Next part" and "Relearn". Nothing red, no verdict.
+3. Pass (admin): a stalled flag for this pupil and 1A, not cleared.
+4. Tap "Next part". Pass: 1B opens.
+
+### c. Recommended and the topic screen
+1. Go to Home. Pass: 1A is under "Recommended for you" with "Waiting for you".
+2. Open the topic. Pass: under the overview, "Parts" lists 1A as "Waiting for you". No ticks, no red or green.
+
+### d. Return and complete
+1. On Home, tap the 1A card. Pass: 1A opens straight into a fresh try 1 with a video.
+2. Answer well with a sound reason. Pass: "Well reasoned." and one sentence of the reasoning, with "Next part" and "Relearn".
+3. Pass (admin): the 1A stalled flag shows cleared. Home no longer lists 1A. The topic screen shows 1A as "Done".
+
+### e. Relearn
+1. On the "Well reasoned." card tap "Relearn". Pass: a fresh try 1 with a video. Status stays "Done" on the topic screen whatever happens next.
+2. Finish 1E. Pass: "Next part" goes to the exam screen (a placeholder until the exam sessions).
