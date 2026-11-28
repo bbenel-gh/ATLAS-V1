@@ -1,0 +1,282 @@
+import { randomUUID } from 'expo-crypto';
+import { useEffect, useReducer, useRef } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+
+import { Card } from '@/components/common/Card';
+import { LoadingCalm } from '@/components/common/LoadingCalm';
+import { PillButton } from '@/components/common/PillButton';
+import { Body, Label } from '@/components/common/Text';
+import { TextField } from '@/components/common/TextField';
+import { spacing } from '@/components/common/theme';
+import { useReducedMotion } from '@/components/common/useReducedMotion';
+import { WHY_COPY } from '@/components/common/whyCopy';
+import { ChoicePill } from '@/components/onboarding/ChoicePill';
+import { requestCheck } from '@/data/aiCheck';
+import type { SegmentCheckItem } from '@/data/segmentContent';
+import type { AttemptRecord, EngineEvent } from '@/data/segmentEngine';
+import type { TriesResult } from '@/domain/tries';
+import { CHECK_TEXT_MAX } from '@/domain/check';
+import type { AnswerRecord } from '@/domain/segmentScreen';
+import { finalVerdict, twoTapCheck } from '@/domain/tieBreak';
+import { canFinishPick, canSubmit, initialWhy, reasonOf, reduceWhy, type WhyState } from '@/domain/whyFlow';
+
+/**
+ * After "Next" on the segment screen (runbook S22; FR-15 to FR-18, FR-22;
+ * CLAUDE.md rules 3, 5, 7, 14). The steps live in src/domain/whyFlow.ts, the
+ * verdict in src/domain/tieBreak.ts (the server's rule, D-29, D-56).
+ *
+ * Sure or not sure, then "Why do you think so?", then the check: two taps on
+ * the phone, otherwise ai-check (20 s, else tap options). The read-back can be
+ * corrected once. A judged attempt goes to the tries reducer and is saved; the
+ * segment screen then shows the next try or the end (S23). Safeguarding: the
+ * neutral line only, no try used, and onContinue asks the same question again.
+ * Nothing here says right or wrong, and nothing is red.
+ */
+export function WhyFlow({
+  item,
+  answer,
+  segmentCode,
+  tryNumber,
+  versionLabel,
+  dispatch,
+  onGrow,
+  onContinue,
+}: {
+  item: SegmentCheckItem;
+  answer: AnswerRecord;
+  segmentCode: string;
+  tryNumber: number;
+  /** null for a worked-example try. */
+  versionLabel: string | null;
+  dispatch: (event: EngineEvent) => Promise<TriesResult>;
+  /** A new step appeared below: scroll it into view. */
+  onGrow: () => void;
+  /** After the safeguarding line: the same try starts again. */
+  onContinue: () => void;
+}) {
+  const [s, send] = useReducer(reduceWhy, undefined, () => initialWhy(randomUUID(), answer.answer_mode));
+  const reduceMotion = useReducedMotion();
+  const fade = reduceMotion ? undefined : FadeIn.duration(300);
+
+  // The check, once per entry into "checking" (the first check, then at most one re-check).
+  const checkedRound = useRef<string | null>(null);
+  useEffect(() => {
+    if (s.step !== 'checking') return;
+    const key = s.edited ? 'second' : 'first';
+    if (checkedRound.current === key) return;
+    checkedRound.current = key;
+    const reason = reasonOf(s);
+    if (!reason) return;
+    const local = twoTapCheck(item, answer.answer_text, answer.answer_mode, reason.text, reason.mode);
+    if (local) {
+      send({ type: 'checked', result: local });
+      return;
+    }
+    let live = true;
+    void requestCheck({
+      attemptId: s.attemptId,
+      segmentCode,
+      tryNumber,
+      questionId: item.id,
+      answerText: answer.answer_text,
+      answerMode: answer.answer_mode,
+      reasonText: reason.text,
+      reasonMode: reason.mode,
+    }).then((outcome) => {
+      if (!live) return;
+      // A fresh attempt id, so a late AI result can never overrule the pupil's taps (D-56).
+      send('ok' in outcome ? { type: 'checked', result: outcome.result } : { type: 'fallback', attemptId: randomUUID() });
+    });
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on entering the step only
+  }, [s.step, s.edited]);
+
+  // Save once at the end: a verdict for the tries reducer, or no verdict (no try used).
+  const saved = useRef(false);
+  useEffect(() => {
+    if ((s.step !== 'done' && s.step !== 'safeguarding') || saved.current) return;
+    saved.current = true;
+    const event = toEngineEvent(s, item, answer, segmentCode, versionLabel);
+    void dispatch(event)
+      .then((r) => {
+        if (!r.ok) console.warn('attempt not applied', r.reason);
+        // Unjudged without safeguarding (not expected): start the same try again, never trap the pupil.
+        if (event.type === 'attemptUnjudged' && s.step === 'done') onContinue();
+      })
+      .catch((e: unknown) => console.warn('attempt save failed', e));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs on reaching the end only
+  }, [s.step]);
+
+  useEffect(() => {
+    onGrow();
+  }, [s.step, onGrow]);
+
+  const reason = s.reason;
+  const showReasonInput = s.step === 'reason' || s.step === 'edit';
+  const acceptedReadBack = s.edited && s.check && (s.step === 'pick' || s.step === 'done');
+
+  return (
+    <View style={styles.stack}>
+      <Card>
+        <Body>{item.question}</Body>
+        <Body muted>{answer.answer_text}</Body>
+      </Card>
+
+      {s.step === 'sure' || s.step === 'reason' ? (
+        <Animated.View entering={fade} style={styles.stack}>
+          <Body>{WHY_COPY.sureQuestion}</Body>
+          <View accessibilityRole="radiogroup" style={styles.row}>
+            <ChoicePill kind="radio" label={WHY_COPY.sure} selected={s.sure === true} onPress={() => send({ type: 'sure', sure: true })} />
+            <ChoicePill kind="radio" label={WHY_COPY.notSure} selected={s.sure === false} onPress={() => send({ type: 'sure', sure: false })} />
+          </View>
+        </Animated.View>
+      ) : null}
+
+      {showReasonInput ? (
+        <Animated.View entering={fade} style={styles.stack}>
+          <Body accessibilityRole="header">{WHY_COPY.why}</Body>
+          {reason.mode === 'typing' ? (
+            <TextField
+              accessibilityLabel={WHY_COPY.why}
+              placeholder={WHY_COPY.typeHint}
+              value={reason.text}
+              onChangeText={(text) => send({ type: 'reasonTyped', text })}
+              multiline
+              maxLength={CHECK_TEXT_MAX}
+            />
+          ) : (
+            <View accessibilityRole="radiogroup" style={styles.options}>
+              {item.reasonOptions.map((o) => (
+                <ChoicePill
+                  key={o.text}
+                  kind="radio"
+                  label={o.text}
+                  selected={reason.tap === o.text}
+                  onPress={() => send({ type: 'reasonTapped', option: o.text })}
+                />
+              ))}
+            </View>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => send({ type: 'reasonMode', mode: reason.mode === 'typing' ? 'tap' : 'typing' })}
+            style={styles.quiet}
+            hitSlop={8}
+          >
+            <Body muted>{reason.mode === 'typing' ? WHY_COPY.chooseInstead : WHY_COPY.typeInstead}</Body>
+          </Pressable>
+          <PillButton label={WHY_COPY.check} onPress={() => send({ type: 'submit' })} disabled={!canSubmit(s)} />
+        </Animated.View>
+      ) : null}
+
+      {s.step === 'checking' ? <LoadingCalm label={WHY_COPY.reading} /> : null}
+
+      {s.step === 'readBack' && s.check ? (
+        <Animated.View entering={fade} style={styles.stack}>
+          <Body accessibilityLiveRegion="polite">{WHY_COPY.readBack(s.check.readBack)}</Body>
+          <View style={styles.row}>
+            <PillButton label={WHY_COPY.yes} onPress={() => send({ type: 'readBackYes' })} />
+            <PillButton variant="secondary" label={WHY_COPY.notQuite} onPress={() => send({ type: 'readBackNotQuite' })} />
+          </View>
+        </Animated.View>
+      ) : null}
+
+      {acceptedReadBack && s.check ? <Body>{WHY_COPY.readBackAccepted(s.check.readBack)}</Body> : null}
+
+      {s.step === 'pick' ? (
+        <Animated.View entering={fade} style={styles.stack}>
+          <Body accessibilityLiveRegion="polite">{s.ask.why === 'fallback' ? WHY_COPY.fallback : WHY_COPY.tieBreak}</Body>
+          {s.ask.answer ? (
+            <View accessibilityRole="radiogroup" style={styles.options}>
+              <Label>{WHY_COPY.yourAnswer}</Label>
+              {item.tapOptions.map((o) => (
+                <ChoicePill key={o} kind="radio" label={o} selected={s.tapAnswer === o} onPress={() => send({ type: 'pickAnswer', option: o })} />
+              ))}
+            </View>
+          ) : null}
+          {s.ask.reason ? (
+            <View accessibilityRole="radiogroup" style={styles.options}>
+              <Label>{WHY_COPY.yourReason}</Label>
+              {item.reasonOptions.map((o) => (
+                <ChoicePill
+                  key={o.text}
+                  kind="radio"
+                  label={o.text}
+                  selected={s.tapReason === o.text}
+                  onPress={() => send({ type: 'pickReason', option: o.text })}
+                />
+              ))}
+            </View>
+          ) : null}
+          <PillButton label={WHY_COPY.next} onPress={() => send({ type: 'pickDone' })} disabled={!canFinishPick(s)} />
+        </Animated.View>
+      ) : null}
+
+      {s.step === 'safeguarding' ? (
+        <Animated.View entering={fade} style={styles.stack}>
+          <Body accessibilityLiveRegion="polite">{WHY_COPY.safeguarding}</Body>
+          <PillButton label={WHY_COPY.next} onPress={onContinue} />
+        </Animated.View>
+      ) : null}
+
+      {s.step === 'done' ? <LoadingCalm /> : null}
+    </View>
+  );
+}
+
+/** The attempt and its verdict as the segment engine takes them (FR-23). */
+function toEngineEvent(
+  s: WhyState,
+  item: SegmentCheckItem,
+  answer: AnswerRecord,
+  segmentCode: string,
+  versionLabel: string | null,
+): EngineEvent {
+  const reason = reasonOf(s) ?? { text: '', mode: s.reason.mode };
+  const attempt: AttemptRecord = {
+    attempt_id: s.attemptId,
+    segment_code: segmentCode,
+    question_id: item.id,
+    version_label: versionLabel,
+    answer_text: answer.answer_text,
+    answer_mode: answer.answer_mode,
+    reason_text: reason.text,
+    reason_mode: reason.mode,
+    sure: s.sure ?? false,
+    time_taken_ms: answer.time_taken_ms,
+    changed_answer: answer.changed_answer,
+    read_back_confirmed: s.readBackConfirmed,
+    tap_answer: s.tapAnswer,
+    tap_reason: s.tapReason,
+    client_created_at: new Date().toISOString(),
+  };
+  const verdict = finalVerdict({
+    item,
+    answerText: answer.answer_text,
+    answerMode: answer.answer_mode,
+    reasonText: reason.text,
+    reasonMode: reason.mode,
+    check: s.check,
+    tapAnswer: s.tapAnswer,
+    tapReason: s.tapReason,
+  });
+  if (verdict.kind !== 'judged') return { type: 'attemptUnjudged', attempt };
+  return {
+    type: 'attemptJudged',
+    attempt,
+    answerCorrect: verdict.answerCorrect,
+    reasoningSound: verdict.reasoningSound,
+    codes: verdict.codes,
+    borderline: verdict.borderline,
+  };
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: spacing.lg, alignSelf: 'stretch' },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
+  options: { gap: spacing.md, alignItems: 'flex-start' },
+  quiet: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
+});

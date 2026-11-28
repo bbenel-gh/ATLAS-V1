@@ -5,12 +5,14 @@ import { z } from 'zod';
  * imports, so scripts can run the same query from Node.
  *
  * The accepted answers are never read (D-55): the server judges answers
- * (D-29), and the phone only shows the question and its options.
+ * (D-29), and the phone only shows the question and its options. It reads
+ * one flag per tap option instead (computed field public.tap_correct, D-56),
+ * so it can judge a tap itself when the AI check is not available (rule 5).
  */
 export const LESSON_CONTENT_SELECT =
   'code, title, subject, class_level, content_version, segments (code, title, sort_order, ' +
   'video_versions (label, misconception_tags, interest_tags), ' +
-  'check_items (id, try_number, question, tap_options, reason_options), ' +
+  'check_items (id, try_number, question, tap_options, tap_correct, reason_options), ' +
   'worked_examples (body))';
 
 const reasonOption = z.object({ text: z.string(), code: z.string().nullable().optional() });
@@ -35,6 +37,7 @@ const rowSchema = z.object({
           try_number: z.number().int(),
           question: z.string(),
           tap_options: z.array(z.string()),
+          tap_correct: z.array(z.boolean()),
           reason_options: z.array(reasonOption),
         }),
       ),
@@ -49,6 +52,8 @@ export type SegmentCheckItem = {
   tryNumber: number;
   question: string;
   tapOptions: string[];
+  /** One flag per tap option: is it a correct answer (D-56). */
+  tapCorrect: boolean[];
   reasonOptions: { text: string; code: string | null }[];
 };
 
@@ -91,6 +96,7 @@ export function toTopicContent(row: unknown): TopicContent {
           tryNumber: i.try_number,
           question: i.question,
           tapOptions: i.tap_options,
+          tapCorrect: i.tap_correct,
           reasonOptions: i.reason_options.map((o) => ({ text: o.text, code: o.code ?? null })),
         })),
       workedExample: worked?.body ?? null,

@@ -16,8 +16,10 @@ import { PillButton } from '@/components/common/PillButton';
 import { Screen } from '@/components/common/Screen';
 import { Body, Heading } from '@/components/common/Text';
 import { spacing } from '@/components/common/theme';
+import { WhyFlow } from '@/components/lesson/WhyFlow';
 import { YourTurn } from '@/components/lesson/YourTurn';
 import { loadLessonContent, type LessonContent, type SegmentContent } from '@/data/segmentContent';
+import type { EngineEvent } from '@/data/segmentEngine';
 import { MATERIALS_TOPIC } from '@/data/segments';
 import { loadTopicForPlay } from '@/data/topicMedia';
 import { useSegment } from '@/data/useSegment';
@@ -31,6 +33,7 @@ import {
   type AnswerRecord,
   type TryPlan,
 } from '@/domain/segmentScreen';
+import type { TriesResult } from '@/domain/tries';
 import type { TopicMedia } from '@/domain/videoPlan';
 
 /**
@@ -58,6 +61,8 @@ export default function Segment() {
   });
   const segment = useSegment(code);
   const [downloaded, setDownloaded] = useState(false);
+  // A try with no verdict (safeguarding, S22) starts the same try again from a fresh answer.
+  const [restarts, setRestarts] = useState(0);
 
   // Open round 1 once the saved state is known (start_segment_round, D-54).
   const startedRef = useRef(false);
@@ -121,9 +126,19 @@ export default function Segment() {
 
   const plan = planTry(state, seg.versions, content.content.interests);
   // A new try (or round) is a new key, so the board and the answer start fresh.
-  const tryKey = plan.kind === 'ended' ? 'ended' : `${state.round}-${plan.tryNumber}`;
+  const tryKey = plan.kind === 'ended' ? 'ended' : `${state.round}-${plan.tryNumber}-${restarts}`;
   return (
-    <SegmentTry key={tryKey} code={code} plan={plan} seg={seg} lesson={content.content} media={media.media} onMissing={retry} />
+    <SegmentTry
+      key={tryKey}
+      code={code}
+      plan={plan}
+      seg={seg}
+      lesson={content.content}
+      media={media.media}
+      onMissing={retry}
+      dispatch={dispatch}
+      onRestart={() => setRestarts((n) => n + 1)}
+    />
   );
 }
 
@@ -134,6 +149,8 @@ function SegmentTry({
   lesson,
   media,
   onMissing,
+  dispatch,
+  onRestart,
 }: {
   code: string;
   plan: TryPlan;
@@ -141,6 +158,8 @@ function SegmentTry({
   lesson: LessonContent;
   media: TopicMedia;
   onMissing: () => void;
+  dispatch: (event: EngineEvent) => Promise<TriesResult>;
+  onRestart: () => void;
 }) {
   const scroll = useBoardScroll();
   const [draft, onDraft] = useReducer(draftReducer, emptyDraft);
@@ -171,8 +190,17 @@ function SegmentTry({
   const item = itemForTry(seg.checkItems, plan.tryNumber);
   const turn = item ? (
     answer ? (
-      // S22 continues here: sure or not sure, "Why do you think so?", the check and the read-back.
-      <Body accessibilityLiveRegion="polite">{COPY.segment.nextStepSoon}</Body>
+      // S22: sure or not sure, "Why do you think so?", the check and the read-back.
+      <WhyFlow
+        item={item}
+        answer={answer}
+        segmentCode={code}
+        tryNumber={plan.tryNumber}
+        versionLabel={plan.kind === 'video' ? plan.label : null}
+        dispatch={dispatch}
+        onGrow={scroll.scrollToEnd}
+        onContinue={onRestart}
+      />
     ) : (
       <YourTurn
         question={item.question}

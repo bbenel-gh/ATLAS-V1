@@ -9,12 +9,13 @@ const segment = (code: string, sort_order: number, extra: object = {}) => ({
     { label: 'a', misconception_tags: [], interest_tags: ['football'] },
   ],
   check_items: [
-    { id: 'q3', try_number: 3, question: 'Q3', tap_options: ['x', 'y', 'z'], reason_options: [] },
+    { id: 'q3', try_number: 3, question: 'Q3', tap_options: ['x', 'y', 'z'], tap_correct: [false, false, true], reason_options: [] },
     {
       id: 'q1',
       try_number: 1,
       question: 'Q1',
       tap_options: ['x', 'y', 'z'],
+      tap_correct: [true, false, false],
       reason_options: [{ text: 'sound', code: null }, { text: 'heavy', code: '1A-M1' }, { text: 'old' }],
     },
   ],
@@ -58,6 +59,13 @@ describe('toTopicContent', () => {
     expect(t.segments['1A']?.workedExample).toBe('Worked 1A');
     expect(t.segments['1B']?.workedExample).toBe('From a list');
     expect(t.segments.OV?.workedExample).toBeNull();
+  });
+
+  it('keeps one correct-tap flag per tap option, in order (D-56)', () => {
+    expect(t.segments['1A']?.checkItems.map((i) => i.tapCorrect)).toEqual([
+      [true, false, false],
+      [false, false, true],
+    ]);
   });
 
   it('holds no accepted answers, even if the server sent them', () => {

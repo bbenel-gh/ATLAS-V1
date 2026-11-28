@@ -25,7 +25,8 @@
     "test:overview": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/testOverview.ts",
     "try:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryCheck.ts",
     "try:attempt": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryAttempt.ts",
-    "try:segment": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/trySegment.ts"
+    "try:segment": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/trySegment.ts",
+    "try:why": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryWhy.ts"
   },
   "dependencies": {
     "@expo-google-fonts/caveat": "^0.4.2",

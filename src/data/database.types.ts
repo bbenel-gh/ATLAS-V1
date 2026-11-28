@@ -1415,6 +1415,10 @@ export type Database = {
         Args: { p_round: number; p_segment_id: string }
         Returns: number
       }
+      tap_correct: {
+        Args: { item: Database["public"]["Tables"]["check_items"]["Row"] }
+        Returns: boolean[]
+      }
     }
     Enums: {
       ai_job: "overview" | "check" | "mark_theory" | "read_handwriting"

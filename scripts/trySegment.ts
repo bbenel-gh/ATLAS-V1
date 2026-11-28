@@ -66,6 +66,11 @@ for (const code of parts) {
     `${items.length} items`,
   );
   check(`${code}: 3 tap options for every try`, items.every((i) => i.tapOptions.length === 3));
+  check(
+    `${code}: one correct-tap flag per option, exactly one correct (D-56)`,
+    items.every((i) => i.tapCorrect.length === 3 && i.tapCorrect.filter(Boolean).length === 1),
+    items.map((i) => JSON.stringify(i.tapCorrect)).join(' '),
+  );
   check(`${code}: at least 2 versions with tag lists`, (s?.versions.length ?? 0) >= 2 && s!.versions.every((v) => Array.isArray(v.interestTags)));
 }
 

@@ -202,6 +202,35 @@ describe('fallback (rule 5)', () => {
   });
 });
 
+describe('events out of step change nothing', () => {
+  it('ignores sure and reason changes once checking', () => {
+    const s = run(typedReason(initialWhy(ID, 'typing')), { type: 'submit' });
+    for (const e of [
+      { type: 'sure', sure: false },
+      { type: 'reasonTyped', text: 'other' },
+      { type: 'reasonTapped', option: 'Shiny things are metal' },
+      { type: 'reasonMode', mode: 'tap' },
+      { type: 'submit' },
+      { type: 'pickAnswer', option: 'It is hard' },
+      { type: 'pickReason', option: 'Shiny things are metal' },
+      { type: 'pickDone' },
+    ] as WhyEvent[]) {
+      expect(reduceWhy(s, e)).toBe(s);
+    }
+  });
+
+  it('ignores a pick for the reason when only the answer is asked', () => {
+    const s = run(
+      typedReason(initialWhy(ID, 'typing')),
+      { type: 'submit' },
+      { type: 'checked', result: ai({ answerCorrect: 'unsure', reasoningSound: 'no' }) },
+      { type: 'readBackYes' },
+    );
+    expect(s.ask).toEqual({ answer: true, reason: false, why: 'unsure' });
+    expect(run(s, { type: 'pickReason', option: 'Shiny things are metal' }).tapReason).toBeNull();
+  });
+});
+
 describe('safeguarding (rule 14)', () => {
   it('shows only the neutral step, with no read-back or tie-break', () => {
     const s = run(

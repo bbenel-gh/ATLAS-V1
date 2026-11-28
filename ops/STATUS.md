@@ -1,8 +1,12 @@
 # ATLAS V1 status
 
-Last updated: 28 November 2026, team with Bright (S21). Sprint mode is on (D-30).
+Last updated: 28 November 2026, team with Bright (S22). Sprint mode is on (D-30).
 
 ## Current session
+
+S22, confidence, reason, check and read-back, on `feat/S22-why-readback` (cut from `feat/S21-segment-screen` at `0906360`, worktree `../ATLAS-V1-S22`). D-56. Tests first (`5f00988`): `src/domain/tieBreak.ts` (what to ask after an unsure or fallback check, two taps on the phone, final verdict by the server's `resolveAttempt`) and `src/domain/whyFlow.ts` (sure, why, check, read-back with one edit, picks, safeguarding), 45 tests, both 100%. Migration `20261128150000_tap_correct.sql` on atlas-dev: computed field `tap_correct` so the phone judges taps offline without the accepted answers (amends D-55). Phone: `src/data/aiCheck.ts` (20 s, zod, fallback), `src/components/lesson/WhyFlow.tsx` wired after "Next" on the segment screen. `npm run try:why` as TEST-P1 on 1B, all PASS: read-back states the pupil's idea, one edit re-checks under the same id, unsure tie-break with a borderline flag holding the AI output, fallback with a fresh id saved with `ai_fallback`, phone verdict equals server verdict each time. `try:segment`, `try:check`, `try:attempt` pass. Typecheck, lint, test (1079) pass, Android bundle builds. **Not proven: on a phone** (`docs/test-script.md` "B6 why and read-back"). Next: S23.
+
+## Earlier
 
 S21, segment screen part 1, on `feat/S21-segment-screen` (cut from `feat/S20-attempts-data`). D-55. Tests first (`9efe067`): `src/domain/segmentScreen.ts` (version for each try from routing.ts, question for exactly that try, "Part n of 5", answer draft with changed answer and time taken), 32 tests at 100%. Content for the screen read without accepted answers and kept on the phone (`src/data/segmentContentShape.ts`, `segmentContent.ts`). `YourTurn` (Caveat heading, typing first, "Choose an answer instead" with 3 pills, Next) and `app/(lessons)/segment/[id].tsx` (header P10, board with the routed version, "Watch again" keeps the answer, worked-example card, placeholders for S22 and S23). `npm run try:segment` as TEST-P1: 21 of 21 PASS. Typecheck, lint, test (1015) pass, Android bundle builds. Phone checks: `docs/test-script.md` "B6 segment screen" steps a to e run by the team and reported proven in chat (28 Nov), so video to question works on both phones. Next: S22.
 

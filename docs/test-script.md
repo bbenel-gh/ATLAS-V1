@@ -212,9 +212,37 @@ Run on Phone A and on Phone B. Signed in as a fake test pupil with consent. The 
 
 ### d. Next
 1. Tap "Next".
-2. Pass: a calm line "Thank you. The next step is coming soon." (S22 builds the next steps.)
+2. Pass: "How sure are you?" appears under your question and answer (S22, below).
 
 ### e. Offline
 1. Open 1A once with data. Close the app. Turn on airplane mode.
 2. Open the app and go to 1A again.
 3. Pass: the video plays, "Your turn" shows the question, and nothing waits on the network.
+
+## B6 why and read-back (S22)
+
+Run on Phone A and on Phone B. Signed in as a fake test pupil with consent. The Materials topic is downloaded. Until the 1B content is signed off (freeze 5 Dec) the AI verdicts follow DRAFT references, so judge the steps, not whether the verdict is right.
+
+### a. Sure or not sure, then why
+1. Open 1B, watch the video, type the answer "Iron is strong", tap "Next".
+2. Pass: "How sure are you?" with "Sure" and "Not sure". Nothing else can be done until you tap one.
+3. Tap "Sure". "Why do you think so?" appears. Type "because it is heavy". "Check my thinking" turns on.
+4. Tap "Choose a reason instead": three reasons as pills. Tap "Type my reason instead": your words are still there.
+
+### b. The check and the read-back
+1. Tap "Check my thinking".
+2. Pass: "Reading your answer" shows, then "Here's what I understood: You said that ... Is that right?" stating your idea, with "Yes" and "Not quite". No right or wrong anywhere, nothing red.
+
+### c. Not quite, once only
+1. Tap "Not quite". Change the reason to "because it does not bend easily". Tap "Check my thinking".
+2. Pass: the new read-back shows with no "Is that right?" and no second "Not quite". If the check is unsure, "Which of these is closest to what you meant?" shows the options; pick and tap "Next".
+3. Pass: the next try starts (another version or the worked example), or the end of the part. A try was used unless the answer and reason were both judged sound.
+
+### d. Airplane mode
+1. Start a new try. Answer by typing, tap "Sure", type a reason. Turn on airplane mode. Tap "Check my thinking".
+2. Pass: within 20 seconds "I could not check that just now. Pick the one closest to what you meant." with your answer options and your reason options. Pick one of each, tap "Next", and the lesson carries on. Nothing waits on the network.
+3. Turn data back on. Pass (admin): the attempt arrives with `ai_fallback` true.
+
+### e. Two taps
+1. Choose an answer and choose a reason (both tapped), with airplane mode on.
+2. Pass: the read-back appears at once, made from your two choices, with no waiting.

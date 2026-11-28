@@ -21,7 +21,10 @@ async function readCache(userId: string, topicCode: string): Promise<LessonConte
     const text = await AsyncStorage.getItem(cacheKey(userId, topicCode));
     if (!text) return null;
     const parsed = JSON.parse(text) as LessonContent;
-    return parsed.topic?.segments && Array.isArray(parsed.interests) ? parsed : null;
+    if (!parsed.topic?.segments || !Array.isArray(parsed.interests)) return null;
+    // A copy kept before D-56 has no correct-tap flags: read it again from the server.
+    const flagged = Object.values(parsed.topic.segments).every((s) => s.checkItems.every((i) => Array.isArray(i.tapCorrect)));
+    return flagged ? parsed : null;
   } catch {
     return null;
   }
