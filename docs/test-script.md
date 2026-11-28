@@ -275,12 +275,12 @@ Run on Phone A and on Phone B. Signed in as a fake test pupil with consent who h
 1. On the "Well reasoned." card tap "Relearn". Pass: a fresh try 1 with a video. Status stays "Done" on the topic screen whatever happens next.
 2. Finish 1E. Pass: "Next part" goes to the exam screen (a placeholder until the exam sessions).
 
-## Keyboard (BUG-1, D-58)
+## Keyboard (BUG-1, D-60)
 
-Run on Phone A and on Phone B, in a part you have not finished.
+Run on Phone A and on Phone B, in a part you have not finished. First close Expo Go fully and open the project again, so the new keyboard code loads.
 
 1. Open a part, watch the video to "Your turn", tap the answer box.
-2. Pass: the keyboard opens and the whole box, with the question above it, is in view above the keyboard.
+2. Pass: as the keyboard slides up, the page slides up with it, like in WhatsApp. The whole box, with the question above it, stays in view above the keyboard while you type.
 3. Type six lines (press enter between them). Pass: the box stops growing after about five lines and the line you are typing stays in view.
 4. Tap "Next", "Sure", then the "Why do you think so?" box. Pass: as in step 2.
 5. Check, tap "Not quite" and edit the reason. Pass: as in step 2.
