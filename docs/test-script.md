@@ -275,17 +275,22 @@ Run on Phone A and on Phone B. Signed in as a fake test pupil with consent who h
 1. On the "Well reasoned." card tap "Relearn". Pass: a fresh try 1 with a video. Status stays "Done" on the topic screen whatever happens next.
 2. Finish 1E. Pass: "Next part" goes to the exam screen (a placeholder until the exam sessions).
 
-## Keyboard (BUG-1, D-60)
+## Keyboard (BUG-1, D-60, D-61)
 
-Run on Phone A and on Phone B, in a part you have not finished. First close Expo Go fully and open the project again, so the new keyboard code loads.
+Run on Phone A and on Phone B. First close Expo Go fully and open the project again, so the new keyboard code loads.
 
-1. Open a part, watch the video to "Your turn", tap the answer box.
-2. Pass: as the keyboard slides up, the page slides up with it, like in WhatsApp. The whole box, with the question above it, stays in view above the keyboard while you type.
-3. Type six lines (press enter between them). Pass: the box stops growing after about five lines and the line you are typing stays in view.
-4. Tap "Next", "Sure", then the "Why do you think so?" box. Pass: as in step 2.
-5. Check, tap "Not quite" and edit the reason. Pass: as in step 2.
-6. Close the keyboard. Pass: the page settles with no jump. Scroll the board off screen: it pauses. "Watch again" still scrolls back to the board.
-7. Pass: the same for the overview questions on the topic screen and the name box in onboarding.
+The rule, as in WhatsApp: when you tap a box, the keyboard slides up and the box slides up with it, sitting just above the keyboard. You always see what you type. The content above the box moves up too.
+
+Check each box. Pass for every one: the box stays fully in view, just above the keyboard, while you type.
+
+1. Sign in: the code boxes, then the PIN boxes.
+2. PIN lock: leave the app for more than 5 minutes, come back, type the PIN.
+3. Onboarding (a new test pupil): the name box.
+4. Topic screen, after the overview: "Tell a friend" and "Which part felt confusing?".
+5. A part, at "Your turn": the answer box. Type six lines; the box stops growing after about five lines and the line you type stays in view.
+6. "Why do you think so?": the reason box.
+7. Check, tap "Not quite", edit the reason.
+8. Close the keyboard each time. Pass: the page settles with no jump. The board still pauses when scrolled off, and "Watch again" still scrolls back to it.
 
 ## Sprint 1 demo (S24)
 
@@ -297,4 +302,3 @@ Run once on Phone A with the dev build, as a fake test pupil who has not started
 4. 1A to 1E: in each part answer at least one try badly on purpose (Force "Wrong + wrong", or a wrong answer), so every part has at least one retry. Finish each part or let it move on.
 5. After 1E, "Next part". Pass: the exam screen (a placeholder until the exam sessions).
 6. Stop the timer. In the shift log write: the total time, the time per part, and every moment someone was unsure what to do or what a screen meant. These go to Bright.
-

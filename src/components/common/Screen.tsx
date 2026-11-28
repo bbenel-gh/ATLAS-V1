@@ -5,8 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors, spacing } from './theme';
 
-/** Space kept between the focused box and the top of the keyboard (D-60). */
-const KEYBOARD_GAP = 24;
+/** Space kept between the focused box and the top of the keyboard: just above it, as in WhatsApp (D-61). */
+const KEYBOARD_GAP = 8;
 
 /**
  * The page wrapper for every screen: paper background, safe area, scrolling,
