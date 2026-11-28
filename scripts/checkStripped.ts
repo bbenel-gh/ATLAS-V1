@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
-const MARKERS = ['atlas-dev-force-panel', 'atlas-dev-force-check'];
+const MARKERS = ['atlas-dev-force-panel', 'atlas-dev-force-check', 'atlas-dev-keyboard-line'];
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -48,8 +48,8 @@ const releaseDir = exportBundle(false);
 try {
   const dev = found(devDir);
   const release = found(releaseDir);
-  check('The dev bundle has the force panel (the search works)', MARKERS.every((m) => dev[m]), JSON.stringify(dev));
-  check('The release bundle (preview, production) has no force panel or force code', MARKERS.every((m) => !release[m]), JSON.stringify(release));
+  check('The dev bundle has the force panel and keyboard line (the search works)', MARKERS.every((m) => dev[m]), JSON.stringify(dev));
+  check('The release bundle (preview, production) has no force panel, force code or keyboard line', MARKERS.every((m) => !release[m]), JSON.stringify(release));
 } finally {
   rmSync(devDir, { recursive: true, force: true });
   rmSync(releaseDir, { recursive: true, force: true });
