@@ -39,6 +39,7 @@ import {
   type CheckSegment,
   type TapReason,
 } from '../../../src/domain/check.ts';
+import { forcedCheck } from '../../../src/domain/devForce.ts';
 import { AI_TIMEOUT_MS, capCheck, startOfUtcDay } from '../../../src/domain/overview.ts';
 import type { Verdict } from '../../../src/domain/aiSchemas.ts';
 
@@ -90,6 +91,9 @@ function reply(status: number, body: CheckReply, outcome: string, started: numbe
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }
 
+/** S24 (D-59): forced verdicts for the path checklist. Set on atlas-dev only, never on production. */
+const allowForce = Deno.env.get('ATLAS_DEV_FORCE') === 'true';
+
 const asStrings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 Deno.serve(async (req) => {
@@ -106,6 +110,7 @@ Deno.serve(async (req) => {
   const parsed = checkInputSchema.safeParse(body);
   if (!parsed.success) return reply(400, { error: 'bad_input' }, 'bad_input', started);
   const input = parsed.data;
+  if (input.force && !allowForce) return reply(403, { error: 'forbidden' }, 'force_not_allowed', started);
 
   try {
     if (!url || !serviceKey) throw new Error('function is not configured');
@@ -197,6 +202,49 @@ Deno.serve(async (req) => {
       if (kept.error) throw new Error('could not keep the check result');
     };
 
+    // Rule 14: a flag for the admin. The app shows only the neutral message (S21, S22). S27 adds the alert email.
+    const raiseSafeguarding = async (): Promise<string> => {
+      const flag = await admin
+        .from('flags')
+        .insert({
+          pupil_id: pupilId,
+          kind: 'safeguarding',
+          segment_id: seg.data.id,
+          note: `Check answer, segment ${input.segment_code}, try ${input.try_number}, question ${input.question_id}`,
+        })
+        .select('id')
+        .single();
+      if (flag.error) throw new Error('could not create the safeguarding flag');
+      return flag.data.id;
+    };
+
+    // S24 (D-59): a dev-forced result, no model call. Kept and flagged like a real check,
+    // logged with model "dev-forced". The pupil's taps still decide their side.
+    if (input.force) {
+      const forced = forcedCheck(input.force, { segmentCodes, answerText: input.answer_text, reasonText: input.reason_text });
+      if (!forced) return reply(400, { error: 'bad_input' }, 'bad_force', started, pupilId);
+      const log = await admin.from('ai_calls').insert({
+        job: 'check',
+        model: 'dev-forced',
+        pupil_id: pupilId,
+        input: {
+          segment_code: input.segment_code,
+          try_number: input.try_number,
+          question_id: input.question_id,
+          answer_mode: input.answer_mode,
+          reason_mode: input.reason_mode,
+          force: input.force,
+        },
+        output: forced,
+        ok: true,
+        latency_ms: 0,
+      });
+      if (log.error) console.error(JSON.stringify({ outcome: 'log_failed', pupil_id: pupilId }));
+      const result = combineCheck({ ai: forced, tapAnswer, tapReason });
+      await keep(result, result.safeguarding ? await raiseSafeguarding() : null);
+      return reply(200, { ok: true, result }, 'checked_forced', started, pupilId);
+    }
+
     if (tapAnswer && tapReason) {
       const result = combineCheck({ ai: null, tapAnswer, tapReason, readBack: tapReadBack(input.answer_text, input.reason_text) });
       await keep(result, null);
@@ -263,23 +311,7 @@ Deno.serve(async (req) => {
 
     const result = combineCheck({ ai, tapAnswer, tapReason });
 
-    // Rule 14: a flag for the admin. The app shows only the neutral message (S21, S22). S27 adds the alert email.
-    let flagId: string | null = null;
-    if (result.safeguarding) {
-      const flag = await admin
-        .from('flags')
-        .insert({
-          pupil_id: pupilId,
-          kind: 'safeguarding',
-          segment_id: seg.data.id,
-          note: `Check answer, segment ${input.segment_code}, try ${input.try_number}, question ${input.question_id}`,
-        })
-        .select('id')
-        .single();
-      if (flag.error) throw new Error('could not create the safeguarding flag');
-      flagId = flag.data.id;
-    }
-    await keep(result, flagId);
+    await keep(result, result.safeguarding ? await raiseSafeguarding() : null);
 
     return reply(200, { ok: true, result }, result.safeguarding ? 'checked_safeguarding' : 'checked', started, pupilId);
   } catch (e) {

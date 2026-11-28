@@ -13,6 +13,7 @@ import { useReducedMotion } from '@/components/common/useReducedMotion';
 import { WHY_COPY } from '@/components/common/whyCopy';
 import { ChoicePill } from '@/components/onboarding/ChoicePill';
 import { requestCheck } from '@/data/aiCheck';
+import { takeForce } from '@/data/devFlags';
 import type { SegmentCheckItem } from '@/data/segmentContent';
 import type { AttemptRecord, EngineEvent } from '@/data/segmentEngine';
 import type { TriesResult } from '@/domain/tries';
@@ -68,7 +69,9 @@ export function WhyFlow({
     checkedRound.current = key;
     const reason = reasonOf(s);
     if (!reason) return;
-    const local = twoTapCheck(item, answer.answer_text, answer.answer_mode, reason.text, reason.mode);
+    // Dev builds only (S24): a forced verdict skips the AI and the two-tap shortcut.
+    const force = __DEV__ ? takeForce() : null;
+    const local = force ? null : twoTapCheck(item, answer.answer_text, answer.answer_mode, reason.text, reason.mode);
     if (local) {
       send({ type: 'checked', result: local });
       return;
@@ -83,7 +86,7 @@ export function WhyFlow({
       answerMode: answer.answer_mode,
       reasonText: reason.text,
       reasonMode: reason.mode,
-    }).then((outcome) => {
+    }, force).then((outcome) => {
       if (!live) return;
       // A fresh attempt id, so a late AI result can never overrule the pupil's taps (D-56).
       send('ok' in outcome ? { type: 'checked', result: outcome.result } : { type: 'fallback', attemptId: randomUUID() });

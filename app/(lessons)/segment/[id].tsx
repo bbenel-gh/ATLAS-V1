@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState, type ComponentType } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { DevSignOut } from '@/components/auth/DevSignOut';
@@ -37,6 +37,13 @@ import {
 } from '@/domain/segmentScreen';
 import type { SegmentState, TriesResult } from '@/domain/tries';
 import type { TopicMedia } from '@/domain/videoPlan';
+
+// Dev builds only (S24, D-59): loaded only when __DEV__ is true, so Metro leaves
+// it out of preview and production bundles (npm run check:stripped).
+const ForceVerdictPanel: ComponentType | null = __DEV__
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require('@/components/dev/ForceVerdictPanel') as typeof import('@/components/dev/ForceVerdictPanel')).ForceVerdictPanel
+  : null;
 
 /**
  * Segment screen (runbook S21 to S23; FR-14 to FR-26a). The id is the segment
@@ -125,7 +132,9 @@ export default function Segment() {
   }
   const media = mediaQuery.data;
   const content = contentQuery.data;
-  if (!media || !content || !ready || lastSeenQuery.isPending || returning) {
+  // Last-seen times only matter for try 1 of a later round (Relearn, a return); never wait otherwise.
+  const needsLastSeen = state.phase === 'trying' && state.round > 1 && state.triesUsed === 0;
+  if (!media || !content || !ready || (needsLastSeen && lastSeenQuery.isPending) || returning) {
     return (
       <Screen>
         <LoadingCalm />
@@ -285,6 +294,7 @@ function SegmentTry({
         {anotherWay}
         <WorkedExampleCard example={seg.workedExample} />
         {turn}
+        {ForceVerdictPanel ? <ForceVerdictPanel /> : null}
         <DevSignOut />
       </Screen>
     );
@@ -315,6 +325,7 @@ function SegmentTry({
         onMissing={onMissing}
         after={<View style={styles.turn}>{turn}</View>}
       />
+      {ForceVerdictPanel ? <ForceVerdictPanel /> : null}
       <DevSignOut />
     </Screen>
   );

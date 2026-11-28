@@ -10,6 +10,7 @@
 import { z } from 'zod';
 
 import { READ_BACK_MAX, cleanReadBack, type CheckResult, type Verdict } from './aiSchemas.ts';
+import { SERVER_FORCE_KINDS } from './forceKinds.ts';
 
 export const CHECK_MODEL = 'claude-sonnet-5-5';
 export const CHECK_TEXT_MAX = 600;
@@ -52,6 +53,8 @@ export const checkInputSchema = z.strictObject({
   reason_mode: mode,
   /** S20: the attempt this check belongs to (made on the phone). The result is kept for save-attempt. */
   attempt_id: z.uuid().optional(),
+  /** S24 (D-59): dev only. A forced result with no AI call; refused unless atlas-dev allows it. */
+  force: z.enum(SERVER_FORCE_KINDS).optional(),
 });
 export type CheckInput = z.infer<typeof checkInputSchema>;
 

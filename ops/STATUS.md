@@ -1,8 +1,12 @@
 # ATLAS V1 status
 
-Last updated: 28 November 2026, team with Bright (S23). Sprint mode is on (D-30).
+Last updated: 28 November 2026, team with Bright (S24). Sprint mode is on (D-30).
 
 ## Current session
+
+S24, path checklist and Sprint 1 demo (the B6 gate), on `feat/S24-path-checklist` (cut from `fix/keyboard-covers-field` at `13707ea`, worktree `../ATLAS-V1-S24`). D-59. Dev-only Force verdict panel with 9 kinds, forced through ai-check with no model call (atlas-dev secret `ATLAS_DEV_FORCE`); `npm run check:stripped` proves it is absent from release bundles. `docs/path-checklist.md` and the Sprint 1 demo steps are ready for the team. Proven: typecheck, lint, 1158 tests, `check:stripped`, `try:force`, `try:attempt`, `try:why`, `try:segment`. Not proven: the checklist on both phones and the demo (team). `test:rls` has 3 count failures from leftover test data (D-59 (7)). Also on this chain: `fix/keyboard-covers-field` (BUG-1, D-58), waiting for the phone check.
+
+## Earlier
 
 S23, segment outcomes, on `feat/S23-outcomes` (cut from `feat/S22-why-readback` at `a7e8d78`, worktree `../ATLAS-V1-S23`). D-57. Tests first: `src/domain/outcome.ts` (outcome per try from the saved state, next part, return from Recommended, part status), last-seen times for Relearn from the pupil's attempts. Screens: "Well reasoned." with one sentence of reasoning, "Let's look at it another way." before the next version, the worked-example card with photo, "We'll come back to this one. You're not behind.", "Next part" and "Relearn"; Home's moved-on card says "Waiting for you" and opens a fresh round; the topic screen lists each part's status quietly. Proven: typecheck, lint, 1118 tests, `try:segment` and `try:attempt` all PASS on atlas-dev. Not proven: the five outcomes on a phone (team, `docs/test-script.md` "B6 outcomes"). Next: S24 path checklist.
 

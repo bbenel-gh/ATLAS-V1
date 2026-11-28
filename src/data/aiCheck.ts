@@ -1,5 +1,6 @@
 import { checkReplySchema, type CheckResult } from '@/domain/aiSchemas';
 import type { PhoneMode } from '@/domain/check';
+import type { ForceKind } from '@/domain/forceKinds';
 
 import { getEnv } from './env';
 import { withTimeout } from './pupilAuth';
@@ -13,6 +14,10 @@ import { supabase } from './supabase';
  * parsed with zod (rule 3). After 20 seconds, with no network, on
  * { fallback: true } or on any reply of the wrong shape, the answer is
  * { fallback: true } and the screen offers tap options (rule 5). Never throws.
+ *
+ * Dev builds only (S24, D-59): a forced kind skips the AI. Fallback answers at
+ * once, timeout after the real 20 seconds; the others ask ai-check to build
+ * the result. In a release build the force is never used.
  */
 export const CHECK_WAIT_MS = 20_000;
 
@@ -32,7 +37,13 @@ export type CheckOutcome = { ok: true; result: CheckResult } | { fallback: true 
 const FALLBACK: CheckOutcome = { fallback: true };
 
 /** The whole call, pupil lookup included, is over in 20 seconds at most. */
-export async function requestCheck(req: CheckRequest): Promise<CheckOutcome> {
+export async function requestCheck(req: CheckRequest, force: ForceKind | null = null): Promise<CheckOutcome> {
+  if (__DEV__ && force) {
+    console.info('atlas-dev-force-check', force);
+    if (force === 'fallback') return FALLBACK;
+    if (force === 'timeout') return new Promise((resolve) => setTimeout(() => resolve(FALLBACK), CHECK_WAIT_MS));
+  }
+  const devForce = __DEV__ && force ? force : undefined;
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<CheckOutcome>((resolve) => {
@@ -42,13 +53,13 @@ export async function requestCheck(req: CheckRequest): Promise<CheckOutcome> {
     }, CHECK_WAIT_MS);
   });
   try {
-    return await Promise.race([send(req, controller.signal), late]);
+    return await Promise.race([send(req, controller.signal, devForce), late]);
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function send(req: CheckRequest, signal: AbortSignal): Promise<CheckOutcome> {
+async function send(req: CheckRequest, signal: AbortSignal, force?: ForceKind): Promise<CheckOutcome> {
   try {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
@@ -73,6 +84,7 @@ async function send(req: CheckRequest, signal: AbortSignal): Promise<CheckOutcom
         reason_text: req.reasonText,
         reason_mode: req.reasonMode,
         attempt_id: req.attemptId,
+        ...(force ? { force } : {}),
       }),
       signal,
     });

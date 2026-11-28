@@ -287,3 +287,14 @@ Run on Phone A and on Phone B, in a part you have not finished.
 6. Close the keyboard. Pass: the page settles with no jump. Scroll the board off screen: it pauses. "Watch again" still scrolls back to the board.
 7. Pass: the same for the overview questions on the topic screen and the name box in onboarding.
 
+## Sprint 1 demo (S24)
+
+Run once on Phone A with the dev build, as a fake test pupil who has not started the topic. Start a timer.
+
+1. Sign in with the code and PIN. Pass: Home, or onboarding for a new pupil.
+2. Onboarding: name, class, interests, the three choices. Pass: under 3 minutes, nothing marked right or wrong.
+3. Open Materials. Watch the overview. Answer the two questions or skip. Tap "Go to the first part".
+4. 1A to 1E: in each part answer at least one try badly on purpose (Force "Wrong + wrong", or a wrong answer), so every part has at least one retry. Finish each part or let it move on.
+5. After 1E, "Next part". Pass: the exam screen (a placeholder until the exam sessions).
+6. Stop the timer. In the shift log write: the total time, the time per part, and every moment someone was unsure what to do or what a screen meant. These go to Bright.
+

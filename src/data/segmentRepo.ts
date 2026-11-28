@@ -99,9 +99,24 @@ export async function fetchServerSegment(segmentCode: string): Promise<SegmentSt
  * When each version of this segment was last shown to the pupil (epoch ms by
  * label), from their own attempts (S23, D-55(4), D-57). {} when offline: the
  * Relearn rule then counts every seen version as seen longest ago, and the
- * label decides. Never blocks the screen.
+ * label decides. Never blocks the screen for more than LAST_SEEN_WAIT_MS
+ * (S24: a weak connection must not hold the part closed).
  */
+export const LAST_SEEN_WAIT_MS = 3_000;
+
 export async function fetchLastSeen(segmentCode: string): Promise<Record<string, number>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<Record<string, number>>((resolve) => {
+    timer = setTimeout(() => resolve({}), LAST_SEEN_WAIT_MS);
+  });
+  try {
+    return await Promise.race([readLastSeen(segmentCode), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readLastSeen(segmentCode: string): Promise<Record<string, number>> {
   try {
     const userId = await signedInUserId();
     if (!userId) return {};
