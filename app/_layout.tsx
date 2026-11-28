@@ -7,12 +7,12 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { Fragment, useEffect } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
-import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PinLock } from '@/components/auth/PinLock';
+import { keyboardLibrary } from '@/components/common/keyboardMode';
 import { colors } from '@/components/common/theme';
 import { getEnv } from '@/data/env';
 import { startLessonSync } from '@/data/lessonQueue';
@@ -37,6 +37,9 @@ Sentry.init({
 });
 
 const queryClient = new QueryClient();
+
+// BUG-1 (D-62): the keyboard library's provider, only on phones that use it (see keyboardMode.ts).
+const KeyboardProvider = keyboardLibrary?.KeyboardProvider ?? Fragment;
 
 // S12: the app going to the background and coming back drives two things.
 // 1. TanStack Query refetches on focus (so a withdrawn consent applies on return).
@@ -95,7 +98,7 @@ function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* BUG-1 (D-60): pages move up with the keyboard; see Screen. */}
+      {/* BUG-1 (D-60 to D-62): the box sits above the keyboard; see Screen. */}
       <KeyboardProvider>
         <SafeAreaProvider>
           {/* While locked, the app underneath is hidden from screen readers and covered. */}

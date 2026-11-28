@@ -1,8 +1,15 @@
 import type { ReactNode, RefObject } from 'react';
-import { StyleSheet, type NativeScrollEvent, type NativeSyntheticEvent, type ScrollViewInstance } from 'react-native';
-import { KeyboardAwareScrollView, type KeyboardAwareScrollViewRef } from 'react-native-keyboard-controller';
+import {
+  KeyboardAvoidingView,
+  ScrollView,
+  StyleSheet,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+  type ScrollViewInstance,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { KEYBOARD_MODE, keyboardLibrary } from './keyboardMode';
 import { colors, spacing } from './theme';
 
 /** Space kept between the focused box and the top of the keyboard: just above it, as in WhatsApp (D-61). */
@@ -22,10 +29,11 @@ const KEYBOARD_GAP = 8;
  * scrolls off screen, specs/video-board.md P6) and `scrollRef` (to scroll back
  * to the board on "Watch again", P9).
  *
- * The keyboard (BUG-1, D-60): the page moves up with the keyboard as it opens,
- * frame by frame, and keeps the box being typed in above it, as in WhatsApp.
- * react-native-keyboard-controller does this (the app is wrapped in its
- * KeyboardProvider in app/_layout.tsx); it is in Expo Go, so no new build.
+ * The keyboard (BUG-1, D-60 to D-62): wherever someone types, the box sits just
+ * above the keyboard, as in WhatsApp. iPhone: React Native's own ScrollView
+ * does it (automaticallyAdjustKeyboardInsets). Android: the keyboard library's
+ * scroll view when its native part is in the app, else the page shrinks above
+ * the keyboard (KeyboardAvoidingView). See keyboardMode.ts.
  */
 export function Screen({
   children,
@@ -36,20 +44,41 @@ export function Screen({
   onScroll?: (e: NativeSyntheticEvent<NativeScrollEvent>) => void;
   scrollRef?: RefObject<ScrollViewInstance | null>;
 }) {
-  return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-      <KeyboardAwareScrollView
-        // The board only calls ScrollView methods (scrollTo, scrollToEnd), which this ref has.
-        ref={scrollRef as RefObject<KeyboardAwareScrollViewRef | null> | undefined}
-        style={styles.safe}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        bottomOffset={KEYBOARD_GAP}
-        onScroll={onScroll}
-        scrollEventThrottle={onScroll ? 100 : undefined}
-      >
+  const shared = {
+    style: styles.safe,
+    contentContainerStyle: styles.content,
+    keyboardShouldPersistTaps: 'handled' as const,
+    onScroll,
+    scrollEventThrottle: onScroll ? 100 : undefined,
+  };
+
+  let page: ReactNode;
+  if (keyboardLibrary) {
+    const { KeyboardAwareScrollView } = keyboardLibrary;
+    page = (
+      <KeyboardAwareScrollView ref={scrollRef} bottomOffset={KEYBOARD_GAP} {...shared}>
         {children}
       </KeyboardAwareScrollView>
+    );
+  } else if (KEYBOARD_MODE === 'androidFallback') {
+    page = (
+      <KeyboardAvoidingView style={styles.safe} behavior="height">
+        <ScrollView ref={scrollRef} {...shared}>
+          {children}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    );
+  } else {
+    page = (
+      <ScrollView ref={scrollRef} automaticallyAdjustKeyboardInsets {...shared}>
+        {children}
+      </ScrollView>
+    );
+  }
+
+  return (
+    <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
+      {page}
     </SafeAreaView>
   );
 }
