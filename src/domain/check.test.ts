@@ -74,6 +74,15 @@ describe('checkInputSchema', () => {
     expect(r.reason_text).toBe('because');
   });
 
+  it('accepts a dev force for the server kinds only (S24, D-59)', () => {
+    expect(checkInputSchema.safeParse({ ...input, force: 'correctWrongReason' }).success).toBe(true);
+    expect(checkInputSchema.safeParse({ ...input, force: 'safeguarding' }).success).toBe(true);
+    expect(checkInputSchema.safeParse({ ...input, force: 'fallback' }).success).toBe(false);
+    expect(checkInputSchema.safeParse({ ...input, force: 'timeout' }).success).toBe(false);
+    expect(checkInputSchema.safeParse({ ...input, force: 'pass' }).success).toBe(false);
+    expect(checkInputSchema.parse(input).force).toBeUndefined();
+  });
+
   it('accepts tap modes and an empty reason', () => {
     expect(checkInputSchema.safeParse({ ...input, answer_mode: 'tap', reason_mode: 'tap' }).success).toBe(true);
     expect(checkInputSchema.safeParse({ ...input, reason_text: '' }).success).toBe(true);
