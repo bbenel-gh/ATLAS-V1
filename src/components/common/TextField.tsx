@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { focusRing } from './focusRing';
-import { useKeepInView } from './keyboardContext';
 import { Label } from './Text';
 import { borderWidth, colors, radius, spacing, typography } from './theme';
 
@@ -20,13 +19,12 @@ type Props = Omit<TextInputProps, 'style' | 'accessibilityLabel'> & {
  *   <TextField label="Your first name" accessibilityLabel="Your first name"
  *     value={name} onChangeText={setName} />
  *
- * On focus it asks the Screen to keep it above the keyboard (D-58). A
- * multi-line box grows to about 5 lines, then scrolls inside itself, so the
- * line being typed never slides under the keyboard.
+ * The Screen around it keeps it above the keyboard (D-60). A multi-line box
+ * grows to about 5 lines, then scrolls inside itself, so the line being typed
+ * never slides under the keyboard (D-58).
  */
 export function TextField({ label, accessibilityLabel, onFocus, onBlur, ...rest }: Props) {
   const [focused, setFocused] = useState(false);
-  const keepInView = useKeepInView();
 
   return (
     <View style={styles.wrap}>
@@ -38,7 +36,6 @@ export function TextField({ label, accessibilityLabel, onFocus, onBlur, ...rest 
         cursorColor={colors.ink}
         onFocus={(e) => {
           setFocused(true);
-          keepInView();
           onFocus?.(e);
         }}
         onBlur={(e) => {

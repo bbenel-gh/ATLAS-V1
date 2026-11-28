@@ -9,6 +9,7 @@ import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PinLock } from '@/components/auth/PinLock';
@@ -94,26 +95,29 @@ function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SafeAreaProvider>
-        {/* While locked, the app underneath is hidden from screen readers and covered. */}
-        <View
-          style={styles.fill}
-          importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
-          accessibilityElementsHidden={locked}
-        >
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.paper },
-            }}
-          />
-        </View>
-        {locked ? (
-          <View style={styles.cover}>
-            <PinLock />
+      {/* BUG-1 (D-60): pages move up with the keyboard; see Screen. */}
+      <KeyboardProvider>
+        <SafeAreaProvider>
+          {/* While locked, the app underneath is hidden from screen readers and covered. */}
+          <View
+            style={styles.fill}
+            importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+            accessibilityElementsHidden={locked}
+          >
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.paper },
+              }}
+            />
           </View>
-        ) : null}
-      </SafeAreaProvider>
+          {locked ? (
+            <View style={styles.cover}>
+              <PinLock />
+            </View>
+          ) : null}
+        </SafeAreaProvider>
+      </KeyboardProvider>
     </QueryClientProvider>
   );
 }
