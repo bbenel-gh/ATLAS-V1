@@ -1,4 +1,4 @@
-import { toTopicContent } from './segmentContentShape';
+import { LESSON_CONTENT_SELECT, toTopicContent } from './segmentContentShape';
 
 const segment = (code: string, sort_order: number, extra: object = {}) => ({
   code,
@@ -86,6 +86,23 @@ describe('toTopicContent', () => {
     });
     expect(one.segments['1A']?.checkItems.map((i) => i.referenceReasoning)).toEqual(['Because.', '']);
     expect(t.segments['1A']?.checkItems[0]?.referenceReasoning).toBe('');
+  });
+
+  it('reads tap-only per question; a copy from before S27 has none and is not tap-only (D-65)', () => {
+    const one = toTopicContent({
+      ...row,
+      segments: [
+        segment('1A', 1, {
+          check_items: [
+            { id: 'q1', try_number: 1, question: 'Q1', tap_options: [], tap_correct: [], reason_options: [], tap_only: true },
+            { id: 'q2', try_number: 2, question: 'Q2', tap_options: [], tap_correct: [], reason_options: [], tap_only: false },
+          ],
+        }),
+      ],
+    });
+    expect(one.segments['1A']?.checkItems.map((i) => i.tapOnly)).toEqual([true, false]);
+    expect(t.segments['1A']?.checkItems.map((i) => i.tapOnly)).toEqual([false, false]);
+    expect(LESSON_CONTENT_SELECT).toContain('tap_only');
   });
 
   it('keeps one correct-tap flag per tap option, in order (D-56)', () => {
