@@ -1119,7 +1119,24 @@
         "DRAFT: accepted answer for re-check 1",
         "DRAFT: wrong option 1 for re-check 1",
         "DRAFT: wrong option 2 for re-check 1"
-      ]
+      ],
+      "reasonOptions": [
+        {
+          "text": "DRAFT: reason showing 1B-M1 for re-check 1",
+          "sound": false,
+          "misconceptionCode": "1B-M1"
+        },
+        {
+          "text": "DRAFT: reason showing 1B-M2 for re-check 1",
+          "sound": false,
+          "misconceptionCode": "1B-M2"
+        },
+        {
+          "text": "DRAFT: sound reason for re-check 1",
+          "sound": true
+        }
+      ],
+      "referenceReasoning": "DRAFT: reference reasoning for re-check 1, 1 or 2 sentences from the content pack"
     },
     {
       "segmentCode": "1C",
@@ -1131,7 +1148,24 @@
         "DRAFT: wrong option 1 for re-check 2",
         "DRAFT: accepted answer for re-check 2",
         "DRAFT: wrong option 2 for re-check 2"
-      ]
+      ],
+      "reasonOptions": [
+        {
+          "text": "DRAFT: reason showing 1C-M1 for re-check 2",
+          "sound": false,
+          "misconceptionCode": "1C-M1"
+        },
+        {
+          "text": "DRAFT: reason showing 1C-M2 for re-check 2",
+          "sound": false,
+          "misconceptionCode": "1C-M2"
+        },
+        {
+          "text": "DRAFT: sound reason for re-check 2",
+          "sound": true
+        }
+      ],
+      "referenceReasoning": "DRAFT: reference reasoning for re-check 2, 1 or 2 sentences from the content pack"
     },
     {
       "segmentCode": "1D",
@@ -1143,7 +1177,24 @@
         "DRAFT: wrong option 1 for re-check 3",
         "DRAFT: wrong option 2 for re-check 3",
         "DRAFT: accepted answer for re-check 3"
-      ]
+      ],
+      "reasonOptions": [
+        {
+          "text": "DRAFT: reason showing 1D-M1 for re-check 3",
+          "sound": false,
+          "misconceptionCode": "1D-M1"
+        },
+        {
+          "text": "DRAFT: reason showing 1D-M2 for re-check 3",
+          "sound": false,
+          "misconceptionCode": "1D-M2"
+        },
+        {
+          "text": "DRAFT: sound reason for re-check 3",
+          "sound": true
+        }
+      ],
+      "referenceReasoning": "DRAFT: reference reasoning for re-check 3, 1 or 2 sentences from the content pack"
     }
   ]
 }

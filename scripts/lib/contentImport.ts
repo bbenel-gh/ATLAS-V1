@@ -73,7 +73,7 @@ export const COLUMNS: Record<Table, readonly string[]> = {
   exam_items: ['kind', 'question', 'options', 'marks', 'segment_code'],
   exam_item_keys: ['correct_option', 'scheme_points', 'suggested_answer'],
   // segment_code is written as segment_id, found from the code.
-  recheck_items: ['segment_code', 'question', 'accepted_answers', 'tap_options'],
+  recheck_items: ['segment_code', 'question', 'accepted_answers', 'tap_options', 'reason_options', 'reference_reasoning'],
 };
 
 const TEXT_ARRAY = new Set(['prerequisites', 'misconception_tags', 'interest_tags', 'accepted_answers', 'misconception_codes']);
@@ -218,6 +218,8 @@ export function buildRows(content: Content): Row[] {
         question: r.question,
         accepted_answers: r.acceptedAnswers,
         tap_options: r.tapOptions,
+        reason_options: r.reasonOptions.map((o) => ({ text: o.text, code: o.misconceptionCode ?? null })),
+        reference_reasoning: r.referenceReasoning,
       }),
     );
   });

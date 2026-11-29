@@ -100,3 +100,41 @@ export function shouldCelebrate(input: {
   if (!m.achievedAt || m.examAttemptId !== input.attemptId) return false;
   return !input.seenKeys.includes(celebrationKey({ examAttemptId: m.examAttemptId, achievedAt: m.achievedAt }));
 }
+
+// Re-check (runbook S33; FR-35; D-71) -------------------------------------------
+
+/** Re-check items to pass, of the 3. Bright may change it here (save-recheck uses this file). */
+export const RECHECK_PASS_COUNT = 2;
+
+/** Items in a re-check (the content file holds exactly 3). */
+export const RECHECK_ITEM_COUNT = 3;
+
+/** "Later today": the re-check is asked again before Home after this long. */
+export const RECHECK_SNOOZE_MS = 4 * 60 * 60 * 1000;
+
+export type RecheckAnswer = { segmentCode: string; answerCorrect: boolean; reasoningSound: boolean };
+
+/**
+ * The re-check outcome once every item is answered. An item counts only with a
+ * correct answer and sound reasoning. The parts of items not passed are named,
+ * once each, in the order answered (they go to Recommended after a miss).
+ */
+export function recheckOutcome(answers: readonly RecheckAnswer[]): { passed: boolean; missedSegmentCodes: string[] } {
+  if (answers.length < RECHECK_ITEM_COUNT) throw new Error('recheckOutcome: every item must be answered first');
+  const passedCount = answers.filter((a) => a.answerCorrect && a.reasoningSound).length;
+  const missed: string[] = [];
+  for (const a of answers) {
+    if (!(a.answerCorrect && a.reasoningSound) && !missed.includes(a.segmentCode)) missed.push(a.segmentCode);
+  }
+  return { passed: passedCount >= RECHECK_PASS_COUNT, missedSegmentCodes: missed };
+}
+
+/** Ask before Home: due, and not put off with "Later today" (or the 4 hours are over). */
+export function shouldPromptRecheck(input: { due: boolean; snoozedUntil: Date | null; now: Date }): boolean {
+  if (!input.due) return false;
+  return input.snoozedUntil === null || input.now.getTime() >= input.snoozedUntil.getTime();
+}
+
+export function snoozeUntil(now: Date): Date {
+  return new Date(now.getTime() + RECHECK_SNOOZE_MS);
+}

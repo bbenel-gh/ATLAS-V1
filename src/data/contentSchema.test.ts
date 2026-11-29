@@ -36,6 +36,14 @@ function renameSegment(s: ContentSegment, code: string): ContentSegment {
   return copy;
 }
 
+/** S33 (D-71): moves a re-check item to another part, with its reason codes renamed to match. */
+function moveRecheck(r: Content['recheck'][number], code: string) {
+  r.segmentCode = code;
+  r.reasonOptions.forEach((o) => {
+    if (o.misconceptionCode) o.misconceptionCode = o.misconceptionCode.replace(/^[0-9A-Z]+-/, `${code}-`);
+  });
+}
+
 /** S31 (D-69): every exam question's part, changed the way the test changes the segments. */
 function mapExamCodes(c: Content, f: (code: string) => string) {
   for (const paper of [c.exam.paperA, c.exam.paperB]) {
@@ -48,7 +56,7 @@ function mapExamCodes(c: Content, f: (code: string) => string) {
 function withSegments(n: number): Content {
   const c = valid();
   c.segments = Array.from({ length: n }, (_, i) => renameSegment(c.segments[0]!, segmentCodeFor('1', i)));
-  c.recheck.forEach((r) => { r.segmentCode = '1A'; });
+  c.recheck.forEach((r) => moveRecheck(r, '1A'));
   mapExamCodes(c, () => '1A');
   return c;
 }
@@ -308,7 +316,7 @@ describe('number of segments', () => {
   it('accepts another topic number, like 2A, 2B', () => {
     const c = valid();
     c.segments = c.segments.map((s, i) => renameSegment(s, `2${String.fromCharCode(65 + i)}`));
-    c.recheck.forEach((r) => { r.segmentCode = `2${r.segmentCode.slice(1)}`; });
+    c.recheck.forEach((r) => moveRecheck(r, `2${r.segmentCode.slice(1)}`));
     mapExamCodes(c, (code) => `2${code.slice(1)}`);
     expect(errorPaths(c)).toEqual([]);
   });
