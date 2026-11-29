@@ -379,3 +379,14 @@ Phone A with the dev build, signed in as TEST-P1. Content imported with exam par
 2. On the computer: `npm run exam:print -- --attempt <attempt id>` (find the id with `npx supabase db query --remote=<atlas-dev ref> --read-only "select id from exam_attempts where pupil_id = '<TEST-P1 id>' order by submitted_at desc limit 1;"`). It writes `content-work/pilot/paper-<id>.md`, git-ignored.
 3. Print it. The content reviewer marks every question by hand with the scheme, before reading the app's mark.
 4. Compare line by line. Pass: every objective mark matches; every theory mark matches or is borderline ("being checked by a teacher"). Write the comparison in the shift log, then delete the printed file and the paper.
+
+## B9 mastery (S32)
+
+Phone A with the dev build. Every paper here is made on the computer with `npm run mastery:dev` (atlas-dev test pupils only), so the scores are exact; the phone shows the real results and celebration. Afterwards: `npm run mastery:dev -- --pupil p1 --clear`, the same for p2, then `npm run seed:dev`.
+
+1. Pass (TEST-P1). On the computer: `npm run mastery:dev -- --pupil p1 --percent 80`. It prints "Mastery: reached". Sign in as TEST-P1, open the topic, tap "Your exam results". Pass: the results show, then the celebration opens by itself: a tick drawn in dark ink on the paper-coloured square, "You have mastered Materials.", "You worked through every part and explained your thinking.", and "Back to my lessons". No confetti, badge, points or sound.
+2. Tap "Back to my lessons". Pass: Home, and the Materials card says "Mastered" in green (teal) text. Tap the card. Pass: the topic opens as before, nothing is locked.
+3. Open "Your exam results" again, and close and reopen the app and open them once more. Pass: the results show and the celebration does not open again.
+4. Reduced motion: Android Settings, Accessibility, "Remove animations" on. Run step 1 again (it makes a new achievement). Pass: the tick is there at once, not drawn. Turn the setting off.
+5. Not yet (TEST-P2). On the computer: `npm run mastery:dev -- --pupil p2 --percent 85 --moved-on 1E`. It prints "Mastery: not yet". Sign in as TEST-P2, open "Your exam results". Pass: the results as in S31, no celebration, and the word "failed" nowhere. Home: no "Mastered" on the card, and 1E waits under "Recommended for you".
+6. Approval (TEST-P1). On the computer: `npm run mastery:dev -- --pupil p1 --percent 70 --provisional`. Open the results as TEST-P1. Pass: "Some answers are being checked by a teacher." and no celebration. On the computer, run the `npm run mark:approve` line it printed with `--marks 4`. It prints "Mastery reached on this paper". Open the results again ("Check again" or reopen). Pass: the score is final and the celebration opens once.
