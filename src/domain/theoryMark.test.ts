@@ -3,6 +3,9 @@
  * specs/framework.md "AI marking of theory answers"; specs/ai-prompts.md;
  * CLAUDE.md rules 2, 3, 13, 14). Written before the code.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import {
   buildTheoryUserMessage,
   checkApprovedMarks,
@@ -65,6 +68,13 @@ describe('the prompt and the model', () => {
     expect(THEORY_SYSTEM_PROMPT).toContain('evidence');
     expect(THEORY_SYSTEM_PROMPT).toContain('"evidence": string');
     expect(THEORY_SYSTEM_PROMPT).toContain('borderline: true if you are not confident about any awarded or withheld point.');
+  });
+
+  test('is word for word the ai-mark-theory prompt in specs/ai-prompts.md', () => {
+    const spec = readFileSync(join(__dirname, '..', '..', 'specs', 'ai-prompts.md'), 'utf8').replace(/\r\n/g, '\n');
+    const section = (spec.split('## ai-mark-theory')[1] ?? '').split('## ai-read-handwriting')[0] ?? '';
+    const block = (section.split('```text\n')[1] ?? '').split('\n```')[0];
+    expect(THEORY_SYSTEM_PROMPT).toBe(block);
   });
 
   test('scheme point ids are P1, P2, P3 in order', () => {
