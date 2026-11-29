@@ -1,8 +1,12 @@
 # ATLAS V1 status
 
-Last updated: 29 November 2026, team with Bright (S27). Sprint mode is on (D-30).
+Last updated: 29 November 2026, team with Bright (S28). Sprint mode is on (D-30).
 
 ## Current session
+
+S28, exam timer, scoring and unlock rules (B8), on `feat/S28-exam-rules` (cut from the S27 head `efe602e`, worktree `../ATLAS-V1-S28`). D-66. Pure TypeScript, tests first (`eae2cb8`), test names read and OK'd by Bright before the code. `src/domain/examTimer.ts` (server start time plus a measured clock offset; app closed and reopened; phone clock 1 hour fast or slow; reopened after time; auto-submit at 0), `src/domain/scoring.ts` (objective per item marks, theory capped at the item max, percentage rounded down), `src/domain/examUnlock.ts` (every lesson segment complete or moved on, overview not counted). 39 tests, all three files 100%. Typecheck, lint, test (1436) pass. Nothing on Supabase or screens. Next: S29 exam screens.
+
+## Earlier
 
 S27, safeguarding alerts, offline checks, quality gate runner and tap-only (B7), on `feat/S27-safeguarding-gate` (cut from the S26 head `ce71552`, worktree `../ATLAS-V1-S27`). D-65. Tests first (`1f981c9` and two more). Every safeguarding flag gets a `safeguarding_alerts` row; `alert-admin` emails the admin through Resend (time and class only), kicked at once by ai-check and ai-overview and every minute by pg_cron through pg_net; retries at +2, +5, +10 minutes, then failed and kept. Typed answers that hit a fallback are queued on the phone and sent later with `record_only` (logged, flagged on safeguarding, nothing shown or kept). `npm run gate` with five fake gate pupils. `tapOnly` per check question: taps only, no AI call, ai-check refuses typing. Migration `20261129120000` on atlas-dev, alert-admin, ai-check and ai-overview deployed, `npm run alert:setup` done (Bright's OK in chat). Proven: `try:safeguard` 24 of 24 (flag, alert, not_configured try, retries by the cron path to failed, 401s, record-only, tap-only refusal, clean-up); `npm run gate -- --example` prints the percentages and writes the git-ignored results (stand-in model, a dry run); `test:rls` 244 of 244 after re-seeding; typecheck, lint, test (1385) pass. Re-run on the deployed S27 code: `test:cap`, `try:force`, `try:check`, `test:overview` all pass (they add `ai_calls` rows for the test pupils, so `test:rls` needs a re-seed before its next run, as D-59 (7)). Not proven: the email arriving (Resend not set up, `docs/install.md`), the airplane-mode check on Phone A and the safeguarding screen on a phone (`docs/test-script.md` "B7 safeguarding and offline"), the real gate (needs the Claude key and the 100-row sample).
 
