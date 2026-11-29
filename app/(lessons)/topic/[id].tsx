@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { DevSignOut } from '@/components/auth/DevSignOut';
 import { TopicDownload } from '@/components/board/TopicDownload';
@@ -12,34 +12,23 @@ import { LoadingCalm } from '@/components/common/LoadingCalm';
 import { Screen } from '@/components/common/Screen';
 import { Body, Heading } from '@/components/common/Text';
 import { OverviewQuestions, type OverviewAnswers } from '@/components/lesson/OverviewQuestions';
+import { PartsList } from '@/components/lesson/PartsList';
+import { useHome } from '@/data/home';
 import { queueOverview } from '@/data/overviewQueue';
-import { loadTopicMedia } from '@/data/topicMedia';
-import { isTopicReady } from '@/data/videoCache';
+import { topicParts } from '@/domain/outcome';
+import { loadTopicForPlay } from '@/data/topicMedia';
 import type { TopicMedia } from '@/domain/videoPlan';
-
-async function loadTopic(code: string) {
-  const result = await loadTopicMedia(code);
-  if (result.kind !== 'ok') return result;
-  // Ready means every file is on the phone at whatever quality was downloaded (D-46).
-  let ready = false;
-  try {
-    ready = await isTopicReady(result.media);
-  } catch (e) {
-    // Not ready is the safe answer: the download screen checks every file again.
-    console.warn('isTopicReady failed', e);
-  }
-  return { kind: 'ok' as const, media: result.media, ready };
-}
 
 /**
  * Topic screen (runbook S16). The id is the topic code (D-44). First visit:
  * "Download this topic". Once the topic is on the phone: the overview board.
- * Under the board, after the video: the overview questions (S17).
+ * Under the board, after the video: the overview questions (S17). Below
+ * that, each part with its quiet status (S23), from the Home data.
  */
 export default function Topic() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const code = String(id ?? '');
-  const query = useQuery({ queryKey: ['topicMedia', code], queryFn: () => loadTopic(code), staleTime: Infinity, retry: false });
+  const query = useQuery({ queryKey: ['topicMedia', code], queryFn: () => loadTopicForPlay(code), staleTime: Infinity, retry: false });
   const [downloaded, setDownloaded] = useState(false);
   const state = query.data ?? { kind: 'loading' as const };
   const load = () => void query.refetch();
@@ -103,6 +92,14 @@ function OverviewBoard({ media, onMissing }: { media: TopicMedia; onMissing: () 
       .finally(() => setSent(true));
   };
   const firstSegment = media.versions.find((v) => v.segmentCode !== 'OV')?.segmentCode ?? '1A';
+  const home = useHome();
+  const parts = useMemo(() => {
+    if (home.kind !== 'ready') return [];
+    const topic = home.input.topics.find((t) => t.code === media.topicCode);
+    return topic ? topicParts(topic, home.input.segmentStatus) : [];
+  }, [home, media.topicCode]);
+  const openPart = (segmentCode: string) =>
+    router.push({ pathname: '/segment/[id]', params: { id: segmentCode, topic: media.topicCode } });
   return (
     <Screen onScroll={scroll.onScroll} scrollRef={scroll.scrollRef}>
       {overview ? (
@@ -124,13 +121,14 @@ function OverviewBoard({ media, onMissing }: { media: TopicMedia; onMissing: () 
               sent={sent}
               onSend={() => finish(answers)}
               onSkip={() => finish({ summary: '', confusing: '' })}
-              onNext={() => router.push(`/segment/${firstSegment}`)}
+              onNext={() => router.push({ pathname: '/segment/[id]', params: { id: firstSegment, topic: media.topicCode } })}
             />
           }
         />
       ) : (
         <Body>{COPY.topic.notFound}</Body>
       )}
+      <PartsList parts={parts} onOpen={openPart} />
       <DevSignOut />
     </Screen>
   );

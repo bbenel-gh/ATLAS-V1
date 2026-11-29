@@ -111,8 +111,11 @@ export type Database = {
           reason: string | null
           reason_input_mode: Database["public"]["Enums"]["input_mode"] | null
           reasoning_verdict: Database["public"]["Enums"]["ai_verdict"] | null
+          round: number
           segment_id: string
           sure: boolean | null
+          tap_answer: string | null
+          tap_reason: string | null
           time_taken_ms: number | null
           try_number: number
           video_version_id: string | null
@@ -134,8 +137,11 @@ export type Database = {
           reason?: string | null
           reason_input_mode?: Database["public"]["Enums"]["input_mode"] | null
           reasoning_verdict?: Database["public"]["Enums"]["ai_verdict"] | null
+          round?: number
           segment_id: string
           sure?: boolean | null
+          tap_answer?: string | null
+          tap_reason?: string | null
           time_taken_ms?: number | null
           try_number: number
           video_version_id?: string | null
@@ -157,8 +163,11 @@ export type Database = {
           reason?: string | null
           reason_input_mode?: Database["public"]["Enums"]["input_mode"] | null
           reasoning_verdict?: Database["public"]["Enums"]["ai_verdict"] | null
+          round?: number
           segment_id?: string
           sure?: boolean | null
+          tap_answer?: string | null
+          tap_reason?: string | null
           time_taken_ms?: number | null
           try_number?: number
           video_version_id?: string | null
@@ -237,6 +246,70 @@ export type Database = {
             columns: ["segment_id"]
             isOneToOne: false
             referencedRelation: "segments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      check_results: {
+        Row: {
+          answer_mode: string
+          answer_text: string
+          attempt_id: string
+          check_item_id: string
+          created_at: string
+          flag_id: string | null
+          id: number
+          pupil_id: string
+          reason_mode: string
+          reason_text: string
+          result: Json
+        }
+        Insert: {
+          answer_mode: string
+          answer_text: string
+          attempt_id: string
+          check_item_id: string
+          created_at?: string
+          flag_id?: string | null
+          id?: never
+          pupil_id: string
+          reason_mode: string
+          reason_text: string
+          result: Json
+        }
+        Update: {
+          answer_mode?: string
+          answer_text?: string
+          attempt_id?: string
+          check_item_id?: string
+          created_at?: string
+          flag_id?: string | null
+          id?: never
+          pupil_id?: string
+          reason_mode?: string
+          reason_text?: string
+          result?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "check_results_check_item_id_fkey"
+            columns: ["check_item_id"]
+            isOneToOne: false
+            referencedRelation: "check_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "check_results_flag_id_fkey"
+            columns: ["flag_id"]
+            isOneToOne: false
+            referencedRelation: "flags"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "check_results_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "pupils"
             referencedColumns: ["id"]
           },
         ]
@@ -1008,6 +1081,8 @@ export type Database = {
       segment_status: {
         Row: {
           pupil_id: string
+          round: number
+          round_done: boolean
           segment_id: string
           status: Database["public"]["Enums"]["segment_state"]
           tries_used: number
@@ -1016,6 +1091,8 @@ export type Database = {
         }
         Insert: {
           pupil_id: string
+          round?: number
+          round_done?: boolean
           segment_id: string
           status?: Database["public"]["Enums"]["segment_state"]
           tries_used?: number
@@ -1024,6 +1101,8 @@ export type Database = {
         }
         Update: {
           pupil_id?: string
+          round?: number
+          round_done?: boolean
           segment_id?: string
           status?: Database["public"]["Enums"]["segment_state"]
           tries_used?: number
@@ -1262,7 +1341,17 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      ai_usage_daily: {
+        Row: {
+          avg_latency_ms: number | null
+          calls: number | null
+          day: string | null
+          failures: number | null
+          job: string | null
+          pupils_at_cap: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       can_answer_exam_item: {
@@ -1280,6 +1369,16 @@ export type Database = {
       current_pupil_id: { Args: never; Returns: string }
       current_pupil_school_id: { Args: never; Returns: string }
       current_staff_id: { Args: never; Returns: string }
+      finish_ai_call: {
+        Args: {
+          p_call_id: number
+          p_latency_ms: number
+          p_model: string
+          p_ok: boolean
+          p_output: Json
+        }
+        Returns: boolean
+      }
       get_exam_items: {
         Args: { p_attempt_id: string }
         Returns: {
@@ -1300,6 +1399,7 @@ export type Database = {
           suggested_answer: string
         }[]
       }
+      has_consent: { Args: { p_pupil_id: string }; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
       is_signed_in_user: { Args: never; Returns: boolean }
       is_teacher_of: { Args: { p_class_id: string }; Returns: boolean }
@@ -1323,6 +1423,16 @@ export type Database = {
           user_id: string
         }[]
       }
+      reserve_ai_call: {
+        Args: {
+          p_input: Json
+          p_job: Database["public"]["Enums"]["ai_job"]
+          p_model: string
+          p_pupil_cap: number
+          p_pupil_id: string
+        }
+        Returns: Json
+      }
       set_pupil_pin: {
         Args: { p_pin: string; p_pupil_id: string }
         Returns: boolean
@@ -1331,9 +1441,22 @@ export type Database = {
         Args: { p_key: string; p_limit: number; p_minute: string }
         Returns: boolean
       }
+      start_segment_round: {
+        Args: { p_round: number; p_segment_id: string }
+        Returns: number
+      }
+      tap_correct: {
+        Args: { item: Database["public"]["Tables"]["check_items"]["Row"] }
+        Returns: boolean[]
+      }
     }
     Enums: {
-      ai_job: "overview" | "check" | "mark_theory" | "read_handwriting"
+      ai_job:
+        | "overview"
+        | "check"
+        | "mark_theory"
+        | "read_handwriting"
+        | "cap_reached"
       ai_verdict: "yes" | "no" | "unsure"
       consent_method: "paper" | "in_app"
       exam_attempt_status: "in_progress" | "submitted" | "marked"
@@ -1474,7 +1597,13 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      ai_job: ["overview", "check", "mark_theory", "read_handwriting"],
+      ai_job: [
+        "overview",
+        "check",
+        "mark_theory",
+        "read_handwriting",
+        "cap_reached",
+      ],
       ai_verdict: ["yes", "no", "unsure"],
       consent_method: ["paper", "in_app"],
       exam_attempt_status: ["in_progress", "submitted", "marked"],

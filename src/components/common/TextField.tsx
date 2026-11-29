@@ -18,6 +18,10 @@ type Props = Omit<TextInputProps, 'style' | 'accessibilityLabel'> & {
  * Usage:
  *   <TextField label="Your first name" accessibilityLabel="Your first name"
  *     value={name} onChangeText={setName} />
+ *
+ * The Screen around it keeps it above the keyboard (D-60). A multi-line box
+ * grows to about 5 lines, then scrolls inside itself, so the line being typed
+ * never slides under the keyboard (D-58).
  */
 export function TextField({ label, accessibilityLabel, onFocus, onBlur, ...rest }: Props) {
   const [focused, setFocused] = useState(false);
@@ -60,5 +64,5 @@ const styles = StyleSheet.create({
   },
   inputFocused: { borderColor: colors.teal },
   // Several lines of writing: card corners, and the text starts at the top.
-  multiline: { borderRadius: radius.card, minHeight: 96, paddingHorizontal: spacing.lg, textAlignVertical: 'top' },
+  multiline: { borderRadius: radius.card, minHeight: 96, maxHeight: 160, paddingHorizontal: spacing.lg, textAlignVertical: 'top' },
 });

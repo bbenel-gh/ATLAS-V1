@@ -8,8 +8,9 @@ import { useReducedMotion } from './useReducedMotion';
  * With reduced motion on, the spinner is left out and only the text shows.
  *
  * Usage: if (isLoading) return <LoadingCalm />;
+ *        <LoadingCalm label="Reading your answer" />
  */
-export function LoadingCalm() {
+export function LoadingCalm({ label = 'One moment' }: { label?: string } = {}) {
   const reduceMotion = useReducedMotion();
 
   return (
@@ -17,11 +18,11 @@ export function LoadingCalm() {
       style={styles.row}
       accessible
       accessibilityRole="progressbar"
-      accessibilityLabel="One moment"
+      accessibilityLabel={label}
       accessibilityState={{ busy: true }}
     >
       {reduceMotion ? null : <ActivityIndicator size="small" color={colors.inkSoft} />}
-      <Text style={[typography.small, styles.text]}>One moment</Text>
+      <Text style={[typography.small, styles.text]}>{label}</Text>
     </View>
   );
 }

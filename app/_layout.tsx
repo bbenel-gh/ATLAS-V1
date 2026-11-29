@@ -7,13 +7,15 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { Fragment, useEffect } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PinLock } from '@/components/auth/PinLock';
+import { keyboardLibrary } from '@/components/common/keyboardMode';
 import { colors } from '@/components/common/theme';
 import { getEnv } from '@/data/env';
+import { startLessonSync } from '@/data/lessonQueue';
 import { useLockStore } from '@/data/lockStore';
 import { startOnboardingSync } from '@/data/onboarding';
 import { startOverviewSync } from '@/data/overviewQueue';
@@ -35,6 +37,9 @@ Sentry.init({
 });
 
 const queryClient = new QueryClient();
+
+// BUG-1 (D-62): the keyboard library's provider, only on phones that use it (see keyboardMode.ts).
+const KeyboardProvider = keyboardLibrary?.KeyboardProvider ?? Fragment;
 
 // S12: the app going to the background and coming back drives two things.
 // 1. TanStack Query refetches on focus (so a withdrawn consent applies on return).
@@ -78,9 +83,11 @@ function RootLayout() {
 
   // S14: onboarding answers saved offline are sent when the network returns.
   // S17: overview answers saved offline are sent the same way.
+  // S20: segment attempts, round starts and flags too.
   useEffect(() => {
     startOnboardingSync();
     startOverviewSync();
+    startLessonSync();
   }, []);
 
   // Hold the splash screen while the fonts load. If they fail, carry on with
@@ -91,26 +98,29 @@ function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <SafeAreaProvider>
-        {/* While locked, the app underneath is hidden from screen readers and covered. */}
-        <View
-          style={styles.fill}
-          importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
-          accessibilityElementsHidden={locked}
-        >
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.paper },
-            }}
-          />
-        </View>
-        {locked ? (
-          <View style={styles.cover}>
-            <PinLock />
+      {/* BUG-1 (D-60 to D-62): the box sits above the keyboard; see Screen. */}
+      <KeyboardProvider>
+        <SafeAreaProvider>
+          {/* While locked, the app underneath is hidden from screen readers and covered. */}
+          <View
+            style={styles.fill}
+            importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+            accessibilityElementsHidden={locked}
+          >
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.paper },
+              }}
+            />
           </View>
-        ) : null}
-      </SafeAreaProvider>
+          {locked ? (
+            <View style={styles.cover}>
+              <PinLock />
+            </View>
+          ) : null}
+        </SafeAreaProvider>
+      </KeyboardProvider>
     </QueryClientProvider>
   );
 }

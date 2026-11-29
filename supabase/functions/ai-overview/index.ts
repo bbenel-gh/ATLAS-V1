@@ -11,8 +11,9 @@
  *   400 bad_input, 401, 500           nothing to keep from this call
  *
  * Rules kept here: the key is a Supabase secret (1), no name or class goes to
- * the AI (2), zod on every output with one retry (3), 20-second limit (5),
- * every call logged in ai_calls (9), caps before every call (13), a
+ * the AI (2), and through the shared wrapper callAi (S25): zod on every
+ * output with one retry (3), 20 seconds across both tries (5), every call
+ * logged in ai_calls (9); caps before every call (13), a
  * safeguarding verdict makes a flag and nothing else (14). The pupil never
  * waits for this: the phone has already said thanks.
  *
@@ -24,10 +25,9 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
+import { callAi } from '../_shared/callAi.ts';
 import {
-  AI_TIMEOUT_MS,
   buildOverviewUserMessage,
-  capCheck,
   isSkipped,
   mergeProfile,
   OVERVIEW_MODEL,
@@ -37,10 +37,9 @@ import {
   type OverviewReply,
   parseOverviewOutput,
   type SegmentRef,
-  startOfUtcDay,
   titlesToCodes,
 } from '../../../src/domain/overview.ts';
-import { loggedModel, pickProvider } from '../../../src/domain/aiProvider.ts';
+import { pickProvider } from '../../../src/domain/aiProvider.ts';
 
 /** New projects give JSON maps of keys ({"default": "sb_..."}); older ones give single keys. */
 function keyFromEnv(single: string, map: string): string {
@@ -65,7 +64,8 @@ const provider = pickProvider({ anthropicKey: apiKey, openrouterKey, openrouterM
 const admin = createClient(url, serviceKey, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 });
-const anthropic = provider.kind === 'anthropic' ? new Anthropic({ apiKey, maxRetries: 0, timeout: AI_TIMEOUT_MS }) : null;
+// The 20-second limit is per job, across both tries (S25, callAi).
+const anthropic = provider.kind === 'anthropic' ? new Anthropic({ apiKey, maxRetries: 0 }) : null;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -77,96 +77,6 @@ const CORS = {
 function reply(status: number, body: OverviewReply, outcome: string, started: number, pupilId?: string): Response {
   console.log(JSON.stringify({ outcome, pupil_id: pupilId ?? null, ms: Date.now() - started }));
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
-}
-
-/** model is what goes in ai_calls.model: the Claude model, or the stand-in model that answered. */
-type Attempt = { output: OverviewOutput | null; logged: Record<string, unknown>; ms: number; model: string };
-
-/** One call to the model. Never throws: a failure is an attempt with no output. */
-function askModel(userMessage: string): Promise<Attempt> {
-  if (provider.kind === 'openrouter') return askOpenRouter(provider.models, userMessage);
-  return askClaude(userMessage);
-}
-
-async function askClaude(userMessage: string): Promise<Attempt> {
-  const t0 = Date.now();
-  if (!anthropic) return { output: null, logged: { error: 'no AI key is set' }, ms: 0, model: OVERVIEW_MODEL };
-  try {
-    const res = await anthropic.messages.create({
-      model: OVERVIEW_MODEL,
-      max_tokens: 2000,
-      output_config: { effort: 'low' },
-      system: OVERVIEW_SYSTEM_PROMPT,
-      messages: [{ role: 'user', content: userMessage }],
-    });
-    const text = res.content.map((b) => (b.type === 'text' ? b.text : '')).join('');
-    const output = res.stop_reason === 'end_turn' ? parseOverviewOutput(text) : null;
-    return {
-      output,
-      logged: output
-        ? { result: output, stop_reason: res.stop_reason, usage: res.usage }
-        : { error: 'bad_output', stop_reason: res.stop_reason, text: text.slice(0, 2000) },
-      ms: Date.now() - t0,
-      model: OVERVIEW_MODEL,
-    };
-  } catch (e) {
-    const status = e instanceof Anthropic.APIError ? e.status : undefined;
-    const kind = e instanceof Anthropic.APIConnectionTimeoutError ? 'timeout' : e instanceof Anthropic.APIError ? 'api_error' : 'error';
-    return { output: null, logged: { error: kind, status: status ?? null }, ms: Date.now() - t0, model: OVERVIEW_MODEL };
-  }
-}
-
-/**
- * The stand-in (D-50): OpenRouter chat completions with a model chain. The
- * first model is tried, and OpenRouter moves to the next on any error, a
- * used-up free limit included. No app name or referrer is sent. The same
- * prompt, 20-second limit and zod check as Claude.
- */
-async function askOpenRouter(models: string[], userMessage: string): Promise<Attempt> {
-  const t0 = Date.now();
-  const chain = { kind: 'openrouter' as const, models };
-  try {
-    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${openrouterKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: models[0],
-        models: models.slice(1),
-        max_tokens: 2000,
-        messages: [
-          { role: 'system', content: OVERVIEW_SYSTEM_PROMPT },
-          { role: 'user', content: userMessage },
-        ],
-      }),
-      signal: AbortSignal.timeout(AI_TIMEOUT_MS),
-    });
-    const body = (await res.json().catch(() => null)) as {
-      model?: string;
-      choices?: { message?: { content?: unknown }; finish_reason?: string | null }[];
-      usage?: unknown;
-      error?: { code?: unknown; message?: unknown };
-    } | null;
-    const served = typeof body?.model === 'string' ? body.model : undefined;
-    const model = loggedModel(chain, OVERVIEW_MODEL, served);
-    if (!res.ok || !body?.choices?.[0]) {
-      const message = typeof body?.error?.message === 'string' ? body.error.message.slice(0, 300) : null;
-      return { output: null, logged: { error: 'api_error', status: res.status, code: body?.error?.code ?? null, message }, ms: Date.now() - t0, model };
-    }
-    const choice = body.choices[0];
-    const text = typeof choice.message?.content === 'string' ? choice.message.content : '';
-    const output = choice.finish_reason === 'stop' ? parseOverviewOutput(text) : null;
-    return {
-      output,
-      logged: output
-        ? { result: output, finish_reason: choice.finish_reason, usage: body.usage ?? null }
-        : { error: 'bad_output', finish_reason: choice.finish_reason ?? null, text: text.slice(0, 2000) },
-      ms: Date.now() - t0,
-      model,
-    };
-  } catch (e) {
-    const kind = e instanceof DOMException && e.name === 'TimeoutError' ? 'timeout' : 'error';
-    return { output: null, logged: { error: kind }, ms: Date.now() - t0, model: loggedModel(chain, OVERVIEW_MODEL) };
-  }
 }
 
 Deno.serve(async (req) => {
@@ -232,40 +142,34 @@ Deno.serve(async (req) => {
     if (segments.error) throw new Error('segment lookup failed');
     const segs: SegmentRef[] = segments.data;
 
-    // Rule 13: count today's calls before asking.
-    const since = startOfUtcDay(new Date()).toISOString();
-    const [mine, all, settings] = await Promise.all([
-      admin.from('ai_calls').select('id', { count: 'exact', head: true }).eq('pupil_id', pupilId).gte('created_at', since),
-      admin.from('ai_calls').select('id', { count: 'exact', head: true }).gte('created_at', since),
-      admin.from('app_settings').select('global_daily_ai_cap').maybeSingle(),
-    ]);
-    if (mine.error || all.error || settings.error) throw new Error('cap lookup failed');
-    const globalCap = settings.data?.global_daily_ai_cap ?? 0;
-
     // Rule 2: only the segment titles and the pupil's own words.
     const userMessage = buildOverviewUserMessage(segs, input.summary_text, input.confusing_text);
     const loggedInput = JSON.parse(userMessage) as Record<string, unknown>;
 
-    let output: OverviewOutput | null = null;
-    let answeredBy = OVERVIEW_MODEL;
-    for (let i = 0; i < 2 && !output; i++) {
-      const cap = capCheck({ pupilToday: (mine.count ?? 0) + i, globalToday: (all.count ?? 0) + i, globalCap });
-      if (cap !== 'ok') return reply(200, { fallback: true, retry: false }, cap, started, pupilId);
-      const attempt = await askModel(userMessage);
-      output = attempt.output;
-      answeredBy = attempt.model;
-      const log = await admin.from('ai_calls').insert({
-        job: 'overview',
-        model: attempt.model,
-        pupil_id: pupilId,
-        input: { ...loggedInput, response_id: input.response_id, try: i + 1 },
-        output: attempt.logged,
-        ok: output !== null,
-        latency_ms: attempt.ms,
-      });
-      if (log.error) console.error(JSON.stringify({ outcome: 'log_failed', pupil_id: pupilId }));
+    // S25: the shared AI wrapper (callAi). Every attempt is logged in ai_calls (rule 9).
+    // S26: callAi reserves each try in the database first (rule 13).
+    const job = await callAi<OverviewOutput>({
+      admin,
+      job: 'overview',
+      provider,
+      anthropic,
+      openrouterKey,
+      model: OVERVIEW_MODEL,
+      system: OVERVIEW_SYSTEM_PROMPT,
+      userMessage,
+      loggedInput: { ...loggedInput, response_id: input.response_id },
+      pupilId,
+      effort: 'low',
+      maxTokens: 2000,
+      parse: parseOverviewOutput,
+    });
+    if ('fallback' in job) {
+      // A cap is final for today; any other failure may be sent again later.
+      const capped = job.reason === 'daily_cap' || job.reason === 'global_cap';
+      return reply(200, { fallback: true, retry: !capped }, capped ? job.reason : `ai_${job.reason}`, started, pupilId);
     }
-    if (!output) return reply(200, { fallback: true, retry: true }, 'ai_failed', started, pupilId);
+    const output = job.output;
+    const answeredBy = job.model;
 
     const result = {
       keywords: output.keywords,

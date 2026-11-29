@@ -189,3 +189,138 @@ Before you start: Bright has set `ANTHROPIC_API_KEY` in the atlas-dev Supabase s
 
 1. Type something, then tap "Watch again". Let the video end.
 2. Expected: what you typed is still there.
+
+## B6 segment screen (S21)
+
+Run on Phone A and on Phone B. Signed in as a fake test pupil with consent. The Materials topic is downloaded.
+
+### a. Video to question
+1. From the topic, watch the overview, then tap "Go to the first part".
+2. Check the header: "Basic 7 Science · Materials", the 1A title, "Part 1 of 5".
+3. The board starts by itself, with captions under it. Let it play to the end.
+4. Pass: the last frame stays, "Your turn" fades in, in handwriting, and the screen scrolls down to it. No right or wrong anywhere, nothing red.
+
+### b. Typing and tapping
+1. Type an answer. "Next" turns on. Delete it all: "Next" turns off.
+2. Tap "Choose an answer instead". Three options appear as pills. Tap one: it fills in.
+3. Tap "Type my answer instead". Your typed words are still there.
+4. Pass: both ways work and switching back and forth loses nothing.
+
+### c. Watch again
+1. With some words typed, tap "Watch again".
+2. Pass: the same video starts from the beginning and the screen scrolls up to the board. At the end, your words are still in the box. No try is used.
+
+### d. Next
+1. Tap "Next".
+2. Pass: "How sure are you?" appears under your question and answer (S22, below).
+
+### e. Offline
+1. Open 1A once with data. Close the app. Turn on airplane mode.
+2. Open the app and go to 1A again.
+3. Pass: the video plays, "Your turn" shows the question, and nothing waits on the network.
+
+## B6 why and read-back (S22)
+
+Run on Phone A and on Phone B. Signed in as a fake test pupil with consent. The Materials topic is downloaded. Until the 1B content is signed off (freeze 5 Dec) the AI verdicts follow DRAFT references, so judge the steps, not whether the verdict is right.
+
+### a. Sure or not sure, then why
+1. Open 1B, watch the video, type the answer "Iron is strong", tap "Next".
+2. Pass: "How sure are you?" with "Sure" and "Not sure". Nothing else can be done until you tap one.
+3. Tap "Sure". "Why do you think so?" appears. Type "because it is heavy". "Check my thinking" turns on.
+4. Tap "Choose a reason instead": three reasons as pills. Tap "Type my reason instead": your words are still there.
+
+### b. The check and the read-back
+1. Tap "Check my thinking".
+2. Pass: "Reading your answer" shows, then "Here's what I understood: You said that ... Is that right?" stating your idea, with "Yes" and "Not quite". No right or wrong anywhere, nothing red.
+
+### c. Not quite, once only
+1. Tap "Not quite". Change the reason to "because it does not bend easily". Tap "Check my thinking".
+2. Pass: the new read-back shows with no "Is that right?" and no second "Not quite". If the check is unsure, "Which of these is closest to what you meant?" shows the options; pick and tap "Next".
+3. Pass: the next try starts (another version or the worked example), or the end of the part. A try was used unless the answer and reason were both judged sound.
+
+### d. Airplane mode
+1. Start a new try. Answer by typing, tap "Sure", type a reason. Turn on airplane mode. Tap "Check my thinking".
+2. Pass: within 20 seconds "I could not check that just now. Pick the one closest to what you meant." with your answer options and your reason options. Pick one of each, tap "Next", and the lesson carries on. Nothing waits on the network.
+3. Turn data back on. Pass (admin): the attempt arrives with `ai_fallback` true.
+
+### e. Two taps
+1. Choose an answer and choose a reason (both tapped), with airplane mode on.
+2. Pass: the read-back appears at once, made from your two choices, with no waiting.
+
+## B6 outcomes (S23)
+
+Run on Phone A and on Phone B. Signed in as a fake test pupil with consent who has not started 1A. The Materials topic is downloaded. To fail a try on purpose, choose a wrong answer and a wrong reason (two taps, no AI needed).
+
+### a. Retry and worked example
+1. Open 1A. Watch the video. Fail try 1.
+2. Pass: "Let's look at it another way." and a different video starts at the top of the screen, then the try 2 question.
+3. Fail try 2. Pass: "Let's look at it another way." and the worked-example card (text, and a photo if one loads) instead of a video, then the try 3 question.
+
+### b. Come back later
+1. Fail try 3.
+2. Pass: "We'll come back to this one. You're not behind." with "Next part" and "Relearn". Nothing red, no verdict.
+3. Pass (admin): a stalled flag for this pupil and 1A, not cleared.
+4. Tap "Next part". Pass: 1B opens.
+
+### c. Recommended and the topic screen
+1. Go to Home. Pass: 1A is under "Recommended for you" with "Waiting for you".
+2. Open the topic. Pass: under the overview, "Parts" lists 1A as "Waiting for you". No ticks, no red or green.
+
+### d. Return and complete
+1. On Home, tap the 1A card. Pass: 1A opens straight into a fresh try 1 with a video.
+2. Answer well with a sound reason. Pass: "Well reasoned." and one sentence of the reasoning, with "Next part" and "Relearn".
+3. Pass (admin): the 1A stalled flag shows cleared. Home no longer lists 1A. The topic screen shows 1A as "Done".
+
+### e. Relearn
+1. On the "Well reasoned." card tap "Relearn". Pass: a fresh try 1 with a video. Status stays "Done" on the topic screen whatever happens next.
+2. Finish 1E. Pass: "Next part" goes to the exam screen (a placeholder until the exam sessions).
+
+## Keyboard (BUG-1, D-60 to D-62)
+
+Run on an iPhone and on at least one Android phone (the pilot phones are Android). First close Expo Go fully and open the project again, so the new keyboard code loads.
+
+Above "Sign out (dev only)" a small line says which keyboard handling the phone uses (Keyboard: iOS built-in, Android library or Android fallback). Write it down with your results for each phone.
+
+The rule, as in WhatsApp: when you tap a box, the keyboard slides up and the box slides up with it, sitting just above the keyboard. You always see what you type. The content above the box moves up too.
+
+Check each box. Pass for every one: the box stays fully in view, just above the keyboard, while you type.
+
+1. Sign in: the code boxes, then the PIN boxes.
+2. PIN lock: leave the app for more than 5 minutes, come back, type the PIN.
+3. Onboarding (a new test pupil): the name box.
+4. Topic screen, after the overview: "Tell a friend" and "Which part felt confusing?".
+5. A part, at "Your turn": the answer box. Type six lines; the box stops growing after about five lines and the line you type stays in view.
+6. "Why do you think so?": the reason box.
+7. Check, tap "Not quite", edit the reason.
+8. Close the keyboard each time. Pass: the page settles with no jump. The board still pauses when scrolled off, and "Watch again" still scrolls back to it.
+
+## Sprint 1 demo (S24)
+
+Run once on Phone A with the dev build, as a fake test pupil who has not started the topic. Start a timer.
+
+1. Sign in with the code and PIN. Pass: Home, or onboarding for a new pupil.
+2. Onboarding: name, class, interests, the three choices. Pass: under 3 minutes, nothing marked right or wrong.
+3. Open Materials. Watch the overview. Answer the two questions or skip. Tap "Go to the first part".
+4. 1A to 1E: in each part answer at least one try badly on purpose (Force "Wrong + wrong", or a wrong answer), so every part has at least one retry. Finish each part or let it move on.
+5. After 1E, "Next part". Pass: the exam screen (a placeholder until the exam sessions).
+6. Stop the timer. In the shift log write: the total time, the time per part, and every moment someone was unsure what to do or what a screen meant. These go to Bright.
+
+## B7 shared AI wrapper (S25)
+
+Run on Phone A with the dev build, in a part you have not finished.
+
+1. Force "Fallback", type an answer and a reason, check. Pass: at once, "I could not check that just now. Pick the one closest to what you meant." with the options; you carry on.
+2. Force "Timeout", type, check. Pass: "Reading your answer" for about 22 seconds, then the same message and options; you carry on.
+3. With no force, type an answer and a reason, check. Pass: the read-back as before.
+4. Airplane mode on, type, check. Pass: within 22 seconds the tap options; you carry on.
+5. Admin: in `ai_calls`, each real check has a row per try with `ok`, `latency_ms` and `try` in the input, and no name anywhere.
+
+## B7 daily cap (S26)
+
+Run on Phone B with the dev build, signed in as TEST-P2, in a part you have not finished.
+
+1. On the computer: `npm run test:cap -- --hold`. It says TEST-P2 is at the cap.
+2. On Phone B, type an answer and a reason, check. Pass: "Let's use the choices for now." with the tap options; no error, no red, you carry on.
+3. Pick the options and finish the try. Pass: the outcome shows as for any fallback.
+4. On the computer: `npm run test:cap -- --clear`. Then type and check again. Pass: the read-back as before.
+5. Admin: `ai_usage_daily` for today shows a `cap_reached` row and `pupils_at_cap` at least 1, and no pupil text.

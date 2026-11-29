@@ -88,12 +88,22 @@ export function parseCheckOutput(text: string): CheckResult | null {
 
 /**
  * What the ai-check function answers.
- * fallback: no AI verdict (the AI failed twice, or a daily cap is reached); the
- * app offers tap options (rule 5).
+ * fallback: no AI verdict; the app offers tap options (rule 5). Reasons from
+ * the S25 wrapper: bad_output (twice), timeout, api_error; daily_cap and
+ * global_cap (rule 13, S26). "ai" and "cap" are kept for a function deployed
+ * before S25 and S26.
  */
+const FALLBACK_REASONS = ['ai', 'cap', 'daily_cap', 'global_cap', 'bad_output', 'timeout', 'api_error'] as const;
+export type ReplyFallbackReason = (typeof FALLBACK_REASONS)[number];
+
 export const checkReplySchema = z.union([
   z.strictObject({ ok: z.literal(true), result: checkResultSchema }),
-  z.strictObject({ fallback: z.literal(true), reason: z.enum(['ai', 'cap']) }),
+  z.strictObject({ fallback: z.literal(true), reason: z.enum(FALLBACK_REASONS) }),
   z.strictObject({ error: z.enum(['bad_input', 'forbidden', 'server']) }),
 ]);
 export type CheckReply = z.infer<typeof checkReplySchema>;
+
+/** S26: a cap fallback shows "Let's use the choices for now." instead of the usual line. */
+export function isCapReason(reason: string | undefined): boolean {
+  return reason === 'daily_cap' || reason === 'global_cap' || reason === 'cap';
+}

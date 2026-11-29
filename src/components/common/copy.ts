@@ -95,6 +95,8 @@ export const COPY = {
     setByTeacher: 'From your class',
     reteach: "Let's look at this part again.",
     reteachLabel: (code: string) => `Part ${code}`,
+    /** A moved-on part in Recommended (runbook S23 item 5). */
+    waiting: 'Waiting for you',
     recheck: (title: string) => `Three quick questions on ${title}.`,
     recheckLabel: 'Check in',
     nudgeTitle: "I'd suggest this first, here's why.",
@@ -139,6 +141,10 @@ export const COPY = {
     loadFailed: 'This topic did not open. Try again.',
     needsDataUnknown: 'This topic needs some data. Download it now, on Wi-Fi if you can.',
     videoMissing: 'This video is not on your phone yet. Download the topic again.',
+    /** The parts list under the overview (runbook S23 item 6). Quiet words, no ticks. */
+    parts: 'Parts',
+    partStatus: { done: 'Done', inProgress: 'In progress', waiting: 'Waiting for you', notStarted: '' },
+    openPart: (code: string, title: string) => `Part ${code}. ${title}`,
   },
   /** After the overview video (runbook S17, FR-11, FR-12). Never a grade. */
   overview: {
@@ -148,6 +154,24 @@ export const COPY = {
     skip: 'Skip',
     thanks: 'Thanks. That helps me choose how to teach this.',
     next: 'Go to the first part',
+  },
+  /** The segment screen, part 1 (runbook S21, FR-15). Never a verdict here. */
+  segment: {
+    part: (n: number, total: number) => `Part ${n} of ${total}`,
+    yourTurn: 'Your turn',
+    typeHint: 'Type your answer',
+    chooseInstead: 'Choose an answer instead',
+    typeInstead: 'Type my answer instead',
+    next: 'Next',
+    workedExample: 'Here is a worked example. Read it, then try the question.',
+    workedExamplePhoto: 'A photo for the worked example',
+    notReady: 'This part is not ready yet.',
+    /** Outcomes (runbook S23, FR-19, FR-20, FR-24, FR-26a with D-48). */
+    wellReasoned: 'Well reasoned.',
+    anotherWay: "Let's look at it another way.",
+    comeBack: "We'll come back to this one. You're not behind.",
+    nextPart: 'Next part',
+    relearn: 'Relearn',
   },
   offline: 'No connection. Check the data and try again.',
 } as const;

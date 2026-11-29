@@ -5,7 +5,8 @@
  * POST { pupil_id, segment_code, try_number, question_id, answer_text,
  *        answer_mode, reason_text, reason_mode } with the pupil's own session.
  *   { ok: true, result }            verdicts, codes, read-back, safeguarding (checkResultSchema)
- *   { fallback: true, reason }      no verdict: "ai" (failed twice) or "cap" (rule 13); the app offers taps
+ *   { fallback: true, reason }      no verdict: "bad_output" (twice), "timeout", "api_error" (S25 wrapper)
+ *                                   or "daily_cap" / "global_cap" (rule 13, S26); the app offers taps
  *   403 forbidden                   not this pupil, or no consent: nothing sent to the AI
  *   400 bad_input, 401, 500
  *
@@ -16,12 +17,13 @@
  * verdict makes a flag (14). Everything about the question is loaded from the
  * database, never taken from the phone. Two taps are judged here with no AI call.
  *
- * This function does not save the attempt: S20 does (BL-14).
+ * This function does not save the attempt: save-attempt does (S20). With an
+ * attempt_id it keeps its result in check_results for save-attempt (D-54).
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
-import { askModel } from '../_shared/askModel.ts';
+import { callAi, finishAiCall, reserveAiCall } from '../_shared/callAi.ts';
 import { parseCheckOutput, type CheckReply, type CheckResult } from '../../../src/domain/aiSchemas.ts';
 import { pickProvider } from '../../../src/domain/aiProvider.ts';
 import {
@@ -38,7 +40,7 @@ import {
   type CheckSegment,
   type TapReason,
 } from '../../../src/domain/check.ts';
-import { AI_TIMEOUT_MS, capCheck, startOfUtcDay } from '../../../src/domain/overview.ts';
+import { forcedCheck } from '../../../src/domain/devForce.ts';
 import type { Verdict } from '../../../src/domain/aiSchemas.ts';
 
 function keyFromEnv(single: string, map: string): string {
@@ -61,7 +63,8 @@ const provider = pickProvider({ anthropicKey: apiKey, openrouterKey, openrouterM
 const admin = createClient(url, serviceKey, {
   auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
 });
-const anthropic = provider.kind === 'anthropic' ? new Anthropic({ apiKey, maxRetries: 0, timeout: AI_TIMEOUT_MS }) : null;
+// The 20-second limit is per job, across both tries (S25, callAi).
+const anthropic = provider.kind === 'anthropic' ? new Anthropic({ apiKey, maxRetries: 0 }) : null;
 
 /** The model's answer for Claude structured outputs; parseCheckOutput still checks it. */
 const OUTPUT_JSON_SCHEMA = {
@@ -89,6 +92,9 @@ function reply(status: number, body: CheckReply, outcome: string, started: numbe
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 }
 
+/** S24 (D-59): forced verdicts for the path checklist. Set on atlas-dev only, never on production. */
+const allowForce = Deno.env.get('ATLAS_DEV_FORCE') === 'true';
+
 const asStrings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
 Deno.serve(async (req) => {
@@ -105,6 +111,7 @@ Deno.serve(async (req) => {
   const parsed = checkInputSchema.safeParse(body);
   if (!parsed.success) return reply(400, { error: 'bad_input' }, 'bad_input', started);
   const input = parsed.data;
+  if (input.force && !allowForce) return reply(403, { error: 'forbidden' }, 'force_not_allowed', started);
 
   try {
     if (!url || !serviceKey) throw new Error('function is not configured');
@@ -177,81 +184,118 @@ Deno.serve(async (req) => {
       if (v === 'invalid') return reply(400, { error: 'bad_input' }, 'bad_tap_reason', started, pupilId);
       tapReason = v;
     }
-    if (tapAnswer && tapReason) {
-      const result = combineCheck({ ai: null, tapAnswer, tapReason, readBack: tapReadBack(input.answer_text, input.reason_text) });
-      return reply(200, { ok: true, result }, 'tap_only', started, pupilId);
-    }
-
-    // Rule 13: count today's calls before asking.
-    const since = startOfUtcDay(new Date()).toISOString();
-    const [mine, all, settings] = await Promise.all([
-      admin.from('ai_calls').select('id', { count: 'exact', head: true }).eq('pupil_id', pupilId).gte('created_at', since),
-      admin.from('ai_calls').select('id', { count: 'exact', head: true }).gte('created_at', since),
-      admin.from('app_settings').select('global_daily_ai_cap').maybeSingle(),
-    ]);
-    if (mine.error || all.error || settings.error) throw new Error('cap lookup failed');
-    const globalCap = settings.data?.global_daily_ai_cap ?? 0;
-
-    // Rule 2: the question, the references, the misconception list and the pupil's two texts only.
-    const userMessage = buildCheckUserMessage(item, segment, input.answer_text, input.reason_text);
-    const loggedInput = JSON.parse(userMessage) as Record<string, unknown>;
-
-    let ai: CheckResult | null = null;
-    for (let i = 0; i < 2 && !ai; i++) {
-      const cap = capCheck({ pupilToday: (mine.count ?? 0) + i, globalToday: (all.count ?? 0) + i, globalCap });
-      if (cap !== 'ok') return reply(200, { fallback: true, reason: 'cap' }, cap, started, pupilId);
-      const attempt = await askModel({
-        provider,
-        anthropic,
-        openrouterKey,
-        model: CHECK_MODEL,
-        system: CHECK_SYSTEM_PROMPT,
-        userMessage,
-        effort: 'low',
-        maxTokens: 4000,
-        jsonSchema: OUTPUT_JSON_SCHEMA,
-        parse: parseCheckOutput,
-      });
-      let dropped: string[] = [];
-      if (attempt.output) {
-        const codes = filterCodes(attempt.output.misconceptionCodes, segmentCodes);
-        dropped = codes.dropped;
-        ai = { ...attempt.output, misconceptionCodes: codes.kept };
-      }
-      const log = await admin.from('ai_calls').insert({
-        job: 'check',
-        model: attempt.model,
+    // S20 (D-54): with an attempt id, the result is kept on the server so
+    // save-attempt can decide the verdicts without trusting the phone.
+    const checkItemId = row.data.id;
+    const keep = async (result: CheckResult, flagId: string | null) => {
+      if (!input.attempt_id) return;
+      const kept = await admin.from('check_results').insert({
+        attempt_id: input.attempt_id,
         pupil_id: pupilId,
+        check_item_id: checkItemId,
+        answer_text: input.answer_text,
+        answer_mode: input.answer_mode,
+        reason_text: input.reason_text,
+        reason_mode: input.reason_mode,
+        result,
+        flag_id: flagId,
+      });
+      if (kept.error) throw new Error('could not keep the check result');
+    };
+
+    // Rule 14: a flag for the admin. The app shows only the neutral message (S21, S22). S27 adds the alert email.
+    const raiseSafeguarding = async (): Promise<string> => {
+      const flag = await admin
+        .from('flags')
+        .insert({
+          pupil_id: pupilId,
+          kind: 'safeguarding',
+          segment_id: seg.data.id,
+          note: `Check answer, segment ${input.segment_code}, try ${input.try_number}, question ${input.question_id}`,
+        })
+        .select('id')
+        .single();
+      if (flag.error) throw new Error('could not create the safeguarding flag');
+      return flag.data.id;
+    };
+
+    // S24 (D-59): a dev-forced result, no model call. Kept and flagged like a real check,
+    // logged with model "dev-forced". The pupil's taps still decide their side.
+    // S26: it counts as a call and is capped like one (the cap test uses it, D-64).
+    if (input.force) {
+      const forced = forcedCheck(input.force, { segmentCodes, answerText: input.answer_text, reasonText: input.reason_text });
+      if (!forced) return reply(400, { error: 'bad_input' }, 'bad_force', started, pupilId);
+      const reserved = await reserveAiCall(admin, {
+        pupilId,
+        job: 'check',
+        model: 'dev-forced',
         input: {
-          ...loggedInput,
           segment_code: input.segment_code,
           try_number: input.try_number,
           question_id: input.question_id,
           answer_mode: input.answer_mode,
           reason_mode: input.reason_mode,
-          ai_try: i + 1,
+          force: input.force,
         },
-        output: { ...attempt.logged, dropped_codes: dropped },
-        ok: attempt.output !== null,
-        latency_ms: attempt.ms,
       });
-      if (log.error) console.error(JSON.stringify({ outcome: 'log_failed', pupil_id: pupilId }));
-      if (dropped.length > 0) console.log(JSON.stringify({ outcome: 'codes_dropped', pupil_id: pupilId, codes: dropped }));
+      if (!reserved.ok) return reply(200, { fallback: true, reason: reserved.reason }, reserved.reason, started, pupilId);
+      await finishAiCall(admin, { callId: reserved.id, model: 'dev-forced', output: forced, ok: true, ms: 0, job: 'check', pupilId });
+      const result = combineCheck({ ai: forced, tapAnswer, tapReason });
+      await keep(result, result.safeguarding ? await raiseSafeguarding() : null);
+      return reply(200, { ok: true, result }, 'checked_forced', started, pupilId);
     }
-    if (!ai) return reply(200, { fallback: true, reason: 'ai' }, 'ai_failed', started, pupilId);
+
+    if (tapAnswer && tapReason) {
+      const result = combineCheck({ ai: null, tapAnswer, tapReason, readBack: tapReadBack(input.answer_text, input.reason_text) });
+      await keep(result, null);
+      return reply(200, { ok: true, result }, 'tap_only', started, pupilId);
+    }
+
+    // Rule 2: the question, the references, the misconception list and the pupil's two texts only.
+    const userMessage = buildCheckUserMessage(item, segment, input.answer_text, input.reason_text);
+    const loggedInput = JSON.parse(userMessage) as Record<string, unknown>;
+
+    // S25: one shared AI wrapper (callAi): one retry with a reminder of the shape, 20 seconds
+    // across both tries, no retry on an API error, every attempt logged in ai_calls (rule 9).
+    // S26: callAi reserves each try in the database first (rule 13).
+    const job = await callAi<CheckResult>({
+      admin,
+      job: 'check',
+      provider,
+      anthropic,
+      openrouterKey,
+      model: CHECK_MODEL,
+      system: CHECK_SYSTEM_PROMPT,
+      userMessage,
+      loggedInput: {
+        ...loggedInput,
+        segment_code: input.segment_code,
+        try_number: input.try_number,
+        question_id: input.question_id,
+        answer_mode: input.answer_mode,
+        reason_mode: input.reason_mode,
+      },
+      pupilId,
+      effort: 'low',
+      maxTokens: 4000,
+      jsonSchema: OUTPUT_JSON_SCHEMA,
+      parse: parseCheckOutput,
+      // Only this segment's codes go on; unknown ones are dropped and logged.
+      clean: (out) => {
+        const codes = filterCodes(out.misconceptionCodes, segmentCodes);
+        if (codes.dropped.length > 0) console.log(JSON.stringify({ outcome: 'codes_dropped', pupil_id: pupilId, codes: codes.dropped }));
+        return { output: { ...out, misconceptionCodes: codes.kept }, logged: { dropped_codes: codes.dropped } };
+      },
+    });
+    if ('fallback' in job) {
+      const outcome = job.reason === 'daily_cap' || job.reason === 'global_cap' ? job.reason : `ai_${job.reason}`;
+      return reply(200, { fallback: true, reason: job.reason }, outcome, started, pupilId);
+    }
+    const ai = job.output;
 
     const result = combineCheck({ ai, tapAnswer, tapReason });
 
-    // Rule 14: a flag for the admin. The app shows only the neutral message (S21, S22). S27 adds the alert email.
-    if (result.safeguarding) {
-      const flag = await admin.from('flags').insert({
-        pupil_id: pupilId,
-        kind: 'safeguarding',
-        segment_id: seg.data.id,
-        note: `Check answer, segment ${input.segment_code}, try ${input.try_number}, question ${input.question_id}`,
-      });
-      if (flag.error) throw new Error('could not create the safeguarding flag');
-    }
+    await keep(result, result.safeguarding ? await raiseSafeguarding() : null);
 
     return reply(200, { ok: true, result }, result.safeguarding ? 'checked_safeguarding' : 'checked', started, pupilId);
   } catch (e) {

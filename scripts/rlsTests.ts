@@ -164,7 +164,7 @@ const ALL_TABLES = [
   'schools', 'staff', 'classes', 'pupils', 'consents', 'app_settings', 'profiles', 'topics', 'segments',
   'video_versions', 'check_items', 'worked_examples', 'exam_papers', 'exam_items', 'exam_item_keys',
   'recheck_items', 'overview_responses', 'attempts', 'segment_status', 'flags', 'exam_attempts',
-  'exam_answers', 'mastery', 'ai_calls', 'signin_rate', 'class_topics',
+  'exam_answers', 'mastery', 'ai_calls', 'signin_rate', 'class_topics', 'check_results',
 ] as const;
 
 /**
@@ -190,6 +190,28 @@ async function signinFunctionChecks(who: string, client: SupabaseClient) {
   }
   const rate = await client.from('signin_rate').select('key').limit(1);
   check(`${who} reads nothing from signin_rate`, (rate.data ?? []).length === 0, rate.error ? undefined : `got ${(rate.data ?? []).length} rows`);
+}
+
+/**
+ * S26 (D-64): the daily cap functions are for the service role only, and the
+ * admin's usage view shows rows to an admin only (it runs as the caller, so
+ * the ai_calls policies apply).
+ */
+async function aiCapChecks(who: string, client: SupabaseClient, isAdmin: boolean) {
+  const calls: [string, Record<string, unknown>][] = [
+    ['reserve_ai_call', { p_pupil_id: P1, p_job: 'check', p_model: 'x', p_input: {}, p_pupil_cap: 120 }],
+    ['finish_ai_call', { p_call_id: 1, p_model: 'x', p_output: {}, p_ok: true, p_latency_ms: 1 }],
+  ];
+  for (const [fn, args] of calls) {
+    const { data, error } = await client.rpc(fn, args);
+    check(`${who} cannot run ${fn} (permission denied)`, error?.code === '42501', error ? `${error.code}: ${error.message}` : `returned ${JSON.stringify(data)}`);
+  }
+  const view = await client.from('ai_usage_daily').select('day, job, calls').limit(5);
+  if (isAdmin) {
+    check(`${who} reads ai_usage_daily`, !view.error && (view.data ?? []).length > 0, view.error ? `${view.error.code}: ${view.error.message}` : 'no rows');
+  } else {
+    check(`${who} reads nothing from ai_usage_daily`, (view.data ?? []).length === 0, view.error ? undefined : `got ${(view.data ?? []).length} rows`);
+  }
 }
 
 // Seeded owners per pupil table, so "sees only" knows which test pupils have rows.
@@ -305,6 +327,17 @@ async function pupilChecks(admin: SupabaseClient) {
   await insertRefused(p1, 'P1 cannot save an attempt as P2', 'attempts', {
     pupil_id: P2, segment_id: CONTENT.segmentId, try_number: 2, input_mode: 'typed', answer: 'x',
   });
+  // S20 (D-54): only save-attempt writes attempts, even with no verdict.
+  await insertRefused(p1, 'P1 cannot insert any attempt directly, even their own with no verdict', 'attempts', {
+    pupil_id: P1, segment_id: CONTENT.segmentId, try_number: 2, input_mode: 'typed', answer: 'x',
+  });
+  await seesNothing(p1, 'P1 cannot read check_results, not even their own', 'check_results', 'pupil_id', PUPIL_IDS);
+  const round = await p1.rpc('start_segment_round', { p_segment_id: CONTENT.segmentId, p_round: 5 });
+  check('P1 cannot jump to a later round', round.error !== null, JSON.stringify(round.data));
+  // BL-15 control: with consent, P1 may still save their own overview answer.
+  const own = await p1.from('overview_responses').insert({ pupil_id: P1, topic_id: CONTENT.topicId, skipped: true }).select('id');
+  check('P1 (consent) can still save their own overview answer', !own.error && (own.data ?? []).length === 1, own.error?.message);
+  if (own.data?.[0]?.id) await admin.from('overview_responses').delete().eq('id', own.data[0].id);
 
   const answer = await admin.from('exam_answers').select('marks_awarded, approved_at').eq('id', r1.examAnswer).single();
   check("Admin confirms P1's marks did not change", Number(answer.data?.marks_awarded) === 0 && answer.data?.approved_at === null,
@@ -333,6 +366,17 @@ async function pupilChecks(admin: SupabaseClient) {
     await seesOnly(client, pupil.user.label, 'consents', 'pupil_id', PUPIL_IDS, OWNERS.consents.includes(pupil.id) ? [pupil.id] : [], 'consents');
     await seesNothing(client, `${pupil.user.label} cannot read P1's profile`, 'profiles', 'pupil_id', [P1]);
     await seesNothing(client, `${pupil.user.label} cannot read flags`, 'flags', 'pupil_id', PUPIL_IDS);
+    if (key === 'p3') {
+      // BL-15 (S20): no consent, no lesson rows, even through the API directly.
+      await insertRefused(client, 'P3 (no consent) cannot save an overview answer', 'overview_responses', {
+        pupil_id: pupil.id, topic_id: CONTENT.topicId, skipped: true,
+      });
+      await insertRefused(client, 'P3 (no consent) cannot start an exam attempt', 'exam_attempts', {
+        pupil_id: pupil.id, paper_id: CONTENT.paperId,
+      });
+      const round = await client.rpc('start_segment_round', { p_segment_id: CONTENT.segmentId, p_round: 1 });
+      check('P3 (no consent) cannot start a segment round', round.error?.code === '42501', JSON.stringify(round.error ?? round.data));
+    }
   }
 }
 
@@ -432,6 +476,12 @@ async function main() {
   await signinFunctionChecks('anon', newClient());
   await signinFunctionChecks('P1', await signIn(USERS.p1));
   await signinFunctionChecks('Admin', admin);
+
+  section('Daily AI cap functions and usage view (S26)');
+  await aiCapChecks('anon', newClient(), false);
+  await aiCapChecks('P1', await signIn(USERS.p1), false);
+  await aiCapChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
+  await aiCapChecks('Admin', admin, true);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

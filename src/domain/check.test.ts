@@ -74,9 +74,25 @@ describe('checkInputSchema', () => {
     expect(r.reason_text).toBe('because');
   });
 
+  it('accepts a dev force for the server kinds only (S24, D-59)', () => {
+    expect(checkInputSchema.safeParse({ ...input, force: 'correctWrongReason' }).success).toBe(true);
+    expect(checkInputSchema.safeParse({ ...input, force: 'safeguarding' }).success).toBe(true);
+    expect(checkInputSchema.safeParse({ ...input, force: 'fallback' }).success).toBe(false);
+    expect(checkInputSchema.safeParse({ ...input, force: 'timeout' }).success).toBe(false);
+    expect(checkInputSchema.safeParse({ ...input, force: 'pass' }).success).toBe(false);
+    expect(checkInputSchema.parse(input).force).toBeUndefined();
+  });
+
   it('accepts tap modes and an empty reason', () => {
     expect(checkInputSchema.safeParse({ ...input, answer_mode: 'tap', reason_mode: 'tap' }).success).toBe(true);
     expect(checkInputSchema.safeParse({ ...input, reason_text: '' }).success).toBe(true);
+  });
+
+  it('S20: takes an optional attempt id, so the server can keep the result for save-attempt', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    expect(checkInputSchema.parse({ ...input, attempt_id: id }).attempt_id).toBe(id);
+    expect(checkInputSchema.parse(input).attempt_id).toBeUndefined();
+    expect(checkInputSchema.safeParse({ ...input, attempt_id: 'not-a-uuid' }).success).toBe(false);
   });
 
   it(`allows ${CHECK_TEXT_MAX} characters and no more`, () => {

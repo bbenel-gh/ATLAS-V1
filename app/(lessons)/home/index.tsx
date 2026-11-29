@@ -79,7 +79,14 @@ function HomeView({ input: serverInput }: { input: HomeInput }) {
           <Body muted>{COPY.home.recommendedEmpty}</Body>
         ) : (
           view.recommended.map((item) => (
-            <RecommendedCard key={itemKey(item)} item={item} onOpen={openTopic} />
+            <RecommendedCard
+              key={itemKey(item)}
+              item={item}
+              onOpen={openTopic}
+              onOpenPart={(topicCode, segmentCode) =>
+                router.push({ pathname: '/segment/[id]', params: { id: segmentCode, topic: topicCode, from: 'recommended' } })
+              }
+            />
           ))
         )}
       </View>
@@ -132,14 +139,35 @@ function itemKey(item: RecommendedItem): string {
   return item.kind === 'reteach' ? `reteach-${item.topicCode}-${item.segmentCode}` : `${item.kind}-${item.topicCode}`;
 }
 
-/** A re-teach or re-check card opens its topic for now (D-44); S18 and S33 take them further. */
-function RecommendedCard({ item, onOpen }: { item: RecommendedItem; onOpen: (topicCode: string) => void }) {
+/**
+ * A moved-on part opens that segment for a fresh 3 tries (runbook S23 item 5,
+ * FR-26) and says "Waiting for you". A re-check card still opens its topic
+ * until S33.
+ */
+function RecommendedCard({
+  item,
+  onOpen,
+  onOpenPart,
+}: {
+  item: RecommendedItem;
+  onOpen: (topicCode: string) => void;
+  onOpenPart: (topicCode: string, segmentCode: string) => void;
+}) {
   const open = () => onOpen(item.topicCode);
   switch (item.kind) {
     case 'topic':
       return <TopicCard label={COPY.home.setByTeacher} title={item.title} parts={item.parts} done={item.done} onPress={open} />;
     case 'reteach':
-      return <NoteCard label={COPY.home.reteachLabel(item.segmentCode)} title={item.segmentTitle} body={COPY.home.reteach} onPress={open} />;
+      return item.reason === 'moved_on' ? (
+        <NoteCard
+          label={COPY.home.reteachLabel(item.segmentCode)}
+          title={item.segmentTitle}
+          body={COPY.home.waiting}
+          onPress={() => onOpenPart(item.topicCode, item.segmentCode)}
+        />
+      ) : (
+        <NoteCard label={COPY.home.reteachLabel(item.segmentCode)} title={item.segmentTitle} body={COPY.home.reteach} onPress={open} />
+      );
     case 'recheck':
       return <NoteCard label={COPY.home.recheckLabel} title={item.title} body={COPY.home.recheck(item.title)} onPress={open} />;
   }
