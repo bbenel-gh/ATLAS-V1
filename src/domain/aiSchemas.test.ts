@@ -133,6 +133,12 @@ describe('checkResultSchema and checkReplySchema', () => {
     expect(checkReplySchema.safeParse({ error: 'forbidden' }).success).toBe(true);
   });
 
+  it('accepts the S27 record-only reply, and nothing else alongside it (D-65)', () => {
+    expect(checkReplySchema.safeParse({ ok: true, recorded: true }).success).toBe(true);
+    expect(checkReplySchema.safeParse({ ok: true, recorded: true, result }).success).toBe(false);
+    expect(checkReplySchema.safeParse({ ok: true, recorded: false }).success).toBe(false);
+  });
+
   it('accepts the S26 cap reasons, daily_cap and global_cap (D-64)', () => {
     expect(checkReplySchema.safeParse({ fallback: true, reason: 'daily_cap' }).success).toBe(true);
     expect(checkReplySchema.safeParse({ fallback: true, reason: 'global_cap' }).success).toBe(true);

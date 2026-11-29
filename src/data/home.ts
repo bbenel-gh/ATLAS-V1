@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import type { HomeInput } from '@/domain/home';
 
 import { readHomeCache, writeHomeCache, type HomeSnapshot } from './homeCache';
-import { toHomeInput, type ClassTopicRow, type MasteryRow, type SegmentStatusRow, type TopicRow } from './homeData';
+import { toHomeInput, type ClassTopicRow, type ExamWeakRow,
+  type RecheckDueRow, type MasteryRow, type SegmentStatusRow, type TopicRow } from './homeData';
 import { OfflineError, signedInUserId, withTimeout } from './pupilAuth';
 import { supabase } from './supabase';
 
@@ -19,7 +20,7 @@ export async function fetchHome(userId: string): Promise<HomeSnapshot> {
   if (pupil.error || !pupil.data) throw new OfflineError('Could not find the pupil');
   const { id: pupilId, display_name: name, class_id: classId } = pupil.data;
 
-  const [topics, classTopics, status, mastery] = await Promise.all([
+  const [topics, classTopics, status, mastery, examWeak, recheckDue] = await Promise.all([
     withTimeout((signal) =>
       supabase
         .from('topics')
@@ -41,8 +42,12 @@ export async function fetchHome(userId: string): Promise<HomeSnapshot> {
         .eq('pupil_id', pupilId)
         .abortSignal(signal),
     ),
+    // S31: weak parts of the latest exam, not worked on since (the server decides).
+    withTimeout((signal) => supabase.rpc('exam_revision_segments').abortSignal(signal)),
+    // S33: re-checks due now, by the server's clock.
+    withTimeout((signal) => supabase.rpc('recheck_due').abortSignal(signal)),
   ]);
-  const failed = topics.error ?? classTopics.error ?? status.error ?? mastery.error;
+  const failed = topics.error ?? classTopics.error ?? status.error ?? mastery.error ?? examWeak.error ?? recheckDue.error;
   if (failed) throw new OfflineError(failed.message);
 
   const input = toHomeInput({
@@ -51,6 +56,8 @@ export async function fetchHome(userId: string): Promise<HomeSnapshot> {
     classTopics: (classTopics.data ?? []) as ClassTopicRow[],
     segmentStatus: (status.data ?? []) as SegmentStatusRow[],
     mastery: (mastery.data ?? []) as MasteryRow[],
+    examWeak: (examWeak.data ?? []) as ExamWeakRow[],
+    recheckDue: (recheckDue.data ?? []) as RecheckDueRow[],
   });
   const snapshot: HomeSnapshot = { pupilId, input, savedAt: Date.now() };
   await writeHomeCache(userId, snapshot);

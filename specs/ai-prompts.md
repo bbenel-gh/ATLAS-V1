@@ -4,6 +4,8 @@ Source: ATLAS V1 Build Guide, Claude Code pack tab, section 5. Exported 24 Novem
 
 Each template is the system prompt for one Edge Function. The function fills the input as JSON in the user message. These are first drafts: the quality gate on Dec 3 to 7 decides the final wording.
 
+Amended 29 November 2026 by Bright (D-68, S30): ai-mark-theory gains an evidence quote per point, points are 0 or full marks, and a safeguarding and non-attempt rule. The code ignores the model total and adds up the points.
+
 ## ai-check (model: claude-sonnet-5-5)
 
 ```text
@@ -53,11 +55,15 @@ You receive: question, max_marks, scheme_points (list of {id, point, marks}), pu
 
 Rules:
 - Award marks per scheme point the answer clearly carries. Never exceed max_marks.
+- awarded: 0 or the point's full marks, nothing in between.
+- evidence: the words in pupil_answer that carry the point, copied exactly, or "" when the point is not awarded.
 - borderline: true if you are not confident about any awarded or withheld point.
 - credited and missing: short plain phrases the pupil will read after the exam.
+- safeguarding: true only if the text suggests the pupil may be in danger, being harmed, or in serious distress. Otherwise false.
+- If the text is not an attempt at the question (jokes, insults, random letters), award 0 for every point.
 
 Return exactly:
-{"points": [{"id": string, "awarded": number}], "total": number, "borderline": boolean, "credited": [string], "missing": [string], "safeguarding": boolean}
+{"points": [{"id": string, "awarded": number, "evidence": string}], "total": number, "borderline": boolean, "credited": [string], "missing": [string], "safeguarding": boolean}
 ```
 
 ## ai-read-handwriting (model: claude-sonnet-5-5)

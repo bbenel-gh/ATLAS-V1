@@ -31,7 +31,7 @@ describe('toHomeInput', () => {
     ]);
     expect(input.recheckDue).toBeNull();
     expect(buildHome(input).recommended).toEqual([
-      { kind: 'topic', topicCode: 'B7-MATERIALS', title: 'Diversity of Matter: Materials', parts: 2, done: 1 },
+      { kind: 'topic', topicCode: 'B7-MATERIALS', title: 'Diversity of Matter: Materials', parts: 2, done: 1, mastered: false },
       { kind: 'reteach', topicCode: 'B7-MATERIALS', segmentCode: '1B', segmentTitle: 'B', reason: 'recheck' },
     ]);
   });
@@ -49,6 +49,23 @@ describe('toHomeInput', () => {
       mastery: [],
     });
     expect(input.classTopicCodes).toEqual(['B7-MATERIALS', 'B7-LATER']);
+  });
+
+  it('S31: maps the weak exam parts, and none when the rows are missing', () => {
+    const base = { name: 'Ama', topics: [materials], classTopics: [], segmentStatus: [], mastery: [] };
+    const input = toHomeInput({ ...base, examWeak: [{ topic_code: 'B7-MATERIALS', segment_code: '1B' }] });
+    expect(input.examWeak).toEqual([{ topicCode: 'B7-MATERIALS', segmentCode: '1B' }]);
+    expect(buildHome(input).recommended).toEqual([{ kind: 'reteach', topicCode: 'B7-MATERIALS', segmentCode: '1B', segmentTitle: 'B', reason: 'exam' }]);
+    expect(toHomeInput(base).examWeak).toEqual([]);
+  });
+
+  it('S33: a due re-check fills the slot, first in Recommended', () => {
+    const base = { name: 'Ama', topics: [materials], classTopics: [], segmentStatus: [], mastery: [] };
+    const input = toHomeInput({ ...base, recheckDue: [{ topic_code: 'B7-MATERIALS', title: 'X', due_at: '2026-12-12T00:00:00Z' }] });
+    expect(input.recheckDue).toEqual({ topicCode: 'B7-MATERIALS', dueAt: '2026-12-12T00:00:00Z' });
+    expect(buildHome(input).recommended[0]).toMatchObject({ kind: 'recheck', topicCode: 'B7-MATERIALS' });
+    expect(toHomeInput(base).recheckDue).toBeNull();
+    expect(toHomeInput({ ...base, recheckDue: [] }).recheckDue).toBeNull();
   });
 
   it('treats missing lists from the database as empty', () => {

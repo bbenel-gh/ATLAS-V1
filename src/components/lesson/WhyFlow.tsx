@@ -13,10 +13,10 @@ import { useReducedMotion } from '@/components/common/useReducedMotion';
 import { WHY_COPY } from '@/components/common/whyCopy';
 import { ChoicePill } from '@/components/onboarding/ChoicePill';
 import { requestCheck } from '@/data/aiCheck';
+import { queueCheckForRecord } from '@/data/checkQueue';
 import { takeForce } from '@/data/devFlags';
 import type { SegmentCheckItem } from '@/data/segmentContent';
 import type { AttemptRecord, EngineEvent } from '@/data/segmentEngine';
-import type { TriesResult } from '@/domain/tries';
 import { CHECK_TEXT_MAX } from '@/domain/check';
 import type { AnswerRecord } from '@/domain/segmentScreen';
 import { finalVerdict, twoTapCheck } from '@/domain/tieBreak';
@@ -43,6 +43,7 @@ export function WhyFlow({
   dispatch,
   onGrow,
   onContinue,
+  recheck = false,
 }: {
   item: SegmentCheckItem;
   answer: AnswerRecord;
@@ -50,13 +51,16 @@ export function WhyFlow({
   tryNumber: number;
   /** null for a worked-example try. */
   versionLabel: string | null;
-  dispatch: (event: EngineEvent) => Promise<TriesResult>;
+  /** The segment engine, or the re-check screen (S33), which takes the same event. */
+  dispatch: (event: EngineEvent) => Promise<{ ok: true } | { ok: false; reason: string }>;
   /** A new step appeared below: scroll it into view. */
   onGrow: () => void;
   /** After the safeguarding line: the same try starts again. */
   onContinue: () => void;
+  /** S33 (D-71): a re-check item. ai-check is told so, and the read-back has no "Not quite". */
+  recheck?: boolean;
 }) {
-  const [s, send] = useReducer(reduceWhy, undefined, () => initialWhy(randomUUID(), answer.answer_mode));
+  const [s, send] = useReducer(reduceWhy, undefined, () => initialWhy(randomUUID(), answer.answer_mode, { readBackEdit: !recheck }));
   const reduceMotion = useReducedMotion();
   const fade = reduceMotion ? undefined : FadeIn.duration(300);
 
@@ -86,7 +90,23 @@ export function WhyFlow({
       answerMode: answer.answer_mode,
       reasonText: reason.text,
       reasonMode: reason.mode,
+      recheck,
     }, force).then((outcome) => {
+      // S27 (D-65): typed words that could not be checked are kept and checked later, for the
+      // record and for safeguarding. Kept even if the screen has moved on.
+      if (!('ok' in outcome)) {
+        void queueCheckForRecord({
+          attemptId: s.attemptId,
+          segmentCode,
+          tryNumber,
+          questionId: item.id,
+          answerText: answer.answer_text,
+          answerMode: answer.answer_mode,
+          reasonText: reason.text,
+          reasonMode: reason.mode,
+          recheck,
+        });
+      }
       if (!live) return;
       // A fresh attempt id, so a late AI result can never overrule the pupil's taps (D-56).
       send(
@@ -120,6 +140,12 @@ export function WhyFlow({
   useEffect(() => {
     onGrow();
   }, [s.step, onGrow]);
+
+  // S27 (D-65): a tap-only question takes the reason by taps too, so no AI call is made.
+  useEffect(() => {
+    // reasonMode applies once the reason step is open, so this runs again on each step.
+    if (item.tapOnly && s.reason.mode === 'typing') send({ type: 'reasonMode', mode: 'tap' });
+  }, [item.tapOnly, s.reason.mode, s.step]);
 
   const reason = s.reason;
   const showReasonInput = s.step === 'reason' || s.step === 'edit';
@@ -167,27 +193,37 @@ export function WhyFlow({
               ))}
             </View>
           )}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => send({ type: 'reasonMode', mode: reason.mode === 'typing' ? 'tap' : 'typing' })}
-            style={styles.quiet}
-            hitSlop={8}
-          >
-            <Body muted>{reason.mode === 'typing' ? WHY_COPY.chooseInstead : WHY_COPY.typeInstead}</Body>
-          </Pressable>
+          {item.tapOnly ? null : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => send({ type: 'reasonMode', mode: reason.mode === 'typing' ? 'tap' : 'typing' })}
+              style={styles.quiet}
+              hitSlop={8}
+            >
+              <Body muted>{reason.mode === 'typing' ? WHY_COPY.chooseInstead : WHY_COPY.typeInstead}</Body>
+            </Pressable>
+          )}
           <PillButton label={WHY_COPY.check} onPress={() => send({ type: 'submit' })} disabled={!canSubmit(s)} />
         </Animated.View>
       ) : null}
 
       {s.step === 'checking' ? <LoadingCalm label={WHY_COPY.reading} /> : null}
 
-      {s.step === 'readBack' && s.check ? (
+      {s.step === 'readBack' && s.check && s.readBackEdit ? (
         <Animated.View entering={fade} style={styles.stack}>
           <Body accessibilityLiveRegion="polite">{WHY_COPY.readBack(s.check.readBack)}</Body>
           <View style={styles.row}>
             <PillButton label={WHY_COPY.yes} onPress={() => send({ type: 'readBackYes' })} />
             <PillButton variant="secondary" label={WHY_COPY.notQuite} onPress={() => send({ type: 'readBackNotQuite' })} />
           </View>
+        </Animated.View>
+      ) : null}
+
+      {/* S33 (D-71): the re-check shows the read-back with no edit, then goes on. */}
+      {s.step === 'readBack' && s.check && !s.readBackEdit ? (
+        <Animated.View entering={fade} style={styles.stack}>
+          <Body accessibilityLiveRegion="polite">{WHY_COPY.readBackAccepted(s.check.readBack)}</Body>
+          <PillButton label={WHY_COPY.next} onPress={() => send({ type: 'readBackYes' })} />
         </Animated.View>
       ) : null}
 

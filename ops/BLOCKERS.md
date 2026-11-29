@@ -30,3 +30,5 @@ R2, phones), or a change to `CLAUDE.md` or `specs/`, still need Bright.
 ## Closed
 
 None yet.
+| BL-17 | 29 Nov 2026 | Team (Bright, owner), S29 | A paper is handed in by the phone (at zero, or on reopening after the time ran out). If the phone never comes back (lost, broken, never reopened), its exam stays open on the server for ever, and that pupil cannot start another exam | S31 (or a pg_cron job like S27's): hand in on the server any open exam past its time plus a margin, marked automatic, then mark it as submit-exam does | |
+| BL-18 | 29 Nov 2026 | Team (Bright, owner), S31 | The content file now needs, for every exam question in Paper A and Paper B, the part it tests (`segmentCode`, 1A to 1E), and for every theory question a good answer (`suggestedAnswer`), shown on the results screen. The DRAFT file has placeholders (D-69). | The science content reviewer adds both to the exam packs before the 5 Dec freeze | |

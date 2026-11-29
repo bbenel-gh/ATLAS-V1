@@ -86,6 +86,8 @@ const checkQuestionSchema = z.strictObject({
   tapOptions: z.array(text(200)).length(3),
   reasonOptions: z.array(reasonOptionSchema).length(3),
   referenceReasoning: text(600),
+  /** S27 (D-65): an item that fails the quality gate is answered by taps only, with no AI call. */
+  tapOnly: z.boolean().optional(),
 });
 
 const segmentSchema = z.strictObject({
@@ -100,15 +102,20 @@ const segmentSchema = z.strictObject({
 });
 
 const objectiveItemSchema = z.strictObject({
+  // S31 (D-69): the part the question tests, for "Watch part 1B again" and Recommended.
+  segmentCode,
   question: text(1200),
   options: z.array(text(300)).length(4),
   correctIndex: z.number().int().min(0).max(3),
 });
 
 const theoryItemSchema = z.strictObject({
+  segmentCode,
   question: text(1200),
   marks: z.number().int().min(1).max(20),
   schemePoints: z.array(z.strictObject({ point: text(600), marks: z.number().int().min(1).max(20) })).min(1),
+  // S31 (D-69): "A good answer" on the results screen.
+  suggestedAnswer: text(1200),
 });
 
 const paperSchema = z.strictObject({
@@ -122,6 +129,9 @@ const recheckItemSchema = z.strictObject({
   question: text(600),
   acceptedAnswers: z.array(text(300)).min(1),
   tapOptions: z.array(text(200)).length(3),
+  /** S33 (D-71): as on check questions, so "Why do you think so?" has tap options and a sound reason. */
+  reasonOptions: z.array(reasonOptionSchema).length(3),
+  referenceReasoning: text(600),
 });
 
 const shapeSchema = z.strictObject({
@@ -202,16 +212,7 @@ export const contentSchema = shapeSchema.superRefine((content, ctx) => {
     });
 
     s.checkQuestions.forEach((q, qi) => {
-      const sound = q.reasonOptions.filter((o) => o.sound).length;
-      if (sound !== 1) add(at('checkQuestions', qi, 'reasonOptions'), `must have exactly 1 sound reason (it has ${sound})`);
-      q.reasonOptions.forEach((o, oi) => {
-        const path = at('checkQuestions', qi, 'reasonOptions', oi, 'misconceptionCode');
-        if (o.sound && o.misconceptionCode !== undefined) add(path, 'must be left out on the sound reason');
-        if (!o.sound && o.misconceptionCode === undefined) add(path, 'is missing. Each unsound reason needs the misconception code it shows');
-        if (!o.sound && o.misconceptionCode !== undefined && !known(o.misconceptionCode)) {
-          add(path, `${o.misconceptionCode} is not in the misconception list of segment ${s.code}`);
-        }
-      });
+      checkReasonOptions(q.reasonOptions, known, s.code, at('checkQuestions', qi, 'reasonOptions'), add);
       checkTapOptions(q.tapOptions, q.acceptedAnswers, at('checkQuestions', qi, 'tapOptions'), add);
     });
 
@@ -232,11 +233,45 @@ export const contentSchema = shapeSchema.superRefine((content, ctx) => {
     });
   });
 
+  for (const paper of ['paperA', 'paperB'] as const) {
+    for (const section of ['objective', 'theory'] as const) {
+      content.exam[paper][section].forEach((item, ii) => {
+        if (!segmentCodes.has(item.segmentCode)) add(['exam', paper, section, ii, 'segmentCode'], `${item.segmentCode} is not a segment in this file`);
+      });
+    }
+  }
+
   content.recheck.forEach((item, ri) => {
     if (!segmentCodes.has(item.segmentCode)) add(['recheck', ri, 'segmentCode'], `${item.segmentCode} is not a segment in this file`);
     checkTapOptions(item.tapOptions, item.acceptedAnswers, ['recheck', ri, 'tapOptions'], add);
+    // An unknown segment is reported once, above; its reasons are not checked against it.
+    const seg = content.segments.find((x) => x.code === item.segmentCode);
+    const own = new Set(seg?.misconceptions.map((m) => m.code) ?? []);
+    checkReasonOptions(item.reasonOptions, (code) => !seg || own.has(code), item.segmentCode, ['recheck', ri, 'reasonOptions'], add);
   });
 });
+
+type ReasonOption = z.infer<typeof reasonOptionSchema>;
+
+/** Exactly one sound reason with no code; every other reason names a misconception of the segment. */
+function checkReasonOptions(
+  options: ReasonOption[],
+  known: (code: string) => boolean,
+  segment: string,
+  path: Path,
+  add: (path: Path, message: string) => void,
+) {
+  const sound = options.filter((o) => o.sound).length;
+  if (sound !== 1) add(path, `must have exactly 1 sound reason (it has ${sound})`);
+  options.forEach((o, oi) => {
+    const at: Path = [...path, oi, 'misconceptionCode'];
+    if (o.sound && o.misconceptionCode !== undefined) add(at, 'must be left out on the sound reason');
+    if (!o.sound && o.misconceptionCode === undefined) add(at, 'is missing. Each unsound reason needs the misconception code it shows');
+    if (!o.sound && o.misconceptionCode !== undefined && !known(o.misconceptionCode)) {
+      add(at, `${o.misconceptionCode} is not in the misconception list of segment ${segment}`);
+    }
+  });
+}
 
 /** The 3 tap options are different, and exactly one of them is an accepted answer. */
 function checkTapOptions(tapOptions: string[], accepted: string[], path: Path, add: (path: Path, message: string) => void) {

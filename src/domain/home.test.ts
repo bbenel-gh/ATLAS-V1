@@ -71,7 +71,7 @@ describe('buildHome: Recommended for you', () => {
   it('shows the topic the class teacher has set, with its progress', () => {
     const home = buildHome(input({ classTopicCodes: ['B7-MATERIALS'], segmentStatus: { 's-1a': 'complete' } }));
     expect(home.recommended).toEqual([
-      { kind: 'topic', topicCode: 'B7-MATERIALS', title: 'Diversity of Matter: Materials', parts: 5, done: 1 },
+      { kind: 'topic', topicCode: 'B7-MATERIALS', title: 'Diversity of Matter: Materials', parts: 5, done: 1, mastered: false },
     ]);
   });
 
@@ -108,6 +108,34 @@ describe('buildHome: Recommended for you', () => {
     expect(home.recommended).toEqual([
       { kind: 'reteach', topicCode: 'B7-MATERIALS', segmentCode: '1D', segmentTitle: 'Segment 1D', reason: 'recheck' },
     ]);
+  });
+
+  it('S31: adds the weak parts of the latest exam not worked on since (FR-31, runbook S31 item 5)', () => {
+    const home = buildHome(input({ examWeak: [{ topicCode: 'B7-MATERIALS', segmentCode: '1E' }, { topicCode: 'B7-MATERIALS', segmentCode: '1B' }] }));
+    expect(home.recommended).toEqual([
+      { kind: 'reteach', topicCode: 'B7-MATERIALS', segmentCode: '1B', segmentTitle: 'Segment 1B', reason: 'exam' },
+      { kind: 'reteach', topicCode: 'B7-MATERIALS', segmentCode: '1E', segmentTitle: 'Segment 1E', reason: 'exam' },
+    ]);
+  });
+
+  it('S31: a part is listed once: moved on comes before a re-check miss, which comes before the exam', () => {
+    const home = buildHome(
+      input({
+        segmentStatus: { 's-1a': 'moved_on' },
+        mastery: [{ topicCode: 'B7-MATERIALS', status: 'revision', recheckResult: 'miss', missedSegmentIds: ['s-1b'] }],
+        examWeak: [
+          { topicCode: 'B7-MATERIALS', segmentCode: '1A' },
+          { topicCode: 'B7-MATERIALS', segmentCode: '1B' },
+          { topicCode: 'B7-MATERIALS', segmentCode: '1C' },
+        ],
+      }),
+    );
+    expect(home.recommended.map((r) => (r.kind === 'reteach' ? `${r.segmentCode}:${r.reason}` : r.kind))).toEqual(['1A:moved_on', '1B:recheck', '1C:exam']);
+  });
+
+  it('S31: an exam part of another topic or an unknown part is ignored', () => {
+    const home = buildHome(input({ examWeak: [{ topicCode: 'B7-OTHER', segmentCode: '1A' }, { topicCode: 'B7-MATERIALS', segmentCode: '9Z' }] }));
+    expect(home.recommended).toEqual([]);
   });
 
   it('ignores missed segment ids unless the re-check result is a miss', () => {
@@ -169,8 +197,8 @@ describe('buildHome: Choose a topic', () => {
         name: 'Integrated Science',
         available: true,
         topics: [
-          { topicCode: 'B7-MATERIALS', title: 'Diversity of Matter: Materials', parts: 5, done: 0 },
-          { topicCode: 'B7-LIVING', title: 'Living things', parts: 2, done: 0 },
+          { topicCode: 'B7-MATERIALS', title: 'Diversity of Matter: Materials', parts: 5, done: 0, mastered: false },
+          { topicCode: 'B7-LIVING', title: 'Living things', parts: 2, done: 0, mastered: false },
         ],
       },
       { name: 'Mathematics', available: false, topics: [] },
@@ -194,6 +222,38 @@ describe('buildHome: Choose a topic', () => {
   it('still lists the coming soon subjects with an empty library', () => {
     const home = buildHome(input({ topics: [] }));
     expect(home.subjects).toEqual(COMING_SOON_SUBJECTS.map((name) => ({ name, available: false, topics: [] })));
+  });
+});
+
+describe('buildHome: Mastered on the topic card (runbook S32 item 5)', () => {
+  const m = (status: 'achieved' | 'confirmed' | 'revision') => ({ topicCode: 'B7-MATERIALS', status, recheckResult: null, missedSegmentIds: [] });
+
+  it('marks the card mastered once mastery is achieved, in Choose a topic and Recommended', () => {
+    const home = buildHome(input({ classTopicCodes: ['B7-MATERIALS'], mastery: [m('achieved')] }));
+    expect(home.subjects[0]?.topics[0]?.mastered).toBe(true);
+    expect(home.recommended[0]).toMatchObject({ kind: 'topic', mastered: true });
+  });
+
+  it('still mastered once the re-check confirms it', () => {
+    expect(buildHome(input({ mastery: [m('confirmed')] })).subjects[0]?.topics[0]?.mastered).toBe(true);
+  });
+
+  it('not mastered while in revision, or with no mastery row', () => {
+    expect(buildHome(input({ mastery: [m('revision')] })).subjects[0]?.topics[0]?.mastered).toBe(false);
+    expect(buildHome(input()).subjects[0]?.topics[0]?.mastered).toBe(false);
+  });
+
+  it("only the mastered topic's card, never another topic's", () => {
+    const home = buildHome(input({ topics: [MATERIALS, LIVING], mastery: [m('achieved')] }));
+    expect(home.subjects[0]?.topics.map((t) => [t.topicCode, t.mastered])).toEqual([
+      ['B7-MATERIALS', true],
+      ['B7-LIVING', false],
+    ]);
+  });
+
+  it('nothing is locked: a mastered topic keeps its progress and stays in the library', () => {
+    const home = buildHome(input({ mastery: [m('achieved')], segmentStatus: { 's-1a': 'complete' } }));
+    expect(home.subjects[0]?.topics[0]).toMatchObject({ topicCode: 'B7-MATERIALS', parts: 5, done: 1, mastered: true });
   });
 });
 

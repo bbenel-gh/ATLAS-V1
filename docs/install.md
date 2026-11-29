@@ -34,3 +34,23 @@ Neither limit is a money limit. So:
    dashboard: calls per job per day, failures, and pupils at the cap.
 3. If spend runs ahead of plan, lower the global daily cap rather than the
    per-pupil cap, and record the change in `ops/DECISIONS.md`.
+
+## For Bright: safeguarding alert email (rule 14, S27)
+
+Every safeguarding flag sends an email to the admin within a minute. The email
+says "A safeguarding flag needs review in the ATLAS dashboard", the time and
+the class. It never holds a pupil's name or words. Until the steps below are
+done, alerts are kept and retried, then marked failed in the dashboard, but no
+email can go.
+
+1. Make a free account at resend.com with the address that should receive the
+   alerts. Until you verify a sending domain, Resend only delivers to that
+   account's own address, from `onboarding@resend.dev`. That is enough for
+   the pilot.
+2. In Resend, make an API key with "Sending access".
+3. In your own terminal (never in a chat), for atlas-dev and later production:
+   `npx supabase secrets set RESEND_API_KEY=<key> SAFEGUARDING_EMAIL=<address>`
+4. Optional, after verifying a domain in Resend:
+   `npx supabase secrets set ALERT_FROM="ATLAS <alerts@your-domain>"`
+5. `npm run alert:setup` checks the cron job and lists which secrets are set.
+6. Name who acts on alerts before the pilot (specs/prd.md section 10).

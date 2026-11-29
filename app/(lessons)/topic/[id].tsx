@@ -8,6 +8,8 @@ import { useBoardScroll } from '@/components/board/useBoardScroll';
 import { VersionBoard } from '@/components/board/VersionBoard';
 import { CalmError } from '@/components/common/CalmError';
 import { COPY } from '@/components/common/copy';
+import { EXAM_COPY } from '@/components/common/examCopy';
+import { PillButton } from '@/components/common/PillButton';
 import { LoadingCalm } from '@/components/common/LoadingCalm';
 import { Screen } from '@/components/common/Screen';
 import { Body, Heading } from '@/components/common/Text';
@@ -15,6 +17,8 @@ import { OverviewQuestions, type OverviewAnswers } from '@/components/lesson/Ove
 import { PartsList } from '@/components/lesson/PartsList';
 import { useHome } from '@/data/home';
 import { queueOverview } from '@/data/overviewQueue';
+import { fetchLatestAttempt } from '@/data/results';
+import { examUnlocked } from '@/domain/examUnlock';
 import { topicParts } from '@/domain/outcome';
 import { loadTopicForPlay } from '@/data/topicMedia';
 import type { TopicMedia } from '@/domain/videoPlan';
@@ -93,10 +97,15 @@ function OverviewBoard({ media, onMissing }: { media: TopicMedia; onMissing: () 
   };
   const firstSegment = media.versions.find((v) => v.segmentCode !== 'OV')?.segmentCode ?? '1A';
   const home = useHome();
-  const parts = useMemo(() => {
-    if (home.kind !== 'ready') return [];
+  // S31: the latest handed-in paper, for "Your exam results". Offline it is simply not shown.
+  const latest = useQuery({ queryKey: ['latestExam', media.topicCode], queryFn: () => fetchLatestAttempt(media.topicCode), retry: false });
+  const latestAttempt = latest.data ?? null;
+  const { parts, examOpen } = useMemo(() => {
+    if (home.kind !== 'ready') return { parts: [], examOpen: false };
     const topic = home.input.topics.find((t) => t.code === media.topicCode);
-    return topic ? topicParts(topic, home.input.segmentStatus) : [];
+    return topic
+      ? { parts: topicParts(topic, home.input.segmentStatus), examOpen: examUnlocked(topic.segments, home.input.segmentStatus) }
+      : { parts: [], examOpen: false };
   }, [home, media.topicCode]);
   const openPart = (segmentCode: string) =>
     router.push({ pathname: '/segment/[id]', params: { id: segmentCode, topic: media.topicCode } });
@@ -129,6 +138,14 @@ function OverviewBoard({ media, onMissing }: { media: TopicMedia; onMissing: () 
         <Body>{COPY.topic.notFound}</Body>
       )}
       <PartsList parts={parts} onOpen={openPart} />
+      {/* S29 (FR-27): once every part is complete or moved on. */}
+      {examOpen ? (
+        <PillButton label={EXAM_COPY.takeExam} onPress={() => router.push({ pathname: '/exam/[id]', params: { id: media.topicCode } })} />
+      ) : null}
+      {/* S31: the latest handed-in paper, if any. */}
+      {latestAttempt ? (
+        <PillButton variant="secondary" label={EXAM_COPY.yourResults} onPress={() => router.push({ pathname: '/results/[id]', params: { id: latestAttempt } })} />
+      ) : null}
       <DevSignOut />
     </Screen>
   );

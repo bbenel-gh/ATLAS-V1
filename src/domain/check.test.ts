@@ -17,6 +17,7 @@ import {
   filterCodes,
   judgeTapAnswer,
   judgeTapReason,
+  tapOnlyRefuses,
   tapReadBack,
   type CheckItem,
   type CheckSegment,
@@ -68,10 +69,22 @@ describe('model and prompt', () => {
 });
 
 describe('checkInputSchema', () => {
+  it('S33: takes recheck true for a re-check item (try 1 only)', () => {
+    expect(checkInputSchema.safeParse({ ...input, recheck: true, try_number: 1 }).success).toBe(true);
+    expect(checkInputSchema.safeParse({ ...input, recheck: true, try_number: 2 }).success).toBe(false);
+    expect(checkInputSchema.safeParse({ ...input, recheck: 'yes' }).success).toBe(false);
+  });
+
   it('accepts a typed attempt and trims the texts', () => {
     const r = checkInputSchema.parse({ ...input, answer_text: '  Metal ', reason_text: ' because ' });
     expect(r.answer_text).toBe('Metal');
     expect(r.reason_text).toBe('because');
+  });
+
+  it('S27: accepts record_only true or false, nothing else (D-65)', () => {
+    expect(checkInputSchema.safeParse({ ...input, record_only: true }).success).toBe(true);
+    expect(checkInputSchema.safeParse({ ...input, record_only: false }).success).toBe(true);
+    expect(checkInputSchema.safeParse({ ...input, record_only: 'yes' }).success).toBe(false);
   });
 
   it('accepts a dev force for the server kinds only (S24, D-59)', () => {
@@ -262,5 +275,18 @@ describe('combineCheck', () => {
 
   it('throws when there is no AI result and not both taps', () => {
     expect(() => combineCheck({ ai: null, tapAnswer: 'yes' })).toThrow();
+  });
+});
+
+describe('tapOnlyRefuses (S27, D-65)', () => {
+  it('a tap-only question refuses any typed side', () => {
+    expect(tapOnlyRefuses(true, 'typing', 'tap')).toBe(true);
+    expect(tapOnlyRefuses(true, 'tap', 'typing')).toBe(true);
+    expect(tapOnlyRefuses(true, 'typing', 'typing')).toBe(true);
+  });
+
+  it('two taps on a tap-only question, or any mode on an ordinary one, are fine', () => {
+    expect(tapOnlyRefuses(true, 'tap', 'tap')).toBe(false);
+    expect(tapOnlyRefuses(false, 'typing', 'typing')).toBe(false);
   });
 });

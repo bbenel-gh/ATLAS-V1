@@ -98,6 +98,8 @@ export type ReplyFallbackReason = (typeof FALLBACK_REASONS)[number];
 
 export const checkReplySchema = z.union([
   z.strictObject({ ok: z.literal(true), result: checkResultSchema }),
+  // S27 (D-65): a record-only check (an answer checked later): logged, flagged on safeguarding, nothing shown.
+  z.strictObject({ ok: z.literal(true), recorded: z.literal(true) }),
   z.strictObject({ fallback: z.literal(true), reason: z.enum(FALLBACK_REASONS) }),
   z.strictObject({ error: z.enum(['bad_input', 'forbidden', 'server']) }),
 ]);

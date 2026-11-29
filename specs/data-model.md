@@ -18,6 +18,10 @@ Amended 26 November 2026 by Bright with the team (D-44, S15): added `class_topic
 
 Amended 27 November 2026 by Bright with the team (D-49, S17): `profiles` gained `overview_interests`, the everyday things a pupil mentioned after an overview video, kept apart from the onboarding interest tags. The three overview columns are written only by the ai-overview function, never by the pupil.
 
+Amended 29 November 2026 by Bright with the team (D-69, S31): `exam_items` gained the segment each question tests (for "Watch part 1B again" and Recommended); `exam_item_keys.suggested_answer` holds a good answer for theory items too; `exam_attempts` gained `repeat_paper` and `item_order` (a third sitting reuses Paper A in a new question order).
+
+Amended 29 November 2026 by Bright with the team (D-71, S33): `recheck_items` gained reason options and the sound reasoning, and pupils read re-check items only through `get_recheck_items` (no answer key). Added `recheck_answers`. `check_results` can hold a re-check item instead of a check item.
+
 | Table | Holds |
 | --- | --- |
 | `schools` | School name, district, region, added by (admin), date added. Managed by admins only |
@@ -31,20 +35,22 @@ Amended 27 November 2026 by Bright with the team (D-49, S17): `profiles` gained 
 | `topics` | Code (like B7-MATERIALS), title, class level, subject, prerequisites (topic codes), content version (import date and short hash of the content file) |
 | `segments` | Topic, code (OV for the overview, then 1A, 1B and on, D-33), title, order, objective, reference meaning, misconceptions (list of code and text) |
 | `video_versions` | Segment, label (a or b), 360p and 480p URLs, example world, misconception tags, interest tags, poster URL (`poster_url` text), captions URL (`captions_url` text), board colour (`board_colour` text, hex like #F6F0E6), duration in seconds (`duration_seconds` integer) |
-| `check_items` | Segment, try number, question, accepted answers, tap options, reason options, reference reasoning, misconception codes |
+| `check_items` | Segment, try number, question, accepted answers, tap options, reason options, reference reasoning, misconception codes, tap only (S27: answered by taps only, no AI call, D-65) |
 | `worked_examples` | Segment, text, image URL |
 | `attempts` | Pupil, segment, round (Relearn, starts at 1, D-48), try number, version shown, answer, input mode, reason, reason input mode, sure or not sure, time taken, changed answer, AI verdicts, misconception codes, read-back and whether it was confirmed or edited, AI fallback used, the tap that decided an unsure or unchecked side (`tap_answer`, `tap_reason`, D-54). Id made on the phone. Written only by the save-attempt Edge Function (D-54) |
 | `segment_status` | Pupil, segment, status (in progress, complete, moved on; never goes down, D-48), tries used in the current round, current round (Relearn, starts at 1, D-48), round done (`round_done`, D-54). A round is opened by `start_segment_round` (D-54) |
 | `flags` | Pupil, segment, kind (stalled, safeguarding, borderline), status, admin action, notes |
 | `exam_papers` | Topic, label (A or B), duration in minutes |
-| `exam_items` | Paper, kind (objective or theory), question, options, marks. No answers |
+| `exam_items` | Paper, kind (objective or theory), question, options, marks, segment. No answers |
 | `exam_item_keys` | Exam item, correct option (objective), scheme points (theory), suggested answer. Admin and service role only |
-| `recheck_items` | Topic, segment, order, question, accepted answers, tap options |
+| `recheck_items` | Topic, segment, order, question, accepted answers, tap options, reason options, reference reasoning. Staff read; pupils use `get_recheck_items` (tap options with one correct flag each, no accepted answers) (D-71) |
+| `recheck_answers` | One re-check answer: pupil, mastery row and its re-check due date (the sitting), item, segment, answer, reason, modes, sure, time taken, verdicts, misconception codes, read-back, taps. The first answer to an item stands. Written only by save-recheck (D-71) |
 | `overview_responses` | Pupil, topic, "tell a friend" text, "confusing" text, skipped, AI result, date |
-| `exam_attempts` | Pupil, paper, start and submit times, score, status |
+| `exam_attempts` | Pupil, paper, start and submit times, score, status, repeat paper and question order |
 | `exam_answers` | Attempt, item, answer, marks awarded, borderline, AI notes |
 | `mastery` | Pupil, topic, status, exam score, re-check due date, re-check result |
 | `ai_calls` | Job, model, pupil ID, input, output, success, time taken, date. Job `cap_reached` is a call refused by a daily cap (rule 13), not a call. Rows are written only through `reserve_ai_call` and `finish_ai_call` (service role only, D-64) |
+| `safeguarding_alerts` | One per safeguarding flag (made by a trigger): status pending, sending, sent or failed, tries, next try, last error, failures (error codes only). No pupil text. Admin reads; written only by alert-admin through service role functions (D-65) |
 | `ai_usage_daily` (view) | Per UTC day and job: calls, failures, average latency, pupils at the daily cap. No input or output. Runs as the caller, so only an admin sees rows (D-64) |
 | `check_results` | What ai-check judged for an attempt id: pupil, check item, the texts and modes judged, result, safeguarding flag. Read by save-attempt and raise-flag. Service role only, no policies (D-54) |
 | `signin_rate` | Sign-in calls per code per minute: keyed hash of the code (never the code), minute, count. Service role only, no policies (D-36) |

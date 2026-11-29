@@ -66,13 +66,14 @@ export const COLUMNS: Record<Table, readonly string[]> = {
     'misconception_tags',
     'interest_tags',
   ],
-  check_items: ['question', 'accepted_answers', 'tap_options', 'reason_options', 'reference_reasoning', 'misconception_codes'],
+  check_items: ['question', 'accepted_answers', 'tap_options', 'reason_options', 'reference_reasoning', 'misconception_codes', 'tap_only'],
   worked_examples: ['body', 'image_url'],
   exam_papers: ['duration_minutes'],
-  exam_items: ['kind', 'question', 'options', 'marks'],
+  // segment_code is written as segment_id, found from the code (S31, D-69).
+  exam_items: ['kind', 'question', 'options', 'marks', 'segment_code'],
   exam_item_keys: ['correct_option', 'scheme_points', 'suggested_answer'],
   // segment_code is written as segment_id, found from the code.
-  recheck_items: ['segment_code', 'question', 'accepted_answers', 'tap_options'],
+  recheck_items: ['segment_code', 'question', 'accepted_answers', 'tap_options', 'reason_options', 'reference_reasoning'],
 };
 
 const TEXT_ARRAY = new Set(['prerequisites', 'misconception_tags', 'interest_tags', 'accepted_answers', 'misconception_codes']);
@@ -166,6 +167,7 @@ export function buildRows(content: Content): Row[] {
           reason_options: q.reasonOptions.map((o) => ({ text: o.text, code: o.misconceptionCode ?? null })),
           reference_reasoning: q.referenceReasoning,
           misconception_codes: q.reasonOptions.flatMap((o) => (o.misconceptionCode ? [o.misconceptionCode] : [])),
+          tap_only: q.tapOnly === true,
         }),
       );
     });
@@ -182,10 +184,10 @@ export function buildRows(content: Content): Row[] {
   for (const [paper, p] of papers) rows.push(row('exam_papers', { topic, paper }, { duration_minutes: p.durationMinutes }));
   for (const [paper, p] of papers) {
     p.objective.forEach((item, i) => {
-      rows.push(row('exam_items', { topic, paper, sort_order: i + 1 }, { kind: 'objective', question: item.question, options: item.options, marks: OBJECTIVE_MARKS }));
+      rows.push(row('exam_items', { topic, paper, sort_order: i + 1 }, { kind: 'objective', question: item.question, options: item.options, marks: OBJECTIVE_MARKS, segment_code: item.segmentCode }));
     });
     p.theory.forEach((item, i) => {
-      rows.push(row('exam_items', { topic, paper, sort_order: p.objective.length + i + 1 }, { kind: 'theory', question: item.question, options: null, marks: item.marks }));
+      rows.push(row('exam_items', { topic, paper, sort_order: p.objective.length + i + 1 }, { kind: 'theory', question: item.question, options: null, marks: item.marks, segment_code: item.segmentCode }));
     });
   }
   for (const [paper, p] of papers) {
@@ -203,7 +205,7 @@ export function buildRows(content: Content): Row[] {
         row('exam_item_keys', { topic, paper, sort_order: p.objective.length + i + 1 }, {
           correct_option: null,
           scheme_points: item.schemePoints.map((sp, k) => ({ id: `s${k + 1}`, text: sp.point, marks: sp.marks })),
-          suggested_answer: '',
+          suggested_answer: item.suggestedAnswer,
         }),
       );
     });
@@ -216,6 +218,8 @@ export function buildRows(content: Content): Row[] {
         question: r.question,
         accepted_answers: r.acceptedAnswers,
         tap_options: r.tapOptions,
+        reason_options: r.reasonOptions.map((o) => ({ text: o.text, code: o.misconceptionCode ?? null })),
+        reference_reasoning: r.referenceReasoning,
       }),
     );
   });
@@ -332,6 +336,7 @@ function sqlValue(column: string, value: unknown): string {
     return items.length === 0 ? `'{}'::text[]` : `array[${items.map(sqlLiteral).join(', ')}]::text[]`;
   }
   if (JSONB.has(column)) return `${sqlLiteral(JSON.stringify(value))}::jsonb`;
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
   if (typeof value === 'number') {
     if (!Number.isInteger(value)) throw new Error(`${column} must be a whole number`);
     return String(value);
@@ -363,7 +368,13 @@ function target(r: Row): Target {
     case 'exam_papers':
       return { cols: ['topic_id', 'label'], exprs: ['t.id', paper], from: `from public.topics t where t.code = ${t}`, conflict: 'topic_id, label', writeCols: [...own] };
     case 'exam_items':
-      return { cols: ['paper_id', 'sort_order'], exprs: ['p.id', String(r.ref.sort_order)], from: fromPaper, conflict: 'paper_id, sort_order', writeCols: [...own] };
+      return {
+        cols: ['paper_id', 'sort_order', 'segment_id'],
+        exprs: ['p.id', String(r.ref.sort_order), `(select s.id from public.segments s where s.topic_id = t.id and s.code = ${sqlLiteral(String(r.values.segment_code))})`],
+        from: fromPaper,
+        conflict: 'paper_id, sort_order',
+        writeCols: own.filter((c) => c !== 'segment_code'),
+      };
     case 'exam_item_keys':
       return {
         cols: ['item_id'],
@@ -421,7 +432,10 @@ export function buildReadSql(topic: string): string {
   'check_items', ${agg(`'topic', t.code, 'segment', s.code, 'try_number', x.try_number, ${cols('check_items', 'x')}`, `from public.check_items x ${segJoin}`)},
   'worked_examples', ${agg(`'topic', t.code, 'segment', s.code, ${cols('worked_examples', 'x')}`, `from public.worked_examples x ${segJoin}`)},
   'exam_papers', ${agg(`'topic', t.code, 'paper', x.label, ${cols('exam_papers', 'x')}`, `from public.exam_papers x join public.topics t on t.id = x.topic_id where t.code = ${t}`)},
-  'exam_items', ${agg(`'topic', t.code, 'paper', p.label, 'sort_order', x.sort_order, ${cols('exam_items', 'x')}`, `from public.exam_items x ${paperJoin}`)},
+  'exam_items', ${agg(
+    `'topic', t.code, 'paper', p.label, 'sort_order', x.sort_order, 'segment_code', sg.code, ${cols('exam_items', 'x')}`,
+    `from public.exam_items x left join public.segments sg on sg.id = x.segment_id ${paperJoin}`,
+  )},
   'exam_item_keys', ${agg(
     `'topic', t.code, 'paper', p.label, 'sort_order', i.sort_order, ${cols('exam_item_keys', 'x')}`,
     `from public.exam_item_keys x join public.exam_items i on i.id = x.item_id join public.exam_papers p on p.id = i.paper_id join public.topics t on t.id = p.topic_id where t.code = ${t}`,

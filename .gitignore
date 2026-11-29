@@ -60,3 +60,7 @@ _incoming/
 # Pupil code sheets and name lists hold pupil names (runbook S13). Never commit them.
 content-work/pilot/codes-*.html
 content-work/pilot/names*.csv
+# S27 (D-65): the quality gate sample and results may hold pupils' words.
+content-work/pilot/gate-*.csv
+# S31: printed exam papers hold a pupil's answers (D-69).
+content-work/pilot/paper-*.md

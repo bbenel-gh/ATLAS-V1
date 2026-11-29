@@ -34,6 +34,8 @@ export type CheckRequest = {
   answerMode: PhoneMode;
   reasonText: string;
   reasonMode: PhoneMode;
+  /** S33 (D-71): the question is a re-check item (always try 1). */
+  recheck?: boolean;
 };
 
 export type CheckOutcome = { ok: true; result: CheckResult } | { fallback: true; capped?: true };
@@ -77,13 +79,14 @@ async function send(req: CheckRequest, started: number, force?: ForceKind): Prom
       reason_text: req.reasonText,
       reason_mode: req.reasonMode,
       attempt_id: req.attemptId,
+      ...(req.recheck ? { recheck: true } : {}),
       ...(force ? { force } : {}),
     },
     left,
   );
   if (reply.kind === 'offline') return FALLBACK;
   const parsed = checkReplySchema.safeParse(reply.body);
-  if (parsed.success && 'ok' in parsed.data) return { ok: true, result: parsed.data.result };
+  if (parsed.success && 'result' in parsed.data) return { ok: true, result: parsed.data.result };
   if (parsed.success && 'fallback' in parsed.data && isCapReason(parsed.data.reason)) return { fallback: true, capped: true };
   if (!parsed.success || 'error' in parsed.data) {
     // Never the pupil's words: only that the check could not be used.

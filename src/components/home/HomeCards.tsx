@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { COPY } from '@/components/common/copy';
+import { MASTERY_COPY } from '@/components/common/masteryCopy';
 import { focusRing } from '@/components/common/focusRing';
 import { Body, Heading, Label } from '@/components/common/Text';
 import { borderWidth, colors, radius, spacing } from '@/components/common/theme';
@@ -61,6 +62,7 @@ export function TopicCard({
   parts,
   done,
   label,
+  mastered = false,
   onPress,
 }: {
   title: string;
@@ -68,12 +70,16 @@ export function TopicCard({
   done: number;
   /** A small label above the title, like "From your class". */
   label?: string;
+  /** Runbook S32 item 5: "Mastered" in teal text. Nothing is locked. */
+  mastered?: boolean;
   onPress: () => void;
 }) {
+  const said = `${title}. ${mastered ? `${MASTERY_COPY.homeBadge}. ` : ''}${COPY.home.parts(parts)}. ${COPY.home.progress(done, parts)}`;
   return (
-    <CardButton onPress={onPress} accessibilityLabel={`${title}. ${COPY.home.parts(parts)}. ${COPY.home.progress(done, parts)}`}>
+    <CardButton onPress={onPress} accessibilityLabel={said}>
       {label ? <Label>{label}</Label> : null}
       <Heading size="heading">{title}</Heading>
+      {mastered ? <Body style={styles.mastered}>{MASTERY_COPY.homeBadge}</Body> : null}
       <Body muted>{COPY.home.parts(parts)}</Body>
       <PartsLine parts={parts} done={done} />
     </CardButton>
@@ -111,6 +117,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   pressed: { opacity: 0.85 },
+  mastered: { color: colors.teal },
   line: { flexDirection: 'row', gap: spacing.xs, paddingTop: spacing.xs },
   bar: { flex: 1, height: 4, borderRadius: 2, maxWidth: 48 },
   barDone: { backgroundColor: colors.teal },

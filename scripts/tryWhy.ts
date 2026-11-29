@@ -104,7 +104,7 @@ async function main() {
   const base = (item: SegmentCheckItem) => ({ pupil_id: P1, segment_code: SEG, try_number: item.tryNumber, question_id: item.id });
   const asCheck = (r: Reply): CheckResult | null => {
     const p = checkReplySchema.safeParse(r.body);
-    return p.success && 'ok' in p.data ? p.data.result : null;
+    return p.success && 'result' in p.data ? p.data.result : null;
   };
 
   // Try 1: typed answer and reason, "Not quite", one edit, re-check with the same id.

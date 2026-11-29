@@ -26,6 +26,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
 import { callAi } from '../_shared/callAi.ts';
+import { kickAlerts } from '../_shared/kickAlerts.ts';
 import {
   buildOverviewUserMessage,
   isSkipped,
@@ -207,7 +208,7 @@ Deno.serve(async (req) => {
     );
     if (saveProfile.error) throw new Error('could not update the profile');
 
-    // Rule 14: a flag for the admin; the pupil already saw only the thanks message. S27 adds the alert email.
+    // Rule 14: a flag for the admin; the pupil already saw only the thanks message. S27: the alert email (D-65).
     if (result.safeguarding) {
       const flag = await admin.from('flags').insert({
         pupil_id: pupilId,
@@ -215,6 +216,7 @@ Deno.serve(async (req) => {
         note: `Overview response ${input.response_id} (topic ${input.topic_code})`,
       });
       if (flag.error) throw new Error('could not create the safeguarding flag');
+      kickAlerts(url, serviceKey);
     }
 
     return reply(200, { ok: true }, result.safeguarding ? 'saved_safeguarding' : 'saved', started, pupilId);

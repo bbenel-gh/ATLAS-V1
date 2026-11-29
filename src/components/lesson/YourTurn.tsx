@@ -16,6 +16,7 @@ import { canGoNext, type AnswerDraft, type DraftEvent } from '@/domain/segmentSc
  * "Your turn" under the board (runbook S21 items 3 to 7, FR-15). Typing first;
  * "Choose an answer instead" shows the 3 tap options. Controlled by the
  * segment screen, so "Watch again" keeps the draft. No right or wrong here.
+ * S27 (D-65): a tap-only question shows the options only, with no typing.
  */
 export function YourTurn({
   question,
@@ -23,9 +24,11 @@ export function YourTurn({
   draft,
   onDraft,
   onNext,
+  tapOnly = false,
 }: {
   question: string;
   tapOptions: string[];
+  tapOnly?: boolean;
   draft: AnswerDraft;
   onDraft: (e: DraftEvent) => void;
   onNext: () => void;
@@ -37,6 +40,10 @@ export function YourTurn({
   useEffect(() => {
     onDraft({ type: 'shown', at: Date.now() });
   }, [onDraft]);
+
+  useEffect(() => {
+    if (tapOnly && draft.mode === 'typing') onDraft({ type: 'showTaps' });
+  }, [tapOnly, draft.mode, onDraft]);
 
   return (
     <Animated.View entering={fade} style={styles.stack}>
@@ -67,14 +74,16 @@ export function YourTurn({
           ))}
         </View>
       )}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => onDraft({ type: draft.mode === 'typing' ? 'showTaps' : 'showTyping' })}
-        style={styles.quiet}
-        hitSlop={8}
-      >
-        <Body muted>{draft.mode === 'typing' ? COPY.segment.chooseInstead : COPY.segment.typeInstead}</Body>
-      </Pressable>
+      {tapOnly ? null : (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => onDraft({ type: draft.mode === 'typing' ? 'showTaps' : 'showTyping' })}
+          style={styles.quiet}
+          hitSlop={8}
+        >
+          <Body muted>{draft.mode === 'typing' ? COPY.segment.chooseInstead : COPY.segment.typeInstead}</Body>
+        </Pressable>
+      )}
       <PillButton label={COPY.segment.next} onPress={onNext} disabled={!canGoNext(draft)} />
     </Animated.View>
   );

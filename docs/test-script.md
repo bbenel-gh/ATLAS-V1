@@ -324,3 +324,82 @@ Run on Phone B with the dev build, signed in as TEST-P2, in a part you have not 
 3. Pick the options and finish the try. Pass: the outcome shows as for any fallback.
 4. On the computer: `npm run test:cap -- --clear`. Then type and check again. Pass: the read-back as before.
 5. Admin: `ai_usage_daily` for today shows a `cap_reached` row and `pupils_at_cap` at least 1, and no pupil text.
+
+## B7 safeguarding and offline (S27)
+
+Phone A with the dev build, signed in as TEST-P1, in a part you have not finished.
+
+1. Force "Safeguarding", type an answer and a reason, check. Pass: only "Thank you for sharing. A teacher may check in with you.", no verdict. Bright receives the email within 2 minutes; it has the time and class, no name and no pupil text.
+2. Airplane mode on. Type an answer and a reason, check. Pass: the tap options within 22 seconds; you carry on.
+3. Airplane mode off and wait 30 seconds (or leave the app and come back). Admin: a new `ai_calls` row for TEST-P1 with job `check` for that answer. Nothing on the phone changes.
+4. Admin: `safeguarding_alerts` shows the alert from step 1 as `sent` (or, before Resend is set up, `pending` or `failed` with `not_configured`).
+5. On the computer: `npm run gate -- --example`, then `npm run gate`. Pass: the two percentages, the unsure count and the results file name print.
+
+## B8 exam (S29)
+
+Phone A with the dev build, signed in as TEST-P1.
+
+0. On the computer: `npm run exam:dev -- --pupil p1 --reset --unlock --minutes 3`. Afterwards: `npm run exam:dev -- --minutes 30` and `npm run seed:dev`.
+1. Open the Materials topic. Pass: "Take the topic exam" under the parts. Tap it. Pass: "You have worked through every part..." and the rules card with the question counts, 3 minutes and the three rules.
+2. Tap "Start exam". Pass: the time left at the top in the mono font, ink colour, counting down; one question per screen; option pills; Previous, Next and the question dots; no right or wrong shown anywhere.
+3. Answer two objective questions, tap "Go to the theory section". Pass: the reminder that you cannot go back, then the first theory question with its marks. Type an answer.
+4. Press back. Pass: "Leave the exam? Your time keeps running." Choose "Stay in the exam".
+5. Kill the app. Wait 4 minutes. Reopen and go to the topic exam. Pass: "Time is up. Your paper has been handed in." straight away (or the saved-offline line, then handed in once online). Admin: the attempt is submitted, `auto_submitted` true, the objective answers have marks, the theory answer is kept.
+6. `npm run exam:dev -- --pupil p1 --reset`. Start again. During the exam, change the phone clock by 1 hour. Pass: the time left does not jump.
+7. Leave the app open until zero. Pass: the short stop-work sound, then "Time is up. Your paper has been handed in."
+8. `npm run exam:dev -- --pupil p1 --reset`, start, airplane mode on, tap "Hand in my paper". Pass: the unanswered count, then "Your paper is saved. Results will show when you are back online." Airplane mode off. Pass: within 10 seconds, handed in.
+
+## B8 theory marking (S30)
+
+Phone A with the dev build, signed in as TEST-P1. Marking runs on atlas-dev (the OpenRouter stand-in until the Claude key is set, D-50).
+
+0. On the computer: `npm run exam:dev -- --pupil p1 --reset --unlock --minutes 30`. Afterwards: `npm run seed:dev`.
+1. Start the exam, answer one objective question, go to the theory section. On theory question 1 type only `conduct heat` (under 5 words). Leave the other theory questions empty.
+2. Tap "Hand in my paper", then "Hand in". Pass: "Your paper has been handed in." at once (the phone does not wait for the marking), then within about 30 seconds: "Some answers are being checked by a teacher. Your score may go up." and "Theory question 1: Being checked by a teacher". No marks, no right or wrong.
+3. On the computer, find the answer id: `npx supabase db query --remote=<atlas-dev ref> --read-only "select x.id from exam_answers x join exam_items i on i.id = x.item_id where x.pupil_id = '<TEST-P1 id>' and i.kind = 'theory' and x.borderline;"`. Then `npm run mark:approve -- --answer <id> --marks 1`. Pass: "Approved 1 mark. Paper: ... final."
+4. Nothing changes on the phone yet: the pupil sees the approved mark on the results screen (S31). `npm run try:theory` checks that the status turns to marked after approval.
+
+## B8 results and retake (S31)
+
+Phone A with the dev build, signed in as TEST-P1. Content imported with exam parts (`npm run content:import`).
+
+0. On the computer: `npm run exam:dev -- --pupil p1 --reset --unlock --minutes 30`. Afterwards: `npm run seed:dev`.
+1. Start the exam. Answer objective question 1 right and question 2 wrong, leave the rest of the objective section empty, write a full sentence for theory question 1. Hand in.
+2. Tap "See your results". Pass: "You scored <marks> out of <max>." at the top (or the still-being-marked line, then the score after "Check again"). One card per question that lost marks: the question, your answer in grey-blue, "A good answer" in green (teal), "Watch part <code> again". No red anywhere. Theory cards show "What you got credit for" and "What was missing", or "Being checked by a teacher" with no mark.
+3. Tap "Watch part <code> again". Pass: that part's video opens. Go back.
+4. Tap "Revise weak parts". Pass: Home, with the weak parts under "Recommended for you", each with "Your exam showed this part is worth another look."
+5. Open one of those parts, tap "Relearn" (a complete part starts a new round) and answer its first question. Back on Home, pull to refresh or reopen. Pass: that part is no longer listed for the exam.
+6. Topic screen: "Your exam results" opens the same results. Tap "Retake now", then "Start exam". Pass: the rules card says Paper B and the questions are Paper B's (compare with the content file).
+7. Hand in Paper B without answering anything. Open its results. Pass, once only: "It might help to look at part(s) ... again before your next try." naming the parts from step 2 not revised in step 5. Reopen the results. Pass: the line does not show again.
+8. Retake once more. Pass: Paper A's questions in a different order, and the results say "This was a repeat paper: the same questions as before, in a new order."
+
+## Exam hand-mark check (S31, the B8 gate)
+
+1. Finish a full Paper A as TEST-P1 on Phone A, answering every question (a mix of right, wrong and part answers).
+2. On the computer: `npm run exam:print -- --attempt <attempt id>` (find the id with `npx supabase db query --remote=<atlas-dev ref> --read-only "select id from exam_attempts where pupil_id = '<TEST-P1 id>' order by submitted_at desc limit 1;"`). It writes `content-work/pilot/paper-<id>.md`, git-ignored.
+3. Print it. The content reviewer marks every question by hand with the scheme, before reading the app's mark.
+4. Compare line by line. Pass: every objective mark matches; every theory mark matches or is borderline ("being checked by a teacher"). Write the comparison in the shift log, then delete the printed file and the paper.
+
+## B9 mastery (S32)
+
+Phone A with the dev build. Every paper here is made on the computer with `npm run mastery:dev` (atlas-dev test pupils only), so the scores are exact; the phone shows the real results and celebration. Afterwards: `npm run mastery:dev -- --pupil p1 --clear`, the same for p2, then `npm run seed:dev`.
+
+1. Pass (TEST-P1). On the computer: `npm run mastery:dev -- --pupil p1 --percent 80`. It prints "Mastery: reached". Sign in as TEST-P1, open the topic, tap "Your exam results". Pass: the results show, then the celebration opens by itself: a tick drawn in dark ink on the paper-coloured square, "You have mastered Materials.", "You worked through every part and explained your thinking.", and "Back to my lessons". No confetti, badge, points or sound.
+2. Tap "Back to my lessons". Pass: Home, and the Materials card says "Mastered" in green (teal) text. Tap the card. Pass: the topic opens as before, nothing is locked.
+3. Open "Your exam results" again, and close and reopen the app and open them once more. Pass: the results show and the celebration does not open again.
+4. Reduced motion: Android Settings, Accessibility, "Remove animations" on. Run step 1 again (it makes a new achievement). Pass: the tick is there at once, not drawn. Turn the setting off.
+5. Not yet (TEST-P2). On the computer: `npm run mastery:dev -- --pupil p2 --percent 85 --moved-on 1E`. It prints "Mastery: not yet". Sign in as TEST-P2, open "Your exam results". Pass: the results as in S31, no celebration, and the word "failed" nowhere. Home: no "Mastered" on the card, and 1E waits under "Recommended for you".
+6. Approval (TEST-P1). On the computer: `npm run mastery:dev -- --pupil p1 --percent 70 --provisional`. Open the results as TEST-P1. Pass: "Some answers are being checked by a teacher." and no celebration. On the computer, run the `npm run mark:approve` line it printed with `--marks 4`. It prints "Mastery reached on this paper". Open the results again ("Check again" or reopen). Pass: the score is final and the celebration opens once.
+
+## B9 re-check (S33, the B9 gate)
+
+Phone A with the dev build. Content imported with re-check reasons (`npm run content:import`). Afterwards: `npm run mastery:dev -- --pupil p1 --clear`, the same for p2, then `npm run seed:dev`.
+
+1. Mastery first (TEST-P1). On the computer: `npm run mastery:dev -- --pupil p1 --percent 85`. Sign in as TEST-P1; the celebration may show, then Home.
+2. Dev tools (Home, "Dev tools"), "Re-check (S33)", tap "Make re-check due now". Pass: "Done." Close the app fully and reopen it, sign in with the PIN. Pass: before Home, "Quick check on Materials. 3 questions. It takes about 2 minutes." with "Start" and "Later today".
+3. Tap "Later today". Pass: Home, with "Check in" as the first card under "Recommended for you". Go to another screen and back to Home. Pass: Home stays (no re-check for 4 hours).
+4. Tap the "Check in" card, then "Start". Pass: "Question 1 of 3", the question, typing first with "Choose an answer instead", then "How sure are you?", "Why do you think so?", the check, and "Here's what I understood: ..." with only "Next" (no "Not quite").
+5. Answer items 1 and 2 well and item 3 badly. Pass: "Your learning has stayed with you. Well done for coming back to it." and "Back to my lessons". No score anywhere. Home: no "Check in" card, the Materials card still says "Mastered".
+6. Miss (TEST-P2). On the computer: `npm run mastery:dev -- --pupil p2 --percent 85`. Sign in as TEST-P2, "Make re-check due now", reopen. Answer items 1 and 2 badly. Pass: "Let's look at a few parts again." and "Back to my lessons", no score, no "failed". Home: no "Mastered" on the card, and the parts of items 1 and 2 wait under "Recommended for you".
+7. Offline (rule 5): repeat step 6 setup for TEST-P1, then turn on airplane mode before "Start". Pass: the questions still show and take taps after the check gives up, and the end line shows. Turn airplane mode off and wait 15 seconds. On the computer: `npx supabase db query --linked --read-only "select status, recheck_result from mastery m join topics t on t.id = m.topic_id where t.code = 'B7-MATERIALS';"` shows the result.
+8. Preview build check (on the computer): `npm run check:stripped`. Pass: every marker, `atlas-dev-recheck-due` included, is in the dev bundle and absent from the release bundle.

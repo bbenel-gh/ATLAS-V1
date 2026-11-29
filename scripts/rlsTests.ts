@@ -164,7 +164,7 @@ const ALL_TABLES = [
   'schools', 'staff', 'classes', 'pupils', 'consents', 'app_settings', 'profiles', 'topics', 'segments',
   'video_versions', 'check_items', 'worked_examples', 'exam_papers', 'exam_items', 'exam_item_keys',
   'recheck_items', 'overview_responses', 'attempts', 'segment_status', 'flags', 'exam_attempts',
-  'exam_answers', 'mastery', 'ai_calls', 'signin_rate', 'class_topics', 'check_results',
+  'exam_answers', 'mastery', 'ai_calls', 'signin_rate', 'class_topics', 'check_results', 'recheck_answers',
 ] as const;
 
 /**
@@ -214,6 +214,111 @@ async function aiCapChecks(who: string, client: SupabaseClient, isAdmin: boolean
   }
 }
 
+/**
+ * S27 (D-65): safeguarding alerts are read by an admin only and written only
+ * through the service role functions; tap_only is read like the rest of a
+ * check item.
+ */
+async function alertChecks(who: string, client: SupabaseClient, isAdmin: boolean) {
+  const calls: [string, Record<string, unknown>][] = [
+    ['claim_safeguarding_alerts', { p_limit: 1 }],
+    ['record_safeguarding_alert', { p_alert_id: P1, p_status: 'sent', p_next_try_at: null, p_error: null }],
+    ['alert_cron_secret_ok', { p_secret: 'x' }],
+    ['kick_safeguarding_alerts', {}],
+  ];
+  for (const [fn, args] of calls) {
+    const { data, error } = await client.rpc(fn, args);
+    check(`${who} cannot run ${fn} (permission denied)`, error?.code === '42501', error ? `${error.code}: ${error.message}` : `returned ${JSON.stringify(data)}`);
+  }
+  const alerts = await client.from('safeguarding_alerts').select('id, status').limit(5);
+  if (isAdmin) check(`${who} may read safeguarding_alerts`, !alerts.error, alerts.error ? `${alerts.error.code}: ${alerts.error.message}` : undefined);
+  else check(`${who} reads nothing from safeguarding_alerts`, (alerts.data ?? []).length === 0, alerts.error ? undefined : `got ${(alerts.data ?? []).length} rows`);
+  const add = await client.from('safeguarding_alerts').insert({ flag_id: P1 });
+  check(`${who} cannot add a safeguarding alert`, !!add.error, 'insert was accepted');
+  if (!isAdmin && who !== 'anon') {
+    const tap = await client.from('check_items').select('id, tap_only').eq('id', CONTENT.checkItemId);
+    check(`${who} reads tap_only on a check item`, !tap.error && tap.data?.[0]?.tap_only === false, tap.error ? `${tap.error.code}: ${tap.error.message}` : JSON.stringify(tap.data));
+  }
+}
+
+/**
+ * S30 (D-68): theory marking is written by the service role only; an admin
+ * approves (an answer that is not borderline is refused with 55000, which
+ * proves the admin got past the role check without changing anything); a
+ * pupil reads only their own marking status.
+ */
+async function theoryMarkingChecks(who: string, client: SupabaseClient, role: 'anon' | 'pupil' | 'teacher' | 'admin') {
+  const calls: [string, Record<string, unknown>][] = [
+    ['recompute_exam_total', { p_attempt_id: rowIds(1).examAttempt }],
+    ['claim_theory_answers', { p_attempt_id: rowIds(1).examAttempt }],
+    ['save_theory_mark', { p_answer_id: rowIds(1).examAnswer, p_marks: 0, p_borderline: false, p_safeguarding: false, p_notes: {} }],
+    ['theory_marking_due', { p_limit: 1 }],
+    ['kick_theory_marking', {}],
+  ];
+  for (const [fn, args] of calls) {
+    const { data, error } = await client.rpc(fn, args);
+    check(`${who} cannot run ${fn} (permission denied)`, error?.code === '42501', error ? `${error.code}: ${error.message}` : `returned ${JSON.stringify(data)}`);
+  }
+  const approve = await client.rpc('approve_exam_mark', { p_answer_id: rowIds(1).examAnswer, p_marks: 0 });
+  if (role === 'admin') {
+    check(`${who} passes the approve_exam_mark role check (55000: not borderline)`, approve.error?.code === '55000' || approve.error?.code === '22023', JSON.stringify(approve.error ?? approve.data));
+  } else {
+    check(`${who} cannot approve a mark (permission denied)`, approve.error?.code === '42501', JSON.stringify(approve.error ?? approve.data));
+  }
+  const status = await client.rpc('exam_marking_status', { p_attempt_id: rowIds(2).examAttempt });
+  if (role === 'anon') check(`${who} cannot read a marking status (permission denied)`, status.error?.code === '42501', JSON.stringify(status.error ?? status.data));
+  else check(`${who} reads nothing from P2's marking status`, !status.error && status.data === null, JSON.stringify(status.error ?? status.data));
+}
+
+/**
+ * S31 (D-69): results are read only through get_exam_results, by the pupil
+ * whose paper it is; the helpers behind it are for the server only.
+ */
+async function resultsChecks(who: string, client: SupabaseClient, role: 'anon' | 'pupil' | 'teacher' | 'admin') {
+  const calls: [string, Record<string, unknown>][] = [
+    ['exam_result_items', { p_attempt_id: rowIds(2).examAttempt }],
+    ['exam_weak_segments', { p_attempt_id: rowIds(2).examAttempt }],
+    ['segments_worked_on', { p_pupil: P1, p_topic: P1, p_from: '2026-01-01T00:00:00Z', p_to: '2026-12-31T00:00:00Z' }],
+    ['exam_sittings_done', { p_pupil: P1, p_topic: P1 }],
+  ];
+  for (const [fn, args] of calls) {
+    const { data, error } = await client.rpc(fn, args);
+    check(`${who} cannot run ${fn} (permission denied)`, error?.code === '42501', error ? `${error.code}: ${error.message}` : `returned ${JSON.stringify(data)}`);
+  }
+  const res = await client.rpc('get_exam_results', { p_attempt_id: rowIds(2).examAttempt });
+  const weak = await client.rpc('exam_revision_segments');
+  const latest = await client.rpc('latest_exam_attempt', { p_topic_code: CONTENT.topicCode });
+  if (role === 'anon') {
+    check(`${who} cannot read results, revision parts or the latest paper (permission denied)`, res.error?.code === '42501' && weak.error?.code === '42501' && latest.error?.code === '42501', JSON.stringify([res.error, weak.error, latest.error]));
+  } else {
+    check(`${who} reads nothing from P2's results`, !res.error && res.data === null, JSON.stringify(res.error ?? res.data));
+    check(`${who} gets no revision parts or latest paper of P2's`, !weak.error && !latest.error && latest.data !== rowIds(2).examAttempt, JSON.stringify([weak.error, latest.data]));
+  }
+}
+
+/** S29 (D-67): the exam is started, answered and handed in through the server only. */
+async function examFunctionChecks() {
+  const anon = newClient();
+  const calls: [string, Record<string, unknown>][] = [
+    ['start_exam', { p_topic_code: CONTENT.topicCode }],
+    ['exam_outline', { p_topic_code: CONTENT.topicCode }],
+    ['server_time', {}],
+    ['save_exam_answer', { p_attempt_id: P1, p_item_id: P1, p_answer: null, p_option: 0 }],
+  ];
+  for (const [fn, args] of calls) {
+    const { data, error } = await anon.rpc(fn, args);
+    check(`anon cannot run ${fn} (permission denied)`, error?.code === '42501', error ? `${error.code}: ${error.message}` : `returned ${JSON.stringify(data)}`);
+  }
+  const p3 = await signIn(USERS.p3);
+  const noConsent = await p3.rpc('start_exam', { p_topic_code: CONTENT.topicCode });
+  check('P3 (no consent) cannot start an exam', noConsent.error?.code === '42501', JSON.stringify(noConsent.error ?? noConsent.data));
+  const p1 = await signIn(USERS.p1);
+  const answer = await p1.from('exam_answers').insert({ attempt_id: rowIds(1).examAttempt, item_id: CONTENT.objectiveItemId, pupil_id: P1, answer_option: 0 });
+  check('P1 cannot insert an exam answer directly (save_exam_answer only)', !!answer.error, 'insert was accepted');
+  const handIn = await p1.from('exam_attempts').update({ submitted_at: new Date().toISOString() }).eq('id', rowIds(1).examAttempt).select('id');
+  check('P1 cannot hand in by updating the attempt (submit-exam only)', !!handIn.error || (handIn.data ?? []).length === 0, JSON.stringify(handIn.data));
+}
+
 // Seeded owners per pupil table, so "sees only" knows which test pupils have rows.
 const OWNERS: Record<(typeof PUPIL_TABLES)[number], string[]> = {
   // P3 has no profile and no consent, on purpose (seedDev: the new pupil).
@@ -238,6 +343,11 @@ async function anonChecks() {
   check('anon cannot call get_exam_items', items.error !== null || (items.data ?? []).length === 0);
   const review = await anon.rpc('get_exam_review', { p_attempt_id: r1.examAttempt });
   check('anon cannot call get_exam_review', review.error !== null || (review.data ?? []).length === 0);
+  // S33 (D-71): the re-check functions.
+  const due = await anon.rpc('recheck_due');
+  check('anon cannot call recheck_due', due.error !== null || (due.data ?? []).length === 0);
+  const rItems = await anon.rpc('get_recheck_items', { p_topic_code: 'B7-MATERIALS' });
+  check('anon cannot call get_recheck_items', rItems.error !== null || (rItems.data ?? []).length === 0);
 }
 
 async function pupilChecks(admin: SupabaseClient) {
@@ -288,6 +398,22 @@ async function pupilChecks(admin: SupabaseClient) {
   check("P1 gets no questions through P2's attempt", (otherItems.data ?? []).length === 0);
   const otherReview = await p1.rpc('get_exam_review', { p_attempt_id: r2.examAttempt });
   check("P1 gets no answer key through P2's attempt", (otherReview.data ?? []).length === 0);
+
+  // S33 (D-71): the re-check key is staff only; pupils get items only through get_recheck_items, with mastery.
+  const recheckRows = await p1.from('recheck_items').select('id, accepted_answers').limit(5);
+  check('P1 cannot read recheck_items (the re-check key)', (recheckRows.data ?? []).length === 0, recheckRows.error?.message);
+  const noMastery = await p1.rpc('get_recheck_items', { p_topic_code: 'B7-MATERIALS' });
+  check('P1 gets no re-check items without mastery in that topic', !noMastery.error && (noMastery.data ?? []).length === 0, noMastery.error?.message);
+  await insertRefused(p1, 'P1 cannot write a re-check answer directly', 'recheck_answers', {
+    id: '00000000-0000-4000-8000-00000000aa01', pupil_id: P1,
+  });
+  for (const fn of ['finish_recheck', 'dev_make_recheck_due', 'decide_mastery'] as const) {
+    const args = fn === 'finish_recheck'
+      ? { p_mastery_id: r1.mastery, p_due_at: new Date().toISOString(), p_passed: true, p_missed_segment_codes: [] }
+      : fn === 'dev_make_recheck_due' ? { p_pupil_id: P1 } : { p_attempt_id: r1.examAttempt };
+    const r = await p1.rpc(fn, args as never);
+    check(`P1 cannot run ${fn}`, r.error !== null, JSON.stringify(r.data));
+  }
 
   // Marks and progress: refused, then proven unchanged by the admin.
   await updateRefused(p1, 'P1 cannot set marks on their own exam answer', 'exam_answers', { marks_awarded: 5 }, 'id', r1.examAnswer);
@@ -482,6 +608,27 @@ async function main() {
   await aiCapChecks('P1', await signIn(USERS.p1), false);
   await aiCapChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
   await aiCapChecks('Admin', admin, true);
+
+  section('Exam functions (S29)');
+  await examFunctionChecks();
+
+  section('Theory marking functions (S30)');
+  await theoryMarkingChecks('anon', newClient(), 'anon');
+  await theoryMarkingChecks('P1', await signIn(USERS.p1), 'pupil');
+  await theoryMarkingChecks('Teacher 7A', await signIn(USERS.teacher7A), 'teacher');
+  await theoryMarkingChecks('Admin', admin, 'admin');
+
+  section('Results functions (S31)');
+  await resultsChecks('anon', newClient(), 'anon');
+  await resultsChecks('P1', await signIn(USERS.p1), 'pupil');
+  await resultsChecks('Teacher 7A', await signIn(USERS.teacher7A), 'teacher');
+  await resultsChecks('Admin', admin, 'admin');
+
+  section('Safeguarding alerts and tap-only (S27)');
+  await alertChecks('anon', newClient(), false);
+  await alertChecks('P1', await signIn(USERS.p1), false);
+  await alertChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
+  await alertChecks('Admin', admin, true);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

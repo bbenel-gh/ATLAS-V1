@@ -36,11 +36,28 @@ function renameSegment(s: ContentSegment, code: string): ContentSegment {
   return copy;
 }
 
+/** S33 (D-71): moves a re-check item to another part, with its reason codes renamed to match. */
+function moveRecheck(r: Content['recheck'][number], code: string) {
+  r.segmentCode = code;
+  r.reasonOptions.forEach((o) => {
+    if (o.misconceptionCode) o.misconceptionCode = o.misconceptionCode.replace(/^[0-9A-Z]+-/, `${code}-`);
+  });
+}
+
+/** S31 (D-69): every exam question's part, changed the way the test changes the segments. */
+function mapExamCodes(c: Content, f: (code: string) => string) {
+  for (const paper of [c.exam.paperA, c.exam.paperB]) {
+    paper.objective.forEach((i) => { i.segmentCode = f(i.segmentCode); });
+    paper.theory.forEach((i) => { i.segmentCode = f(i.segmentCode); });
+  }
+}
+
 /** The draft with n segments, all copies of 1A, coded 1A, 1B, and so on. */
 function withSegments(n: number): Content {
   const c = valid();
   c.segments = Array.from({ length: n }, (_, i) => renameSegment(c.segments[0]!, segmentCodeFor('1', i)));
-  c.recheck.forEach((r) => { r.segmentCode = '1A'; });
+  c.recheck.forEach((r) => moveRecheck(r, '1A'));
+  mapExamCodes(c, () => '1A');
   return c;
 }
 
@@ -215,6 +232,19 @@ describe('cross-field rules', () => {
     expect(errorPaths(c)).toEqual(['segments[2].code']);
   });
 
+  it('S31: needs every exam question to name a real segment', () => {
+    const c = valid();
+    c.exam.paperA.objective[4]!.segmentCode = '1F';
+    c.exam.paperB.theory[1]!.segmentCode = '1Z';
+    expect(errorPaths(c)).toEqual(['exam.paperA.objective[4].segmentCode', 'exam.paperB.theory[1].segmentCode']);
+  });
+
+  it('S31: a theory question needs a good answer for the results screen', () => {
+    const c = valid();
+    (c.exam.paperA.theory[0] as { suggestedAnswer?: string }).suggestedAnswer = undefined;
+    expect(errorPaths(c)).toContain('exam.paperA.theory[0].suggestedAnswer');
+  });
+
   it('needs every re-check item to name a real segment', () => {
     const c = valid();
     c.recheck[2]!.segmentCode = '1F';
@@ -232,6 +262,30 @@ describe('cross-field rules', () => {
     const c = valid();
     c.recheck[1]!.tapOptions = ['DRAFT: one', 'DRAFT: two', 'DRAFT: three'];
     expect(errorPaths(c)).toEqual(['recheck[1].tapOptions']);
+  });
+
+  it('S33: a re-check item needs three reasons, exactly one sound, and the sound reasoning', () => {
+    const c = valid();
+    expect(c.recheck.every((r) => r.reasonOptions.length === 3 && r.referenceReasoning.length > 0)).toBe(true);
+    c.recheck[0]!.reasonOptions.forEach((o) => { o.sound = false; });
+    expect(errorPaths(c)).toContain('recheck[0].reasonOptions');
+    const d = valid();
+    (d.recheck[1] as { referenceReasoning?: string }).referenceReasoning = undefined;
+    expect(errorPaths(d)).toContain('recheck[1].referenceReasoning');
+    const e = valid();
+    e.recheck[2]!.reasonOptions.pop();
+    expect(errorPaths(e)).toContain('recheck[2].reasonOptions');
+  });
+
+  it("S33: a re-check reason's misconception code belongs to the item's segment", () => {
+    const c = valid();
+    const unsound = c.recheck[0]!.reasonOptions.findIndex((o) => !o.sound);
+    c.recheck[0]!.reasonOptions[unsound]!.misconceptionCode = '1E-M1';
+    expect(errorPaths(c)).toEqual([`recheck[0].reasonOptions[${unsound}].misconceptionCode`]);
+    const sound = c.recheck[1]!.reasonOptions.findIndex((o) => o.sound);
+    const d = valid();
+    d.recheck[1]!.reasonOptions[sound]!.misconceptionCode = `${d.recheck[1]!.segmentCode}-M1`;
+    expect(errorPaths(d)).toEqual([`recheck[1].reasonOptions[${sound}].misconceptionCode`]);
   });
 
   it('refuses a prerequisite that is the topic itself', () => {
@@ -262,7 +316,8 @@ describe('number of segments', () => {
   it('accepts another topic number, like 2A, 2B', () => {
     const c = valid();
     c.segments = c.segments.map((s, i) => renameSegment(s, `2${String.fromCharCode(65 + i)}`));
-    c.recheck.forEach((r) => { r.segmentCode = `2${r.segmentCode.slice(1)}`; });
+    c.recheck.forEach((r) => moveRecheck(r, `2${r.segmentCode.slice(1)}`));
+    mapExamCodes(c, (code) => `2${code.slice(1)}`);
     expect(errorPaths(c)).toEqual([]);
   });
 
@@ -271,6 +326,7 @@ describe('number of segments', () => {
     c.segments[1] = renameSegment(c.segments[1]!, '2B');
     c.recheck = c.recheck.filter((r) => r.segmentCode !== '1B');
     c.recheck.push(structuredClone(c.recheck[0]!));
+    mapExamCodes(c, (code) => (code === '1B' ? '1A' : code));
     expect(errorPaths(c)).toEqual(['segments[1].code']);
   });
 
@@ -300,6 +356,25 @@ describe('shape rules', () => {
     const c = valid();
     change(c);
     expect(errorPaths(c)).toContain(path);
+  });
+});
+
+describe('tapOnly (S27, D-65)', () => {
+  it('is optional: the draft has none and passes', () => {
+    expect(contentSchema.safeParse(valid()).success).toBe(true);
+  });
+
+  it('accepts true or false on a check question', () => {
+    const c = valid();
+    (seg(c, '1B').checkQuestions[0] as Record<string, unknown>).tapOnly = true;
+    (seg(c, '1B').checkQuestions[1] as Record<string, unknown>).tapOnly = false;
+    expect(errorPaths(c)).toEqual([]);
+  });
+
+  it('refuses anything that is not true or false', () => {
+    const c = valid();
+    (seg(c, '1B').checkQuestions[0] as Record<string, unknown>).tapOnly = 'yes';
+    expect(errorPaths(c)).toContain('segments[1].checkQuestions[0].tapOnly');
   });
 });
 

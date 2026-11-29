@@ -37,6 +37,8 @@ export type WhyState = {
   ask: Ask;
   tapAnswer: string | null;
   tapReason: string | null;
+  /** S33 (D-71): false on the re-check, where the read-back is shown with no "Not quite". */
+  readBackEdit: boolean;
 };
 
 export type WhyEvent =
@@ -53,7 +55,7 @@ export type WhyEvent =
   | { type: 'pickReason'; option: string }
   | { type: 'pickDone' };
 
-export function initialWhy(attemptId: string, answerMode: PhoneMode): WhyState {
+export function initialWhy(attemptId: string, answerMode: PhoneMode, options: { readBackEdit?: boolean } = {}): WhyState {
   return {
     step: 'sure',
     answerMode,
@@ -68,6 +70,7 @@ export function initialWhy(attemptId: string, answerMode: PhoneMode): WhyState {
     ask: { answer: false, reason: false, why: null },
     tapAnswer: null,
     tapReason: null,
+    readBackEdit: options.readBackEdit ?? true,
   };
 }
 
@@ -122,7 +125,7 @@ export function reduceWhy(s: WhyState, e: WhyEvent): WhyState {
     case 'readBackYes':
       return s.step === 'readBack' ? toPickOrDone({ ...s, readBackConfirmed: true }, s.check) : s;
     case 'readBackNotQuite':
-      return s.step === 'readBack' && !s.edited ? { ...s, step: 'edit', edited: true } : s;
+      return s.step === 'readBack' && !s.edited && s.readBackEdit ? { ...s, step: 'edit', edited: true } : s;
     case 'pickAnswer':
       return s.step === 'pick' && s.ask.answer ? { ...s, tapAnswer: e.option } : s;
     case 'pickReason':

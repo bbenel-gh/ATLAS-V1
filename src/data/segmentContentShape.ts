@@ -14,7 +14,7 @@ import { z } from 'zod';
 export const LESSON_CONTENT_SELECT =
   'code, title, subject, class_level, content_version, segments (code, title, sort_order, ' +
   'video_versions (label, misconception_tags, interest_tags), ' +
-  'check_items (id, try_number, question, tap_options, tap_correct, reason_options, reference_reasoning), ' +
+  'check_items (id, try_number, question, tap_options, tap_correct, reason_options, reference_reasoning, tap_only), ' +
   'worked_examples (body, image_url))';
 
 const reasonOption = z.object({ text: z.string(), code: z.string().nullable().optional() });
@@ -43,6 +43,8 @@ const rowSchema = z.object({
           tap_correct: z.array(z.boolean()),
           reason_options: z.array(reasonOption),
           reference_reasoning: z.string().nullable().optional(),
+          // S27: missing in a copy kept on the phone before S27.
+          tap_only: z.boolean().optional(),
         }),
       ),
       // One-to-one (segment_id is unique), so PostgREST gives an object; an array is accepted too.
@@ -61,6 +63,8 @@ export type SegmentCheckItem = {
   reasonOptions: { text: string; code: string | null }[];
   /** The sound reasoning for this question, shown after "Well reasoned." ('' when none). */
   referenceReasoning: string;
+  /** S27 (D-65): answered by taps only, with no AI call. */
+  tapOnly: boolean;
 };
 
 /** The worked-example card (FR-20): text under 120 words, and a photo when there is one. */
@@ -114,6 +118,7 @@ export function toTopicContent(row: unknown): TopicContent {
           tapCorrect: i.tap_correct,
           reasonOptions: i.reason_options.map((o) => ({ text: o.text, code: o.code ?? null })),
           referenceReasoning: i.reference_reasoning ?? '',
+          tapOnly: i.tap_only === true,
         })),
       workedExample: worked ? { text: worked.body, photoUrl: photoUrl(worked.image_url) } : null,
     };
