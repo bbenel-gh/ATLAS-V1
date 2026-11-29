@@ -241,6 +241,29 @@ async function alertChecks(who: string, client: SupabaseClient, isAdmin: boolean
   }
 }
 
+/** S29 (D-67): the exam is started, answered and handed in through the server only. */
+async function examFunctionChecks() {
+  const anon = newClient();
+  const calls: [string, Record<string, unknown>][] = [
+    ['start_exam', { p_topic_code: CONTENT.topicCode }],
+    ['exam_outline', { p_topic_code: CONTENT.topicCode }],
+    ['server_time', {}],
+    ['save_exam_answer', { p_attempt_id: P1, p_item_id: P1, p_answer: null, p_option: 0 }],
+  ];
+  for (const [fn, args] of calls) {
+    const { data, error } = await anon.rpc(fn, args);
+    check(`anon cannot run ${fn} (permission denied)`, error?.code === '42501', error ? `${error.code}: ${error.message}` : `returned ${JSON.stringify(data)}`);
+  }
+  const p3 = await signIn(USERS.p3);
+  const noConsent = await p3.rpc('start_exam', { p_topic_code: CONTENT.topicCode });
+  check('P3 (no consent) cannot start an exam', noConsent.error?.code === '42501', JSON.stringify(noConsent.error ?? noConsent.data));
+  const p1 = await signIn(USERS.p1);
+  const answer = await p1.from('exam_answers').insert({ attempt_id: rowIds(1).examAttempt, item_id: CONTENT.objectiveItemId, pupil_id: P1, answer_option: 0 });
+  check('P1 cannot insert an exam answer directly (save_exam_answer only)', !!answer.error, 'insert was accepted');
+  const handIn = await p1.from('exam_attempts').update({ submitted_at: new Date().toISOString() }).eq('id', rowIds(1).examAttempt).select('id');
+  check('P1 cannot hand in by updating the attempt (submit-exam only)', !!handIn.error || (handIn.data ?? []).length === 0, JSON.stringify(handIn.data));
+}
+
 // Seeded owners per pupil table, so "sees only" knows which test pupils have rows.
 const OWNERS: Record<(typeof PUPIL_TABLES)[number], string[]> = {
   // P3 has no profile and no consent, on purpose (seedDev: the new pupil).
@@ -509,6 +532,9 @@ async function main() {
   await aiCapChecks('P1', await signIn(USERS.p1), false);
   await aiCapChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
   await aiCapChecks('Admin', admin, true);
+
+  section('Exam functions (S29)');
+  await examFunctionChecks();
 
   section('Safeguarding alerts and tap-only (S27)');
   await alertChecks('anon', newClient(), false);

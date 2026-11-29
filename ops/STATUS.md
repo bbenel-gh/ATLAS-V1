@@ -1,8 +1,12 @@
 # ATLAS V1 status
 
-Last updated: 29 November 2026, team with Bright (S28). Sprint mode is on (D-30).
+Last updated: 29 November 2026, team with Bright (S29). Sprint mode is on (D-30).
 
 ## Current session
+
+S29, exam screens (B8), on `feat/S29-exam-screens` (cut from the S28 head, worktree `../ATLAS-V1-S29`). D-67. Tests first (`7a1cff3`): `examFlow.ts` (sections one way, moving, answers, hand-in states), `examSync.ts` (latest answer per question, hand-in last, keep or drop), `examTimer.ts` anchored clock (a phone clock changed mid-exam does not move the time); 100%. Server: migrations `20261129150000` (start_exam with the unlock rule and Paper A or B, exam_outline, server_time, save_exam_answer; no direct pupil writes) and `20261129151000` (exam guards fixed for the service role), Edge Function `submit-exam` (closes the paper, marks objective answers with `scoring.ts`, keeps the true hand-in time); applied and deployed on atlas-dev with Bright's OK. Phone: `/exam/[id]` rules card and Start, one question per screen, dots, one-way theory step, calm mono timer, answers kept on the phone and queued, stop-work sound at zero (our own, `docs/sounds.md`), hand-in confirm with the unanswered count, saved-offline line, leave question, hand-in on reopening after time; "Take the topic exam" on the topic screen once unlocked. Proven: `try:exam` 27 of 27; `test:rls` 253 of 253 after re-seeding; typecheck, lint, test (1501) pass; Android bundle with `--clear` holds the exam screen (2462 modules). Found: worktree bundle checks before this used a stale Metro cache and bundled no app (D-67 (13)), so earlier "Android bundle builds" lines from worktrees were not proof. Not proven: the three phone checks (`docs/test-script.md` "B8 exam"), which the runbook's Done when needs on Phone A. BL-17 open (a paper whose phone never returns). Next: S30.
+
+## Earlier
 
 S28, exam timer, scoring and unlock rules (B8), on `feat/S28-exam-rules` (cut from the S27 head `efe602e`, worktree `../ATLAS-V1-S28`). D-66. Pure TypeScript, tests first (`eae2cb8`), test names read and OK'd by Bright before the code. `src/domain/examTimer.ts` (server start time plus a measured clock offset; app closed and reopened; phone clock 1 hour fast or slow; reopened after time; auto-submit at 0), `src/domain/scoring.ts` (objective per item marks, theory capped at the item max, percentage rounded down), `src/domain/examUnlock.ts` (every lesson segment complete or moved on, overview not counted). 39 tests, all three files 100%. Typecheck, lint, test (1436) pass. Nothing on Supabase or screens. Next: S29 exam screens.
 

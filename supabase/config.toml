@@ -458,3 +458,8 @@ enabled = true
 [functions.alert-admin]
 verify_jwt = false
 import_map = "./functions/alert-admin/deno.json"
+
+# S29 (D-67): the function checks the pupil's session token itself.
+[functions.submit-exam]
+verify_jwt = false
+import_map = "./functions/submit-exam/deno.json"

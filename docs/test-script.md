@@ -334,3 +334,17 @@ Phone A with the dev build, signed in as TEST-P1, in a part you have not finishe
 3. Airplane mode off and wait 30 seconds (or leave the app and come back). Admin: a new `ai_calls` row for TEST-P1 with job `check` for that answer. Nothing on the phone changes.
 4. Admin: `safeguarding_alerts` shows the alert from step 1 as `sent` (or, before Resend is set up, `pending` or `failed` with `not_configured`).
 5. On the computer: `npm run gate -- --example`, then `npm run gate`. Pass: the two percentages, the unsure count and the results file name print.
+
+## B8 exam (S29)
+
+Phone A with the dev build, signed in as TEST-P1.
+
+0. On the computer: `npm run exam:dev -- --pupil p1 --reset --unlock --minutes 3`. Afterwards: `npm run exam:dev -- --minutes 30` and `npm run seed:dev`.
+1. Open the Materials topic. Pass: "Take the topic exam" under the parts. Tap it. Pass: "You have worked through every part..." and the rules card with the question counts, 3 minutes and the three rules.
+2. Tap "Start exam". Pass: the time left at the top in the mono font, ink colour, counting down; one question per screen; option pills; Previous, Next and the question dots; no right or wrong shown anywhere.
+3. Answer two objective questions, tap "Go to the theory section". Pass: the reminder that you cannot go back, then the first theory question with its marks. Type an answer.
+4. Press back. Pass: "Leave the exam? Your time keeps running." Choose "Stay in the exam".
+5. Kill the app. Wait 4 minutes. Reopen and go to the topic exam. Pass: "Time is up. Your paper has been handed in." straight away (or the saved-offline line, then handed in once online). Admin: the attempt is submitted, `auto_submitted` true, the objective answers have marks, the theory answer is kept.
+6. `npm run exam:dev -- --pupil p1 --reset`. Start again. During the exam, change the phone clock by 1 hour. Pass: the time left does not jump.
+7. Leave the app open until zero. Pass: the short stop-work sound, then "Time is up. Your paper has been handed in."
+8. `npm run exam:dev -- --pupil p1 --reset`, start, airplane mode on, tap "Hand in my paper". Pass: the unanswered count, then "Your paper is saved. Results will show when you are back online." Airplane mode off. Pass: within 10 seconds, handed in.

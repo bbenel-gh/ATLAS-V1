@@ -2,9 +2,9 @@
  * Exam answers and the hand-in, on the phone first, then sent in order
  * (runbook S29 items 6 and 10; D-67). Written before src/domain/examSync.ts.
  */
-import { afterExamSend, enqueueExamAnswer, enqueueExamSubmit, interpretExamReply, type ExamJob } from './examSync';
+import { afterExamSend, enqueueExamAnswer, enqueueExamSubmit, interpretExamReply, type ExamAnswerJob, type ExamJob } from './examSync';
 
-const ans = (itemId: string, option: number | null, text: string | null = null, attemptId = 'A1'): ExamJob => ({
+const ans = (itemId: string, option: number | null, text: string | null = null, attemptId = 'A1'): ExamAnswerJob => ({
   kind: 'answer', attemptId, itemId, option, text,
 });
 const sub = (auto: boolean, attemptId = 'A1'): ExamJob => ({ kind: 'submit', attemptId, auto });

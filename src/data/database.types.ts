@@ -1429,6 +1429,7 @@ export type Database = {
       current_pupil_id: { Args: never; Returns: string }
       current_pupil_school_id: { Args: never; Returns: string }
       current_staff_id: { Args: never; Returns: string }
+      exam_outline: { Args: { p_topic_code: string }; Returns: Json }
       finish_ai_call: {
         Args: {
           p_call_id: number
@@ -1503,6 +1504,16 @@ export type Database = {
         }
         Returns: Json
       }
+      save_exam_answer: {
+        Args: {
+          p_answer: string
+          p_attempt_id: string
+          p_item_id: string
+          p_option: number
+        }
+        Returns: boolean
+      }
+      server_time: { Args: never; Returns: string }
       set_pupil_pin: {
         Args: { p_pin: string; p_pupil_id: string }
         Returns: boolean
@@ -1511,6 +1522,7 @@ export type Database = {
         Args: { p_key: string; p_limit: number; p_minute: string }
         Returns: boolean
       }
+      start_exam: { Args: { p_topic_code: string }; Returns: Json }
       start_segment_round: {
         Args: { p_round: number; p_segment_id: string }
         Returns: number
