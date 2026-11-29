@@ -3,7 +3,7 @@
  * specs/framework.md stage 7; CLAUDE.md rules 6, 7 and 14; D-69).
  * Written before the code.
  */
-import { buildResults, retakeNudge, sittingFor, stillToRevise, type ResultItem, type ResultsInput } from './results';
+import { buildResults, RESULTS_COPY, retakeNudge, sittingFor, stillToRevise, type ResultItem, type ResultsInput } from './results';
 
 const objective = (n: number, o: Partial<ResultItem> = {}): ResultItem => ({
   number: n,
@@ -120,6 +120,11 @@ describe('one card for every question where marks were lost (runbook S31 item 2)
     expect(card!.yourAnswer).toBe('No answer');
   });
 
+  test('a theory question never typed in (no answer row text) says "No answer"', () => {
+    const [card] = buildResults(paper([theory(1, { awarded: 0, answer: null })])).cards;
+    expect(card!.yourAnswer).toBe('No answer');
+  });
+
   test('"Being checked by a teacher": no mark, no credited or missing, the answer and a good answer stay', () => {
     const [card] = buildResults(paper([theory(2, { status: 'checking', awarded: 1 })], { state: 'provisional' })).cards;
     expect(card).toMatchObject({ marksLine: null, credited: null, missing: null, note: 'Being checked by a teacher', yourAnswer: 'Metals conduct heat.' });
@@ -139,6 +144,23 @@ describe('one card for every question where marks were lost (runbook S31 item 2)
       note: 'Thank you for sharing. A teacher may check in with you.',
       watch: null,
     });
+  });
+
+  test('a theory item with no good answer in the content shows none, not an empty line', () => {
+    const [card] = buildResults(paper([theory(1, { awarded: 0, suggested: ' ' })])).cards;
+    expect(card!.goodAnswer).toBeNull();
+  });
+
+  test('an option index that is not in the list is treated as no answer, and a missing key as no good answer', () => {
+    const [card] = buildResults(paper([objective(1, { chosen: 7, correct: null, awarded: 0 })])).cards;
+    expect(card!.yourAnswer).toBe('No answer');
+    expect(card!.goodAnswer).toBeNull();
+    const [card2] = buildResults(paper([objective(1, { chosen: 0, correct: 9, awarded: 0 })])).cards;
+    expect(card2!.goodAnswer).toBeNull();
+  });
+
+  test('a repeat paper still being marked keeps the repeat line', () => {
+    expect(buildResults(paper([], { state: 'marking', repeat: true })).repeatNote).toBe(RESULTS_COPY.repeat);
   });
 
   test('a question with no part gives no link', () => {
