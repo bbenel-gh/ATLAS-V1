@@ -106,6 +106,7 @@ describe('going to the theory section (one way)', () => {
   it('a paper with no theory items has no theory section to go to', () => {
     const only = [obj(1)];
     expect(reduceExam(initialExam(only), { type: 'askTheory' }, only).confirm).toBeNull();
+    expect(reduceExam(initialExam(only), { type: 'goTheory' }, only).section).toBe('objective');
   });
 });
 

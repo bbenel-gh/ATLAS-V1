@@ -50,8 +50,9 @@ describe('afterExamSend', () => {
   });
 
   it('a newer answer for the same question that arrived while sending is kept', () => {
-    const newer = enqueueExamAnswer(q, ans('o1', 3));
-    expect(afterExamSend(newer, ans('o1', 2), 'ok')).toEqual(newer);
+    // While answer o1 = 2 was on its way, the pupil changed it to 3 (no hand-in queued yet).
+    const newer = enqueueExamAnswer([ans('o1', 2), ans('o2', 1)], ans('o1', 3));
+    expect(afterExamSend(newer, ans('o1', 2), 'ok')).toEqual([ans('o1', 3), ans('o2', 1)]);
   });
 });
 

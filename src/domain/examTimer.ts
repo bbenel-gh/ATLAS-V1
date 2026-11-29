@@ -43,3 +43,20 @@ export function remaining(startedAtServer: string, durationSeconds: number, nowS
 export function shouldAutoSubmit(remainingSeconds: number): boolean {
   return remainingSeconds <= 0;
 }
+
+/**
+ * S29 (D-67): server time tied to the phone's uptime clock when the exam
+ * screen opens. The uptime clock (performance.now) cannot be set by anyone,
+ * so changing the phone clock during the exam changes nothing. It restarts
+ * with the app, so the anchor is made again on every open: from the server
+ * time, or offline from the phone clock and the last measured offset.
+ */
+export type ServerClock = { serverMs: number; monoMs: number };
+
+export function anchorClock(serverNowIso: string, monoNow: number): ServerClock {
+  return { serverMs: parse(serverNowIso, 'the server time'), monoMs: monoNow };
+}
+
+export function serverNowFrom(anchor: ServerClock, monoNow: number): string {
+  return new Date(anchor.serverMs + Math.max(0, monoNow - anchor.monoMs)).toISOString();
+}
