@@ -1,5 +1,5 @@
 import { useAudioPlayer } from 'expo-audio';
-import { useNavigation, usePreventRemove } from 'expo-router';
+import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -151,7 +151,10 @@ export function ExamPaper({ exam, onDone }: { exam: SavedExam; onDone: () => voi
           <LoadingCalm label={EXAM_COPY.handingIn} />
         )}
         {state.handIn === 'handedIn' ? <MarkingStatusCard attemptId={exam.attemptId} /> : null}
-        {state.handIn === 'handedIn' ? <PillButton label={EXAM_COPY.backToTopic} onPress={onDone} /> : null}
+        {state.handIn === 'handedIn' ? (
+          <PillButton label={EXAM_COPY.seeResults} onPress={() => router.replace({ pathname: '/results/[id]', params: { id: exam.attemptId } })} />
+        ) : null}
+        {state.handIn === 'handedIn' ? <PillButton variant="secondary" label={EXAM_COPY.backToTopic} onPress={onDone} /> : null}
       </View>
     );
   }

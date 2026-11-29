@@ -67,7 +67,7 @@ export const RESULTS_COPY = {
   watch: (code: string) => `Watch part ${code} again`,
 } as const;
 
-const lostMarks = (i: ResultItem) => i.status === 'marked' && i.awarded !== null && i.awarded < i.marks;
+const lostMarks = (i: ResultItem) => i.status === 'marked' && typeof i.awarded === 'number' && i.awarded < i.marks;
 const shown = (i: ResultItem) => lostMarks(i) || i.status === 'checking' || i.status === 'held';
 
 function card(i: ResultItem): ResultCard {

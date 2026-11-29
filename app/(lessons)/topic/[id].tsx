@@ -17,6 +17,7 @@ import { OverviewQuestions, type OverviewAnswers } from '@/components/lesson/Ove
 import { PartsList } from '@/components/lesson/PartsList';
 import { useHome } from '@/data/home';
 import { queueOverview } from '@/data/overviewQueue';
+import { fetchLatestAttempt } from '@/data/results';
 import { examUnlocked } from '@/domain/examUnlock';
 import { topicParts } from '@/domain/outcome';
 import { loadTopicForPlay } from '@/data/topicMedia';
@@ -96,6 +97,9 @@ function OverviewBoard({ media, onMissing }: { media: TopicMedia; onMissing: () 
   };
   const firstSegment = media.versions.find((v) => v.segmentCode !== 'OV')?.segmentCode ?? '1A';
   const home = useHome();
+  // S31: the latest handed-in paper, for "Your exam results". Offline it is simply not shown.
+  const latest = useQuery({ queryKey: ['latestExam', media.topicCode], queryFn: () => fetchLatestAttempt(media.topicCode), retry: false });
+  const latestAttempt = latest.data ?? null;
   const { parts, examOpen } = useMemo(() => {
     if (home.kind !== 'ready') return { parts: [], examOpen: false };
     const topic = home.input.topics.find((t) => t.code === media.topicCode);
@@ -137,6 +141,10 @@ function OverviewBoard({ media, onMissing }: { media: TopicMedia; onMissing: () 
       {/* S29 (FR-27): once every part is complete or moved on. */}
       {examOpen ? (
         <PillButton label={EXAM_COPY.takeExam} onPress={() => router.push({ pathname: '/exam/[id]', params: { id: media.topicCode } })} />
+      ) : null}
+      {/* S31: the latest handed-in paper, if any. */}
+      {latestAttempt ? (
+        <PillButton variant="secondary" label={EXAM_COPY.yourResults} onPress={() => router.push({ pathname: '/results/[id]', params: { id: latestAttempt } })} />
       ) : null}
       <DevSignOut />
     </Screen>

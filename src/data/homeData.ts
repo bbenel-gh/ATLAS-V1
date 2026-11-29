@@ -21,6 +21,8 @@ export type MasteryRow = {
   missed_segment_ids: string[] | null;
   topics: { code: string } | null;
 };
+/** S31: a row of exam_revision_segments(). */
+export type ExamWeakRow = { topic_code: string; segment_code: string };
 
 export function toHomeInput(rows: {
   name: string;
@@ -28,6 +30,7 @@ export function toHomeInput(rows: {
   classTopics: ClassTopicRow[];
   segmentStatus: SegmentStatusRow[];
   mastery: MasteryRow[];
+  examWeak?: ExamWeakRow[];
 }): HomeInput {
   const topics: HomeTopic[] = [...rows.topics]
     .sort((a, b) => a.subject.localeCompare(b.subject) || a.class_level.localeCompare(b.class_level) || a.title.localeCompare(b.title))
@@ -50,5 +53,6 @@ export function toHomeInput(rows: {
       : [],
   );
   // recheckDue: S33 fills this slot in.
-  return { name: rows.name, topics, classTopicCodes, segmentStatus, mastery, recheckDue: null };
+  const examWeak = (rows.examWeak ?? []).map((w) => ({ topicCode: w.topic_code, segmentCode: w.segment_code }));
+  return { name: rows.name, topics, classTopicCodes, segmentStatus, mastery, recheckDue: null, examWeak };
 }

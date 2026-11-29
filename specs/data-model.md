@@ -18,6 +18,8 @@ Amended 26 November 2026 by Bright with the team (D-44, S15): added `class_topic
 
 Amended 27 November 2026 by Bright with the team (D-49, S17): `profiles` gained `overview_interests`, the everyday things a pupil mentioned after an overview video, kept apart from the onboarding interest tags. The three overview columns are written only by the ai-overview function, never by the pupil.
 
+Amended 29 November 2026 by Bright with the team (D-69, S31): `exam_items` gained the segment each question tests (for "Watch part 1B again" and Recommended); `exam_item_keys.suggested_answer` holds a good answer for theory items too; `exam_attempts` gained `repeat_paper` and `item_order` (a third sitting reuses Paper A in a new question order).
+
 | Table | Holds |
 | --- | --- |
 | `schools` | School name, district, region, added by (admin), date added. Managed by admins only |
@@ -37,11 +39,11 @@ Amended 27 November 2026 by Bright with the team (D-49, S17): `profiles` gained 
 | `segment_status` | Pupil, segment, status (in progress, complete, moved on; never goes down, D-48), tries used in the current round, current round (Relearn, starts at 1, D-48), round done (`round_done`, D-54). A round is opened by `start_segment_round` (D-54) |
 | `flags` | Pupil, segment, kind (stalled, safeguarding, borderline), status, admin action, notes |
 | `exam_papers` | Topic, label (A or B), duration in minutes |
-| `exam_items` | Paper, kind (objective or theory), question, options, marks. No answers |
+| `exam_items` | Paper, kind (objective or theory), question, options, marks, segment. No answers |
 | `exam_item_keys` | Exam item, correct option (objective), scheme points (theory), suggested answer. Admin and service role only |
 | `recheck_items` | Topic, segment, order, question, accepted answers, tap options |
 | `overview_responses` | Pupil, topic, "tell a friend" text, "confusing" text, skipped, AI result, date |
-| `exam_attempts` | Pupil, paper, start and submit times, score, status |
+| `exam_attempts` | Pupil, paper, start and submit times, score, status, repeat paper and question order |
 | `exam_answers` | Attempt, item, answer, marks awarded, borderline, AI notes |
 | `mastery` | Pupil, topic, status, exam score, re-check due date, re-check result |
 | `ai_calls` | Job, model, pupil ID, input, output, success, time taken, date. Job `cap_reached` is a call refused by a daily cap (rule 13), not a call. Rows are written only through `reserve_ai_call` and `finish_ai_call` (service role only, D-64) |

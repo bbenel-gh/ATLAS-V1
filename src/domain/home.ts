@@ -44,6 +44,8 @@ export type HomeInput = {
   segmentStatus: Record<string, SegmentState>;
   mastery: HomeMastery[];
   recheckDue: RecheckDue | null;
+  /** S31: weak parts of the latest exam in a topic, not worked on since (exam_revision_segments). */
+  examWeak?: { topicCode: string; segmentCode: string }[];
 };
 
 export type TopicCard = { topicCode: string; title: string; parts: number; done: number };
@@ -56,8 +58,8 @@ export type RecommendedItem =
       topicCode: string;
       segmentCode: string;
       segmentTitle: string;
-      /** moved_on: three tries used. recheck: answered wrongly in a missed re-check. */
-      reason: 'moved_on' | 'recheck';
+      /** moved_on: three tries used. recheck: answered wrongly in a missed re-check. exam: lost marks in the latest exam (S31). */
+      reason: 'moved_on' | 'recheck' | 'exam';
     };
 
 export type SubjectGroup = { name: string; available: boolean; topics: TopicCard[] };
@@ -103,9 +105,11 @@ export function buildHome(input: HomeInput): HomeView {
   const missed = new Set(
     input.mastery.filter((m) => m.recheckResult === 'miss').flatMap((m) => m.missedSegmentIds),
   );
+  const examWeak = new Set((input.examWeak ?? []).map((w) => `${w.topicCode}/${w.segmentCode}`));
   for (const t of input.topics) {
     for (const s of parts(t)) {
-      const reason = input.segmentStatus[s.id] === 'moved_on' ? 'moved_on' : missed.has(s.id) ? 'recheck' : null;
+      const reason =
+        input.segmentStatus[s.id] === 'moved_on' ? 'moved_on' : missed.has(s.id) ? 'recheck' : examWeak.has(`${t.code}/${s.code}`) ? 'exam' : null;
       if (!reason) continue;
       recommended.push({ kind: 'reteach', topicCode: t.code, segmentCode: s.code, segmentTitle: s.title, reason });
     }

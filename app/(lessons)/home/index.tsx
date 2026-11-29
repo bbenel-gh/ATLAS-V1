@@ -158,6 +158,16 @@ function RecommendedCard({
     case 'topic':
       return <TopicCard label={COPY.home.setByTeacher} title={item.title} parts={item.parts} done={item.done} onPress={open} />;
     case 'reteach':
+      if (item.reason === 'exam') {
+        return (
+          <NoteCard
+            label={COPY.home.reteachLabel(item.segmentCode)}
+            title={item.segmentTitle}
+            body={COPY.home.examRevise}
+            onPress={() => onOpenPart(item.topicCode, item.segmentCode)}
+          />
+        );
+      }
       return item.reason === 'moved_on' ? (
         <NoteCard
           label={COPY.home.reteachLabel(item.segmentCode)}

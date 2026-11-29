@@ -270,6 +270,32 @@ async function theoryMarkingChecks(who: string, client: SupabaseClient, role: 'a
   else check(`${who} reads nothing from P2's marking status`, !status.error && status.data === null, JSON.stringify(status.error ?? status.data));
 }
 
+/**
+ * S31 (D-69): results are read only through get_exam_results, by the pupil
+ * whose paper it is; the helpers behind it are for the server only.
+ */
+async function resultsChecks(who: string, client: SupabaseClient, role: 'anon' | 'pupil' | 'teacher' | 'admin') {
+  const calls: [string, Record<string, unknown>][] = [
+    ['exam_result_items', { p_attempt_id: rowIds(2).examAttempt }],
+    ['exam_weak_segments', { p_attempt_id: rowIds(2).examAttempt }],
+    ['segments_worked_on', { p_pupil: P1, p_topic: P1, p_from: '2026-01-01T00:00:00Z', p_to: '2026-12-31T00:00:00Z' }],
+    ['exam_sittings_done', { p_pupil: P1, p_topic: P1 }],
+  ];
+  for (const [fn, args] of calls) {
+    const { data, error } = await client.rpc(fn, args);
+    check(`${who} cannot run ${fn} (permission denied)`, error?.code === '42501', error ? `${error.code}: ${error.message}` : `returned ${JSON.stringify(data)}`);
+  }
+  const res = await client.rpc('get_exam_results', { p_attempt_id: rowIds(2).examAttempt });
+  const weak = await client.rpc('exam_revision_segments');
+  const latest = await client.rpc('latest_exam_attempt', { p_topic_code: CONTENT.topicCode });
+  if (role === 'anon') {
+    check(`${who} cannot read results, revision parts or the latest paper (permission denied)`, res.error?.code === '42501' && weak.error?.code === '42501' && latest.error?.code === '42501', JSON.stringify([res.error, weak.error, latest.error]));
+  } else {
+    check(`${who} reads nothing from P2's results`, !res.error && res.data === null, JSON.stringify(res.error ?? res.data));
+    check(`${who} gets no revision parts or latest paper of P2's`, !weak.error && !latest.error && latest.data !== rowIds(2).examAttempt, JSON.stringify([weak.error, latest.data]));
+  }
+}
+
 /** S29 (D-67): the exam is started, answered and handed in through the server only. */
 async function examFunctionChecks() {
   const anon = newClient();
@@ -570,6 +596,12 @@ async function main() {
   await theoryMarkingChecks('P1', await signIn(USERS.p1), 'pupil');
   await theoryMarkingChecks('Teacher 7A', await signIn(USERS.teacher7A), 'teacher');
   await theoryMarkingChecks('Admin', admin, 'admin');
+
+  section('Results functions (S31)');
+  await resultsChecks('anon', newClient(), 'anon');
+  await resultsChecks('P1', await signIn(USERS.p1), 'pupil');
+  await resultsChecks('Teacher 7A', await signIn(USERS.teacher7A), 'teacher');
+  await resultsChecks('Admin', admin, 'admin');
 
   section('Safeguarding alerts and tap-only (S27)');
   await alertChecks('anon', newClient(), false);

@@ -44,6 +44,9 @@ export const EXAM_COPY = {
   handedIn: 'Your paper has been handed in. Your results will show here.',
   savedOffline: 'Your paper is saved. Results will show when you are back online.',
   backToTopic: 'Back to the topic',
+  // S31: results.
+  seeResults: 'See your results',
+  yourResults: 'Your exam results',
   leave: 'Leave the exam? Your time keeps running.',
   leaveYes: 'Leave',
   leaveNo: 'Stay in the exam',

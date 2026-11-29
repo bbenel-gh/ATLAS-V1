@@ -358,3 +358,24 @@ Phone A with the dev build, signed in as TEST-P1. Marking runs on atlas-dev (the
 2. Tap "Hand in my paper", then "Hand in". Pass: "Your paper has been handed in." at once (the phone does not wait for the marking), then within about 30 seconds: "Some answers are being checked by a teacher. Your score may go up." and "Theory question 1: Being checked by a teacher". No marks, no right or wrong.
 3. On the computer, find the answer id: `npx supabase db query --remote=<atlas-dev ref> --read-only "select x.id from exam_answers x join exam_items i on i.id = x.item_id where x.pupil_id = '<TEST-P1 id>' and i.kind = 'theory' and x.borderline;"`. Then `npm run mark:approve -- --answer <id> --marks 1`. Pass: "Approved 1 mark. Paper: ... final."
 4. Nothing changes on the phone yet: the pupil sees the approved mark on the results screen (S31). `npm run try:theory` checks that the status turns to marked after approval.
+
+## B8 results and retake (S31)
+
+Phone A with the dev build, signed in as TEST-P1. Content imported with exam parts (`npm run content:import`).
+
+0. On the computer: `npm run exam:dev -- --pupil p1 --reset --unlock --minutes 30`. Afterwards: `npm run seed:dev`.
+1. Start the exam. Answer objective question 1 right and question 2 wrong, leave the rest of the objective section empty, write a full sentence for theory question 1. Hand in.
+2. Tap "See your results". Pass: "You scored <marks> out of <max>." at the top (or the still-being-marked line, then the score after "Check again"). One card per question that lost marks: the question, your answer in grey-blue, "A good answer" in green (teal), "Watch part <code> again". No red anywhere. Theory cards show "What you got credit for" and "What was missing", or "Being checked by a teacher" with no mark.
+3. Tap "Watch part <code> again". Pass: that part's video opens. Go back.
+4. Tap "Revise weak parts". Pass: Home, with the weak parts under "Recommended for you", each with "Your exam showed this part is worth another look."
+5. Open one of those parts, tap "Relearn" (a complete part starts a new round) and answer its first question. Back on Home, pull to refresh or reopen. Pass: that part is no longer listed for the exam.
+6. Topic screen: "Your exam results" opens the same results. Tap "Retake now", then "Start exam". Pass: the rules card says Paper B and the questions are Paper B's (compare with the content file).
+7. Hand in Paper B without answering anything. Open its results. Pass, once only: "It might help to look at part(s) ... again before your next try." naming the parts from step 2 not revised in step 5. Reopen the results. Pass: the line does not show again.
+8. Retake once more. Pass: Paper A's questions in a different order, and the results say "This was a repeat paper: the same questions as before, in a new order."
+
+## Exam hand-mark check (S31, the B8 gate)
+
+1. Finish a full Paper A as TEST-P1 on Phone A, answering every question (a mix of right, wrong and part answers).
+2. On the computer: `npm run exam:print -- --attempt <attempt id>` (find the id with `npx supabase db query --remote=<atlas-dev ref> --read-only "select id from exam_attempts where pupil_id = '<TEST-P1 id>' order by submitted_at desc limit 1;"`). It writes `content-work/pilot/paper-<id>.md`, git-ignored.
+3. Print it. The content reviewer marks every question by hand with the scheme, before reading the app's mark.
+4. Compare line by line. Pass: every objective mark matches; every theory mark matches or is borderline ("being checked by a teacher"). Write the comparison in the shift log, then delete the printed file and the paper.

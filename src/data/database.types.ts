@@ -536,9 +536,11 @@ export type Database = {
           created_at: string
           duration_seconds: number
           id: string
+          item_order: string[] | null
           max_score: number | null
           paper_id: string
           pupil_id: string
+          repeat_paper: boolean
           score: number | null
           started_at: string
           status: Database["public"]["Enums"]["exam_attempt_status"]
@@ -549,9 +551,11 @@ export type Database = {
           created_at?: string
           duration_seconds?: number
           id?: string
+          item_order?: string[] | null
           max_score?: number | null
           paper_id: string
           pupil_id: string
+          repeat_paper?: boolean
           score?: number | null
           started_at?: string
           status?: Database["public"]["Enums"]["exam_attempt_status"]
@@ -562,9 +566,11 @@ export type Database = {
           created_at?: string
           duration_seconds?: number
           id?: string
+          item_order?: string[] | null
           max_score?: number | null
           paper_id?: string
           pupil_id?: string
+          repeat_paper?: boolean
           score?: number | null
           started_at?: string
           status?: Database["public"]["Enums"]["exam_attempt_status"]
@@ -625,6 +631,7 @@ export type Database = {
           options: Json | null
           paper_id: string
           question: string
+          segment_id: string | null
           sort_order: number
         }
         Insert: {
@@ -635,6 +642,7 @@ export type Database = {
           options?: Json | null
           paper_id: string
           question: string
+          segment_id?: string | null
           sort_order: number
         }
         Update: {
@@ -645,6 +653,7 @@ export type Database = {
           options?: Json | null
           paper_id?: string
           question?: string
+          segment_id?: string | null
           sort_order?: number
         }
         Relationships: [
@@ -653,6 +662,13 @@ export type Database = {
             columns: ["paper_id"]
             isOneToOne: false
             referencedRelation: "exam_papers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_items_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "segments"
             referencedColumns: ["id"]
           },
         ]
@@ -1449,8 +1465,43 @@ export type Database = {
       current_pupil_id: { Args: never; Returns: string }
       current_pupil_school_id: { Args: never; Returns: string }
       current_staff_id: { Args: never; Returns: string }
+      exam_item_place: {
+        Args: { p_item: string; p_order: string[]; p_sort: number }
+        Returns: number
+      }
       exam_marking_status: { Args: { p_attempt_id: string }; Returns: Json }
       exam_outline: { Args: { p_topic_code: string }; Returns: Json }
+      exam_result_items: {
+        Args: { p_attempt_id: string }
+        Returns: {
+          answer: string
+          answer_option: number
+          awarded: number
+          correct_option: number
+          item_id: string
+          kind: Database["public"]["Enums"]["exam_item_kind"]
+          marks: number
+          notes: Json
+          number: number
+          options: Json
+          question: string
+          segment_code: string
+          status: string
+          suggested: string
+        }[]
+      }
+      exam_revision_segments: {
+        Args: never
+        Returns: {
+          segment_code: string
+          topic_code: string
+        }[]
+      }
+      exam_sittings_done: {
+        Args: { p_pupil: string; p_topic: string }
+        Returns: number
+      }
+      exam_weak_segments: { Args: { p_attempt_id: string }; Returns: string[] }
       finish_ai_call: {
         Args: {
           p_call_id: number
@@ -1472,6 +1523,7 @@ export type Database = {
           sort_order: number
         }[]
       }
+      get_exam_results: { Args: { p_attempt_id: string }; Returns: Json }
       get_exam_review: {
         Args: { p_attempt_id: string }
         Returns: {
@@ -1488,6 +1540,7 @@ export type Database = {
       is_teacher_of_pupil: { Args: { p_pupil_id: string }; Returns: boolean }
       kick_safeguarding_alerts: { Args: never; Returns: undefined }
       kick_theory_marking: { Args: never; Returns: undefined }
+      latest_exam_attempt: { Args: { p_topic_code: string }; Returns: string }
       link_pupil_user: {
         Args: { p_pupil_id: string; p_user_id: string }
         Returns: boolean
@@ -1545,6 +1598,10 @@ export type Database = {
           p_safeguarding: boolean
         }
         Returns: Json
+      }
+      segments_worked_on: {
+        Args: { p_from: string; p_pupil: string; p_to: string; p_topic: string }
+        Returns: string[]
       }
       server_time: { Args: never; Returns: string }
       set_pupil_pin: {

@@ -94,6 +94,8 @@ export const COPY = {
     progress: (done: number, total: number) => `${done} of ${total} parts done`,
     setByTeacher: 'From your class',
     reteach: "Let's look at this part again.",
+    // S31: a part that lost marks in the latest exam.
+    examRevise: 'Your exam showed this part is worth another look.',
     reteachLabel: (code: string) => `Part ${code}`,
     /** A moved-on part in Recommended (runbook S23 item 5). */
     waiting: 'Waiting for you',
