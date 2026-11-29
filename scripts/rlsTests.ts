@@ -192,6 +192,28 @@ async function signinFunctionChecks(who: string, client: SupabaseClient) {
   check(`${who} reads nothing from signin_rate`, (rate.data ?? []).length === 0, rate.error ? undefined : `got ${(rate.data ?? []).length} rows`);
 }
 
+/**
+ * S26 (D-64): the daily cap functions are for the service role only, and the
+ * admin's usage view shows rows to an admin only (it runs as the caller, so
+ * the ai_calls policies apply).
+ */
+async function aiCapChecks(who: string, client: SupabaseClient, isAdmin: boolean) {
+  const calls: [string, Record<string, unknown>][] = [
+    ['reserve_ai_call', { p_pupil_id: P1, p_job: 'check', p_model: 'x', p_input: {}, p_pupil_cap: 120 }],
+    ['finish_ai_call', { p_call_id: 1, p_model: 'x', p_output: {}, p_ok: true, p_latency_ms: 1 }],
+  ];
+  for (const [fn, args] of calls) {
+    const { data, error } = await client.rpc(fn, args);
+    check(`${who} cannot run ${fn} (permission denied)`, error?.code === '42501', error ? `${error.code}: ${error.message}` : `returned ${JSON.stringify(data)}`);
+  }
+  const view = await client.from('ai_usage_daily').select('day, job, calls').limit(5);
+  if (isAdmin) {
+    check(`${who} reads ai_usage_daily`, !view.error && (view.data ?? []).length > 0, view.error ? `${view.error.code}: ${view.error.message}` : 'no rows');
+  } else {
+    check(`${who} reads nothing from ai_usage_daily`, (view.data ?? []).length === 0, view.error ? undefined : `got ${(view.data ?? []).length} rows`);
+  }
+}
+
 // Seeded owners per pupil table, so "sees only" knows which test pupils have rows.
 const OWNERS: Record<(typeof PUPIL_TABLES)[number], string[]> = {
   // P3 has no profile and no consent, on purpose (seedDev: the new pupil).
@@ -454,6 +476,12 @@ async function main() {
   await signinFunctionChecks('anon', newClient());
   await signinFunctionChecks('P1', await signIn(USERS.p1));
   await signinFunctionChecks('Admin', admin);
+
+  section('Daily AI cap functions and usage view (S26)');
+  await aiCapChecks('anon', newClient(), false);
+  await aiCapChecks('P1', await signIn(USERS.p1), false);
+  await aiCapChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
+  await aiCapChecks('Admin', admin, true);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

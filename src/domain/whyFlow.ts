@@ -30,6 +30,8 @@ export type WhyState = {
   /** The latest check result; null before a check and after a fallback. */
   check: CheckResult | null;
   fallback: boolean;
+  /** S26: the fallback came from the daily cap (rule 13): a calmer line, same picks. */
+  capped: boolean;
   /** true: "Yes". false: "Not quite", then edited. null: no read-back answered. */
   readBackConfirmed: boolean | null;
   ask: Ask;
@@ -44,7 +46,7 @@ export type WhyEvent =
   | { type: 'reasonMode'; mode: PhoneMode }
   | { type: 'submit' }
   | { type: 'checked'; result: CheckResult }
-  | { type: 'fallback'; attemptId: string }
+  | { type: 'fallback'; attemptId: string; capped?: boolean }
   | { type: 'readBackYes' }
   | { type: 'readBackNotQuite' }
   | { type: 'pickAnswer'; option: string }
@@ -61,6 +63,7 @@ export function initialWhy(attemptId: string, answerMode: PhoneMode): WhyState {
     edited: false,
     check: null,
     fallback: false,
+    capped: false,
     readBackConfirmed: null,
     ask: { answer: false, reason: false, why: null },
     tapAnswer: null,
@@ -104,7 +107,7 @@ export function reduceWhy(s: WhyState, e: WhyEvent): WhyState {
       return canSubmit(s) ? { ...s, step: 'checking' } : s;
     case 'checked': {
       if (s.step !== 'checking') return s;
-      const next = { ...s, check: e.result, fallback: false };
+      const next = { ...s, check: e.result, fallback: false, capped: false };
       if (e.result.safeguarding) return { ...next, step: 'safeguarding' };
       // The second result after the one edit is accepted without asking again.
       if (s.edited) return toPickOrDone({ ...next, readBackConfirmed: false }, e.result);
@@ -113,7 +116,7 @@ export function reduceWhy(s: WhyState, e: WhyEvent): WhyState {
     case 'fallback':
       if (s.step !== 'checking') return s;
       return toPickOrDone(
-        { ...s, check: null, fallback: true, attemptId: e.attemptId, readBackConfirmed: s.edited ? false : null },
+        { ...s, check: null, fallback: true, capped: e.capped === true, attemptId: e.attemptId, readBackConfirmed: s.edited ? false : null },
         null,
       );
     case 'readBackYes':

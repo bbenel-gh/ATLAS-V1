@@ -249,6 +249,24 @@ describe('runAiJob', () => {
     expect(m.calls[0]?.remainingMs).toBe(AI_BUDGET_MS - 500);
   });
 
+  it('S26: a reservation that uses up the time is closed in the log as a timeout, no call', async () => {
+    const m = fakeModel([]);
+    let clock = 1_000;
+    const r = await runAiJob<CheckResult>({
+      userMessage: 'USER',
+      ask: m.ask,
+      parse: parseCheckOutput,
+      now: () => clock,
+      reserve: async () => {
+        clock += AI_BUDGET_MS;
+        return { ok: true, id: 9 };
+      },
+    });
+    expect(r).toMatchObject({ fallback: true, reason: 'timeout' });
+    expect(r.attempts).toEqual([{ try: 1, model: 'none', ok: false, ms: 0, logged: { error: 'timeout' }, callId: 9 }]);
+    expect(m.calls).toHaveLength(0);
+  });
+
   it('without reserve, attempts have no row id', async () => {
     const r = await run(fakeModel([{ reply: text(json(GOOD)) }]));
     expect(r.attempts[0]?.callId).toBeUndefined();

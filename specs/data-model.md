@@ -44,6 +44,7 @@ Amended 27 November 2026 by Bright with the team (D-49, S17): `profiles` gained 
 | `exam_attempts` | Pupil, paper, start and submit times, score, status |
 | `exam_answers` | Attempt, item, answer, marks awarded, borderline, AI notes |
 | `mastery` | Pupil, topic, status, exam score, re-check due date, re-check result |
-| `ai_calls` | Job, model, pupil ID, input, output, success, time taken, date |
+| `ai_calls` | Job, model, pupil ID, input, output, success, time taken, date. Job `cap_reached` is a call refused by a daily cap (rule 13), not a call. Rows are written only through `reserve_ai_call` and `finish_ai_call` (service role only, D-64) |
+| `ai_usage_daily` (view) | Per UTC day and job: calls, failures, average latency, pupils at the daily cap. No input or output. Runs as the caller, so only an admin sees rows (D-64) |
 | `check_results` | What ai-check judged for an attempt id: pupil, check item, the texts and modes judged, result, safeguarding flag. Read by save-attempt and raise-flag. Service role only, no policies (D-54) |
 | `signin_rate` | Sign-in calls per code per minute: keyed hash of the code (never the code), minute, count. Service role only, no policies (D-36) |

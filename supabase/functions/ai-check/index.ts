@@ -6,7 +6,7 @@
  *        answer_mode, reason_text, reason_mode } with the pupil's own session.
  *   { ok: true, result }            verdicts, codes, read-back, safeguarding (checkResultSchema)
  *   { fallback: true, reason }      no verdict: "bad_output" (twice), "timeout", "api_error" (S25 wrapper)
- *                                   or "cap" (rule 13); the app offers taps
+ *                                   or "daily_cap" / "global_cap" (rule 13, S26); the app offers taps
  *   403 forbidden                   not this pupil, or no consent: nothing sent to the AI
  *   400 bad_input, 401, 500
  *
@@ -23,7 +23,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
-import { callAi } from '../_shared/callAi.ts';
+import { callAi, finishAiCall, reserveAiCall } from '../_shared/callAi.ts';
 import { parseCheckOutput, type CheckReply, type CheckResult } from '../../../src/domain/aiSchemas.ts';
 import { pickProvider } from '../../../src/domain/aiProvider.ts';
 import {
@@ -41,7 +41,6 @@ import {
   type TapReason,
 } from '../../../src/domain/check.ts';
 import { forcedCheck } from '../../../src/domain/devForce.ts';
-import { capCheck, startOfUtcDay } from '../../../src/domain/overview.ts';
 import type { Verdict } from '../../../src/domain/aiSchemas.ts';
 
 function keyFromEnv(single: string, map: string): string {
@@ -222,13 +221,14 @@ Deno.serve(async (req) => {
 
     // S24 (D-59): a dev-forced result, no model call. Kept and flagged like a real check,
     // logged with model "dev-forced". The pupil's taps still decide their side.
+    // S26: it counts as a call and is capped like one (the cap test uses it, D-64).
     if (input.force) {
       const forced = forcedCheck(input.force, { segmentCodes, answerText: input.answer_text, reasonText: input.reason_text });
       if (!forced) return reply(400, { error: 'bad_input' }, 'bad_force', started, pupilId);
-      const log = await admin.from('ai_calls').insert({
+      const reserved = await reserveAiCall(admin, {
+        pupilId,
         job: 'check',
         model: 'dev-forced',
-        pupil_id: pupilId,
         input: {
           segment_code: input.segment_code,
           try_number: input.try_number,
@@ -237,11 +237,9 @@ Deno.serve(async (req) => {
           reason_mode: input.reason_mode,
           force: input.force,
         },
-        output: forced,
-        ok: true,
-        latency_ms: 0,
       });
-      if (log.error) console.error(JSON.stringify({ outcome: 'log_failed', pupil_id: pupilId }));
+      if (!reserved.ok) return reply(200, { fallback: true, reason: reserved.reason }, reserved.reason, started, pupilId);
+      await finishAiCall(admin, { callId: reserved.id, model: 'dev-forced', output: forced, ok: true, ms: 0, job: 'check', pupilId });
       const result = combineCheck({ ai: forced, tapAnswer, tapReason });
       await keep(result, result.safeguarding ? await raiseSafeguarding() : null);
       return reply(200, { ok: true, result }, 'checked_forced', started, pupilId);
@@ -253,23 +251,13 @@ Deno.serve(async (req) => {
       return reply(200, { ok: true, result }, 'tap_only', started, pupilId);
     }
 
-    // Rule 13: count today's calls before asking.
-    const since = startOfUtcDay(new Date()).toISOString();
-    const [mine, all, settings] = await Promise.all([
-      admin.from('ai_calls').select('id', { count: 'exact', head: true }).eq('pupil_id', pupilId).gte('created_at', since),
-      admin.from('ai_calls').select('id', { count: 'exact', head: true }).gte('created_at', since),
-      admin.from('app_settings').select('global_daily_ai_cap').maybeSingle(),
-    ]);
-    if (mine.error || all.error || settings.error) throw new Error('cap lookup failed');
-    const globalCap = settings.data?.global_daily_ai_cap ?? 0;
-
     // Rule 2: the question, the references, the misconception list and the pupil's two texts only.
     const userMessage = buildCheckUserMessage(item, segment, input.answer_text, input.reason_text);
     const loggedInput = JSON.parse(userMessage) as Record<string, unknown>;
 
     // S25: one shared AI wrapper (callAi): one retry with a reminder of the shape, 20 seconds
     // across both tries, no retry on an API error, every attempt logged in ai_calls (rule 9).
-    let capHit: string | null = null;
+    // S26: callAi reserves each try in the database first (rule 13).
     const job = await callAi<CheckResult>({
       admin,
       job: 'check',
@@ -298,15 +286,10 @@ Deno.serve(async (req) => {
         if (codes.dropped.length > 0) console.log(JSON.stringify({ outcome: 'codes_dropped', pupil_id: pupilId, codes: codes.dropped }));
         return { output: { ...out, misconceptionCodes: codes.kept }, logged: { dropped_codes: codes.dropped } };
       },
-      // Rule 13: the caps are checked before each try.
-      beforeTry: (i) => {
-        const cap = capCheck({ pupilToday: (mine.count ?? 0) + i, globalToday: (all.count ?? 0) + i, globalCap });
-        if (cap !== 'ok') capHit = cap;
-        return cap === 'ok';
-      },
     });
     if ('fallback' in job) {
-      return reply(200, { fallback: true, reason: job.reason }, capHit ?? `ai_${job.reason}`, started, pupilId);
+      const outcome = job.reason === 'daily_cap' || job.reason === 'global_cap' ? job.reason : `ai_${job.reason}`;
+      return reply(200, { fallback: true, reason: job.reason }, outcome, started, pupilId);
     }
     const ai = job.output;
 

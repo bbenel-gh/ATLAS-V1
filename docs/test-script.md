@@ -315,3 +315,12 @@ Run on Phone A with the dev build, in a part you have not finished.
 4. Airplane mode on, type, check. Pass: within 22 seconds the tap options; you carry on.
 5. Admin: in `ai_calls`, each real check has a row per try with `ok`, `latency_ms` and `try` in the input, and no name anywhere.
 
+## B7 daily cap (S26)
+
+Run on Phone B with the dev build, signed in as TEST-P2, in a part you have not finished.
+
+1. On the computer: `npm run test:cap -- --hold`. It says TEST-P2 is at the cap.
+2. On Phone B, type an answer and a reason, check. Pass: "Let's use the choices for now." with the tap options; no error, no red, you carry on.
+3. Pick the options and finish the try. Pass: the outcome shows as for any fallback.
+4. On the computer: `npm run test:cap -- --clear`. Then type and check again. Pass: the read-back as before.
+5. Admin: `ai_usage_daily` for today shows a `cap_reached` row and `pupils_at_cap` at least 1, and no pupil text.

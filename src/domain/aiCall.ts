@@ -11,7 +11,10 @@
  * - 20 seconds across both tries; out of time: reason 'timeout'.
  * - An API error (429, 5xx, any HTTP error) or no network: reason
  *   'api_error' at once, never a retry storm.
- * - A cap reached before a try (rule 13): reason 'cap', with no call.
+ * - Before each try a row is reserved in ai_calls (rule 13, S26, D-64). A
+ *   refused reservation gives reason 'daily_cap' (this pupil's 120) or
+ *   'global_cap' (the admin's cap), with no call. A reservation that fails is
+ *   refused too ('api_error'): never a model call that was not counted.
  * - Every attempt is returned for the ai_calls log (rule 9). The caller
  *   never logs the key or a name.
  */
@@ -29,9 +32,14 @@ export type RawReply =
   | { kind: 'timeout'; model: string }
   | { kind: 'error'; model: string };
 
-export type AttemptLog = { try: number; model: string; ok: boolean; ms: number; logged: Record<string, unknown> };
+/** callId: the ai_calls row reserved for this try (S26), when the job reserves. */
+export type AttemptLog = { try: number; model: string; ok: boolean; ms: number; logged: Record<string, unknown>; callId?: number };
 
-export type FallbackReason = 'bad_output' | 'timeout' | 'api_error' | 'cap';
+export type CapReason = 'daily_cap' | 'global_cap';
+export type FallbackReason = 'bad_output' | 'timeout' | 'api_error' | CapReason;
+
+/** What reserve_ai_call answered: a counted row for this try, or a cap. */
+export type Reservation = { ok: true; id: number } | { ok: false; reason: CapReason };
 
 export type JobResult<T> =
   | { ok: true; output: T; model: string; attempts: AttemptLog[] }
@@ -45,8 +53,8 @@ export type AiJob<T> = {
   parse: (text: string) => T | null;
   /** Optional clean-up of a parsed output, with anything worth logging (dropped codes). */
   clean?: (output: T) => { output: T; logged?: Record<string, unknown> };
-  /** Rule 13: false when a cap is reached before try i (0 or 1). */
-  beforeTry?: (i: number) => boolean;
+  /** Rule 13 (S26): reserve a counted row before try i (0 or 1). A throw refuses the try. */
+  reserve?: (i: number) => Promise<Reservation>;
   budgetMs?: number;
   now?: () => number;
 };
@@ -61,9 +69,24 @@ export async function runAiJob<T>(job: AiJob<T>): Promise<JobResult<T>> {
   const fallback = (reason: FallbackReason): JobResult<T> => ({ fallback: true, reason, attempts });
 
   for (let i = 0; i < MAX_TRIES; i++) {
-    if (job.beforeTry && !job.beforeTry(i)) return fallback('cap');
+    if (budget - (now() - start) <= 0) return fallback('timeout');
+    let callId: number | undefined;
+    if (job.reserve) {
+      let r: Reservation;
+      try {
+        r = await job.reserve(i);
+      } catch {
+        return fallback('api_error');
+      }
+      if (!r.ok) return fallback(r.reason);
+      callId = r.id;
+      if (budget - (now() - start) <= 0) {
+        // Reserved but no time left to ask: the row is still closed in the log.
+        attempts.push({ try: i + 1, model: 'none', ok: false, ms: 0, logged: { error: 'timeout' }, callId });
+        return fallback('timeout');
+      }
+    }
     const remaining = budget - (now() - start);
-    if (remaining <= 0) return fallback('timeout');
 
     const message = i === 0 ? job.userMessage : `${job.userMessage}\n\n${RETRY_REMINDER}`;
     const t0 = now();
@@ -74,7 +97,7 @@ export async function runAiJob<T>(job: AiJob<T>): Promise<JobResult<T>> {
       reply = { kind: 'error', model: 'unknown' };
     }
     const ms = now() - t0;
-    const log = (ok: boolean, logged: Record<string, unknown>) => attempts.push({ try: i + 1, model: reply.model, ok, ms, logged });
+    const log = (ok: boolean, logged: Record<string, unknown>) => attempts.push({ try: i + 1, model: reply.model, ok, ms, logged, ...(callId === undefined ? {} : { callId }) });
 
     if (reply.kind === 'timeout') {
       log(false, { error: 'timeout' });

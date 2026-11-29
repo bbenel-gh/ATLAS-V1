@@ -1341,7 +1341,17 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      ai_usage_daily: {
+        Row: {
+          avg_latency_ms: number | null
+          calls: number | null
+          day: string | null
+          failures: number | null
+          job: string | null
+          pupils_at_cap: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       can_answer_exam_item: {
@@ -1359,6 +1369,16 @@ export type Database = {
       current_pupil_id: { Args: never; Returns: string }
       current_pupil_school_id: { Args: never; Returns: string }
       current_staff_id: { Args: never; Returns: string }
+      finish_ai_call: {
+        Args: {
+          p_call_id: number
+          p_latency_ms: number
+          p_model: string
+          p_ok: boolean
+          p_output: Json
+        }
+        Returns: boolean
+      }
       get_exam_items: {
         Args: { p_attempt_id: string }
         Returns: {
@@ -1403,6 +1423,16 @@ export type Database = {
           user_id: string
         }[]
       }
+      reserve_ai_call: {
+        Args: {
+          p_input: Json
+          p_job: Database["public"]["Enums"]["ai_job"]
+          p_model: string
+          p_pupil_cap: number
+          p_pupil_id: string
+        }
+        Returns: Json
+      }
       set_pupil_pin: {
         Args: { p_pin: string; p_pupil_id: string }
         Returns: boolean
@@ -1421,7 +1451,12 @@ export type Database = {
       }
     }
     Enums: {
-      ai_job: "overview" | "check" | "mark_theory" | "read_handwriting"
+      ai_job:
+        | "overview"
+        | "check"
+        | "mark_theory"
+        | "read_handwriting"
+        | "cap_reached"
       ai_verdict: "yes" | "no" | "unsure"
       consent_method: "paper" | "in_app"
       exam_attempt_status: "in_progress" | "submitted" | "marked"
@@ -1562,7 +1597,13 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      ai_job: ["overview", "check", "mark_theory", "read_handwriting"],
+      ai_job: [
+        "overview",
+        "check",
+        "mark_theory",
+        "read_handwriting",
+        "cap_reached",
+      ],
       ai_verdict: ["yes", "no", "unsure"],
       consent_method: ["paper", "in_app"],
       exam_attempt_status: ["in_progress", "submitted", "marked"],

@@ -1,8 +1,12 @@
 # ATLAS V1 status
 
-Last updated: 28 November 2026, team with Bright (S25). Sprint mode is on (D-30).
+Last updated: 29 November 2026, team with Bright (S26). Sprint mode is on (D-30).
 
 ## Current session
+
+S26, daily AI cap (B7), on `feat/S26-ai-cap` (cut from the S25 head `fd23b24`, worktree `../ATLAS-V1-S26`). D-64. Tests first (`a9b5c72`). Every AI try is reserved in the database before the call: `reserve_ai_call` (one advisory lock, counts today's UTC calls, inserts the try's row or a `cap_reached` row) and `finish_ai_call`, service role only; refusals are `daily_cap` (120 per pupil) or `global_cap`. App: "Let's use the choices for now." with the same tap options. Admin view `ai_usage_daily` (no pupil text, admin only). Migrations `20261129090000` and `20261129090100` on atlas-dev, ai-check and ai-overview deployed (Bright's OK in chat). Proven: `npm run test:cap` 19 of 19 twice (call 120 answered, 121 refused, two at once give exactly one, global cap refuses, rows cleaned up); `test:rls` 216 of 216; `try:check`, `test:overview`, `try:force` pass; typecheck, lint, test (1321) pass; `aiCall.ts` 100%. Not proven: Phone B at the cap (`docs/test-script.md` "B7 daily cap"), and the Anthropic Console spend limit (Bright, `docs/install.md`).
+
+## Earlier
 
 S25, shared AI wrapper (B7), on `feat/S25-ai-wrapper` (cut from `feat/S24-path-checklist` at `4111469`, worktree `../ATLAS-V1-S25`). D-63. `runAiJob` (`src/domain/aiCall.ts`, all 12 runbook failure cases tested) run by `_shared/callAi.ts` in ai-check and ai-overview; app calls through `src/data/aiClient.ts` with a 22-second limit. Deployed to atlas-dev. Proven: typecheck, lint, 1310 tests, the AI scripts on atlas-dev. Not proven: force panel fallback and timeout on a phone. `test:rls` 202 of 202 after re-seeding on 29 Nov. S20 to S25 wait for Bright's merge into `main` (one pull request from this branch). Also open: BUG-1 keyboard, third fix D-62 on `fix/keyboard-covers-field` (merged into S24 and S25), waiting for an iPhone and an Android check with the dev keyboard line.
 

@@ -14,6 +14,8 @@ export const WHY_COPY = {
   check: 'Check my thinking',
   reading: 'Reading your answer',
   fallback: 'I could not check that just now. Pick the one closest to what you meant.',
+  /** S26: the daily AI cap is reached (rule 13). Calm, no blame, the same choices. */
+  capFallback: "Let's use the choices for now.",
   readBack: (readBack: string) => `Here's what I understood: ${readBack} Is that right?`,
   /** After the one edit the second result is accepted, so there is no question. */
   readBackAccepted: (readBack: string) => `Here's what I understood: ${readBack}`,

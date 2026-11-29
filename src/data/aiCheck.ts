@@ -1,5 +1,5 @@
 import { AI_CLIENT_WAIT_MS, withDeadline } from '@/domain/aiCall';
-import { checkReplySchema, type CheckResult } from '@/domain/aiSchemas';
+import { checkReplySchema, isCapReason, type CheckResult } from '@/domain/aiSchemas';
 import type { PhoneMode } from '@/domain/check';
 import type { ForceKind } from '@/domain/forceKinds';
 
@@ -16,7 +16,8 @@ import { supabase } from './supabase';
  * parsed with zod (rule 3). After 22 seconds (S25: the server gives up after
  * 20), with no network, on { fallback: true } or on any reply of the wrong
  * shape, the answer is { fallback: true } and the screen offers tap options
- * (rule 5). Never throws.
+ * (rule 5). Never throws. A daily cap (S26, rule 13) is a fallback too, marked
+ * capped so the screen says "Let's use the choices for now." instead.
  *
  * Dev builds only (S24, D-59): a forced kind skips the AI. Fallback answers at
  * once, timeout after the real wait; the others ask ai-check to build the
@@ -35,7 +36,7 @@ export type CheckRequest = {
   reasonMode: PhoneMode;
 };
 
-export type CheckOutcome = { ok: true; result: CheckResult } | { fallback: true };
+export type CheckOutcome = { ok: true; result: CheckResult } | { fallback: true; capped?: true };
 
 const FALLBACK: CheckOutcome = { fallback: true };
 
@@ -83,6 +84,7 @@ async function send(req: CheckRequest, started: number, force?: ForceKind): Prom
   if (reply.kind === 'offline') return FALLBACK;
   const parsed = checkReplySchema.safeParse(reply.body);
   if (parsed.success && 'ok' in parsed.data) return { ok: true, result: parsed.data.result };
+  if (parsed.success && 'fallback' in parsed.data && isCapReason(parsed.data.reason)) return { fallback: true, capped: true };
   if (!parsed.success || 'error' in parsed.data) {
     // Never the pupil's words: only that the check could not be used.
     console.warn('ai-check gave no usable result', reply.status);

@@ -28,7 +28,6 @@ import { createClient } from '@supabase/supabase-js';
 import { callAi } from '../_shared/callAi.ts';
 import {
   buildOverviewUserMessage,
-  capCheck,
   isSkipped,
   mergeProfile,
   OVERVIEW_MODEL,
@@ -38,7 +37,6 @@ import {
   type OverviewReply,
   parseOverviewOutput,
   type SegmentRef,
-  startOfUtcDay,
   titlesToCodes,
 } from '../../../src/domain/overview.ts';
 import { pickProvider } from '../../../src/domain/aiProvider.ts';
@@ -144,22 +142,12 @@ Deno.serve(async (req) => {
     if (segments.error) throw new Error('segment lookup failed');
     const segs: SegmentRef[] = segments.data;
 
-    // Rule 13: count today's calls before asking.
-    const since = startOfUtcDay(new Date()).toISOString();
-    const [mine, all, settings] = await Promise.all([
-      admin.from('ai_calls').select('id', { count: 'exact', head: true }).eq('pupil_id', pupilId).gte('created_at', since),
-      admin.from('ai_calls').select('id', { count: 'exact', head: true }).gte('created_at', since),
-      admin.from('app_settings').select('global_daily_ai_cap').maybeSingle(),
-    ]);
-    if (mine.error || all.error || settings.error) throw new Error('cap lookup failed');
-    const globalCap = settings.data?.global_daily_ai_cap ?? 0;
-
     // Rule 2: only the segment titles and the pupil's own words.
     const userMessage = buildOverviewUserMessage(segs, input.summary_text, input.confusing_text);
     const loggedInput = JSON.parse(userMessage) as Record<string, unknown>;
 
     // S25: the shared AI wrapper (callAi). Every attempt is logged in ai_calls (rule 9).
-    let capHit: string | null = null;
+    // S26: callAi reserves each try in the database first (rule 13).
     const job = await callAi<OverviewOutput>({
       admin,
       job: 'overview',
@@ -174,16 +162,11 @@ Deno.serve(async (req) => {
       effort: 'low',
       maxTokens: 2000,
       parse: parseOverviewOutput,
-      // Rule 13: the caps are checked before each try.
-      beforeTry: (i) => {
-        const cap = capCheck({ pupilToday: (mine.count ?? 0) + i, globalToday: (all.count ?? 0) + i, globalCap });
-        if (cap !== 'ok') capHit = cap;
-        return cap === 'ok';
-      },
     });
     if ('fallback' in job) {
       // A cap is final for today; any other failure may be sent again later.
-      return reply(200, { fallback: true, retry: job.reason !== 'cap' }, capHit ?? `ai_${job.reason}`, started, pupilId);
+      const capped = job.reason === 'daily_cap' || job.reason === 'global_cap';
+      return reply(200, { fallback: true, retry: !capped }, capped ? job.reason : `ai_${job.reason}`, started, pupilId);
     }
     const output = job.output;
     const answeredBy = job.model;

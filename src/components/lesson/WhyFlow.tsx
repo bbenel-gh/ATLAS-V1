@@ -89,7 +89,11 @@ export function WhyFlow({
     }, force).then((outcome) => {
       if (!live) return;
       // A fresh attempt id, so a late AI result can never overrule the pupil's taps (D-56).
-      send('ok' in outcome ? { type: 'checked', result: outcome.result } : { type: 'fallback', attemptId: randomUUID() });
+      send(
+        'ok' in outcome
+          ? { type: 'checked', result: outcome.result }
+          : { type: 'fallback', attemptId: randomUUID(), capped: outcome.capped === true },
+      );
     });
     return () => {
       live = false;
@@ -191,7 +195,7 @@ export function WhyFlow({
 
       {s.step === 'pick' ? (
         <Animated.View entering={fade} style={styles.stack}>
-          <Body accessibilityLiveRegion="polite">{s.ask.why === 'fallback' ? WHY_COPY.fallback : WHY_COPY.tieBreak}</Body>
+          <Body accessibilityLiveRegion="polite">{s.ask.why === 'fallback' ? (s.capped ? WHY_COPY.capFallback : WHY_COPY.fallback) : WHY_COPY.tieBreak}</Body>
           {s.ask.answer ? (
             <View accessibilityRole="radiogroup" style={styles.options}>
               <Label>{WHY_COPY.yourAnswer}</Label>
