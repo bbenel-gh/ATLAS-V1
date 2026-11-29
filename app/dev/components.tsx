@@ -13,6 +13,7 @@ import { TextField } from '@/components/common/TextField';
 import { board, colors, fonts, spacing } from '@/components/common/theme';
 import { useReducedMotion } from '@/components/common/useReducedMotion';
 import { FAKE_PREREQ, useDevFlags } from '@/data/devFlags';
+import { devMakeRecheckDue } from '@/data/recheck';
 import { clearTopicMedia } from '@/data/videoCache';
 import { checkSupabaseHealth, type HealthResult } from '@/data/health';
 
@@ -47,6 +48,9 @@ function DevComponents() {
         <FakePrerequisiteSwitch />
       </Section>
 
+      <Section title="Re-check (S33)">
+        <RecheckDue />
+      </Section>
       <Section title="Board video test (S16)">
         <BoardVideoTest />
       </Section>
@@ -100,6 +104,26 @@ function DevComponents() {
         </View>
       </Section>
     </Screen>
+  );
+}
+
+/**
+ * Runbook S33 item 6: the signed-in test pupil's mastered topics get their
+ * re-check due now (atlas-dev only, through dev-recheck). Reopen the app.
+ */
+function RecheckDue() {
+  const [state, setState] = useState<'idle' | 'working' | 'done' | 'refused'>('idle');
+  const run = async () => {
+    setState('working');
+    setState((await devMakeRecheckDue()) ? 'done' : 'refused');
+  };
+  return (
+    <View style={styles.stack}>
+      <PillButton variant="secondary" label="Make re-check due now" onPress={() => void run()} />
+      {state === 'working' ? <LoadingCalm /> : null}
+      {state === 'done' ? <Body>Done. Close and reopen the app, or go to Home.</Body> : null}
+      {state === 'refused' ? <Body>Not changed. Sign in as a test pupil with mastery, on atlas-dev.</Body> : null}
+    </View>
   );
 }
 

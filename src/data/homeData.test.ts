@@ -62,7 +62,7 @@ describe('toHomeInput', () => {
   it('S33: a due re-check fills the slot, first in Recommended', () => {
     const base = { name: 'Ama', topics: [materials], classTopics: [], segmentStatus: [], mastery: [] };
     const input = toHomeInput({ ...base, recheckDue: [{ topic_code: 'B7-MATERIALS', title: 'X', due_at: '2026-12-12T00:00:00Z' }] });
-    expect(input.recheckDue).toEqual({ topicCode: 'B7-MATERIALS' });
+    expect(input.recheckDue).toEqual({ topicCode: 'B7-MATERIALS', dueAt: '2026-12-12T00:00:00Z' });
     expect(buildHome(input).recommended[0]).toMatchObject({ kind: 'recheck', topicCode: 'B7-MATERIALS' });
     expect(toHomeInput(base).recheckDue).toBeNull();
     expect(toHomeInput({ ...base, recheckDue: [] }).recheckDue).toBeNull();

@@ -33,6 +33,8 @@ export type QueuedCheck = {
   answerMode: PhoneMode;
   reasonText: string;
   reasonMode: PhoneMode;
+  /** S33 (D-71): the question is a re-check item. */
+  recheck?: boolean;
   createdAt: string;
   sends: number;
   notBefore: string | null;
@@ -101,6 +103,7 @@ async function sendOne(item: QueuedCheck): Promise<CheckSendOutcome> {
       reason_mode: item.reasonMode,
       attempt_id: item.attemptId,
       record_only: true,
+      ...(item.recheck ? { recheck: true } : {}),
     });
     return interpretRecordReply(reply);
   } catch {

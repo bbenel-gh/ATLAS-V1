@@ -21,6 +21,8 @@ export type MasteryRow = {
   missed_segment_ids: string[] | null;
   topics: { code: string } | null;
 };
+/** S33: a row of recheck_due(). */
+export type RecheckDueRow = { topic_code: string; title: string; due_at: string };
 /** S31: a row of exam_revision_segments(). */
 export type ExamWeakRow = { topic_code: string; segment_code: string };
 
@@ -31,6 +33,7 @@ export function toHomeInput(rows: {
   segmentStatus: SegmentStatusRow[];
   mastery: MasteryRow[];
   examWeak?: ExamWeakRow[];
+  recheckDue?: RecheckDueRow[];
 }): HomeInput {
   const topics: HomeTopic[] = [...rows.topics]
     .sort((a, b) => a.subject.localeCompare(b.subject) || a.class_level.localeCompare(b.class_level) || a.title.localeCompare(b.title))
@@ -52,7 +55,9 @@ export function toHomeInput(rows: {
       ? [{ topicCode: m.topics.code, status: m.status, recheckResult: m.recheck_result, missedSegmentIds: m.missed_segment_ids ?? [] }]
       : [],
   );
-  // recheckDue: S33 fills this slot in.
+  // S33 (D-71): the first due re-check, by the server's clock (recheck_due).
+  const due = rows.recheckDue?.[0];
+  const recheckDue = due ? { topicCode: due.topic_code, dueAt: due.due_at } : null;
   const examWeak = (rows.examWeak ?? []).map((w) => ({ topicCode: w.topic_code, segmentCode: w.segment_code }));
-  return { name: rows.name, topics, classTopicCodes, segmentStatus, mastery, recheckDue: null, examWeak };
+  return { name: rows.name, topics, classTopicCodes, segmentStatus, mastery, recheckDue, examWeak };
 }

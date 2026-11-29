@@ -6,6 +6,8 @@ import { interpretLessonReply, lessonQueueNext, type LessonSendOutcome } from '@
 
 import { getEnv } from './env';
 import { signedInUserId, withTimeout } from './pupilAuth';
+import type { SaveRecheckInput } from '@/domain/recheck';
+
 import type { FlagRequest, QueuedAttempt } from './segmentEngine';
 import { supabase } from './supabase';
 
@@ -24,14 +26,20 @@ import { supabase } from './supabase';
 export type LessonJob =
   | { kind: 'attempt'; segmentCode: string; attempt: QueuedAttempt; serverErrors: number }
   | { kind: 'round'; segmentCode: string; round: number; serverErrors: number }
-  | { kind: 'flag'; segmentCode: string; flag: FlagRequest; serverErrors: number };
+  | { kind: 'flag'; segmentCode: string; flag: FlagRequest; serverErrors: number }
+  /** S33 (D-71): one re-check answer for save-recheck; segmentCode is the item's part. */
+  | { kind: 'recheck'; segmentCode: string; answer: QueuedRecheckAnswer; serverErrors: number };
 
 export type NewLessonJob =
   | { kind: 'attempt'; segmentCode: string; attempt: QueuedAttempt }
   | { kind: 'round'; segmentCode: string; round: number }
-  | { kind: 'flag'; segmentCode: string; flag: FlagRequest };
+  | { kind: 'flag'; segmentCode: string; flag: FlagRequest }
+  | { kind: 'recheck'; segmentCode: string; answer: QueuedRecheckAnswer };
 
 /** save-attempt may wait on nothing slow, but a weak signal can be slow. The pupil is not waiting. */
+/** What save-recheck takes, without the pupil id (added when sent). */
+export type QueuedRecheckAnswer = Omit<SaveRecheckInput, 'pupil_id'>;
+
 const SEND_TIMEOUT_MS = 30_000;
 const RETRY_MS = 15_000;
 
@@ -105,6 +113,7 @@ async function sendOne(job: LessonJob): Promise<LessonSendOutcome> {
     const pupilId = pupil.data.id;
 
     if (job.kind === 'attempt') return await post('save-attempt', token, { ...job.attempt, pupil_id: pupilId });
+    if (job.kind === 'recheck') return await post('save-recheck', token, { ...job.answer, pupil_id: pupilId });
     if (job.kind === 'flag') {
       return await post('raise-flag', token, {
         pupil_id: pupilId,

@@ -21,6 +21,9 @@
  *
  * This function does not save the attempt: save-attempt does (S20). With an
  * attempt_id it keeps its result in check_results for save-attempt (D-54).
+ *
+ * S33 (D-71): with recheck: true the question is a re-check item, judged the
+ * same way; its result is kept for save-recheck.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
@@ -136,11 +139,19 @@ Deno.serve(async (req) => {
     if (consent.data.length === 0) return reply(403, { error: 'forbidden' }, 'no_consent', started, pupilId);
 
     // Everything about the question comes from the database, never from the phone.
-    const row = await admin
-      .from('check_items')
-      .select('id, segment_id, try_number, question, accepted_answers, tap_options, reason_options, reference_reasoning, tap_only')
-      .eq('id', input.question_id)
-      .maybeSingle();
+    // S33 (D-71): a re-check item comes from recheck_items; it is always try 1 and never tap-only.
+    const row = input.recheck
+      ? await admin
+          .from('recheck_items')
+          .select('id, segment_id, question, accepted_answers, tap_options, reason_options, reference_reasoning')
+          .eq('id', input.question_id)
+          .maybeSingle()
+          .then((r) => ({ ...r, data: r.data ? { ...r.data, try_number: 1, tap_only: false } : null }))
+      : await admin
+          .from('check_items')
+          .select('id, segment_id, try_number, question, accepted_answers, tap_options, reason_options, reference_reasoning, tap_only')
+          .eq('id', input.question_id)
+          .maybeSingle();
     if (row.error) throw new Error('check item lookup failed');
     if (row.data && tapOnlyRefuses(row.data.tap_only, input.answer_mode, input.reason_mode)) {
       // S27 (D-65): a tap-only question is never typed, so nothing goes to the AI.
@@ -203,7 +214,7 @@ Deno.serve(async (req) => {
       const kept = await admin.from('check_results').insert({
         attempt_id: input.attempt_id,
         pupil_id: pupilId,
-        check_item_id: checkItemId,
+        ...(input.recheck ? { recheck_item_id: checkItemId } : { check_item_id: checkItemId }),
         answer_text: input.answer_text,
         answer_mode: input.answer_mode,
         reason_text: input.reason_text,
@@ -222,7 +233,9 @@ Deno.serve(async (req) => {
           pupil_id: pupilId,
           kind: 'safeguarding',
           segment_id: seg.data.id,
-          note: `Check answer, segment ${input.segment_code}, try ${input.try_number}, question ${input.question_id}`,
+          note: input.recheck
+            ? `Re-check answer, segment ${input.segment_code}, question ${input.question_id}`
+            : `Check answer, segment ${input.segment_code}, try ${input.try_number}, question ${input.question_id}`,
         })
         .select('id')
         .single();

@@ -20,6 +20,8 @@ Amended 27 November 2026 by Bright with the team (D-49, S17): `profiles` gained 
 
 Amended 29 November 2026 by Bright with the team (D-69, S31): `exam_items` gained the segment each question tests (for "Watch part 1B again" and Recommended); `exam_item_keys.suggested_answer` holds a good answer for theory items too; `exam_attempts` gained `repeat_paper` and `item_order` (a third sitting reuses Paper A in a new question order).
 
+Amended 29 November 2026 by Bright with the team (D-71, S33): `recheck_items` gained reason options and the sound reasoning, and pupils read re-check items only through `get_recheck_items` (no answer key). Added `recheck_answers`. `check_results` can hold a re-check item instead of a check item.
+
 | Table | Holds |
 | --- | --- |
 | `schools` | School name, district, region, added by (admin), date added. Managed by admins only |
@@ -41,7 +43,8 @@ Amended 29 November 2026 by Bright with the team (D-69, S31): `exam_items` gaine
 | `exam_papers` | Topic, label (A or B), duration in minutes |
 | `exam_items` | Paper, kind (objective or theory), question, options, marks, segment. No answers |
 | `exam_item_keys` | Exam item, correct option (objective), scheme points (theory), suggested answer. Admin and service role only |
-| `recheck_items` | Topic, segment, order, question, accepted answers, tap options |
+| `recheck_items` | Topic, segment, order, question, accepted answers, tap options, reason options, reference reasoning. Staff read; pupils use `get_recheck_items` (tap options with one correct flag each, no accepted answers) (D-71) |
+| `recheck_answers` | One re-check answer: pupil, mastery row and its re-check due date (the sitting), item, segment, answer, reason, modes, sure, time taken, verdicts, misconception codes, read-back, taps. The first answer to an item stands. Written only by save-recheck (D-71) |
 | `overview_responses` | Pupil, topic, "tell a friend" text, "confusing" text, skipped, AI result, date |
 | `exam_attempts` | Pupil, paper, start and submit times, score, status, repeat paper and question order |
 | `exam_answers` | Attempt, item, answer, marks awarded, borderline, AI notes |

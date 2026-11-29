@@ -390,3 +390,16 @@ Phone A with the dev build. Every paper here is made on the computer with `npm r
 4. Reduced motion: Android Settings, Accessibility, "Remove animations" on. Run step 1 again (it makes a new achievement). Pass: the tick is there at once, not drawn. Turn the setting off.
 5. Not yet (TEST-P2). On the computer: `npm run mastery:dev -- --pupil p2 --percent 85 --moved-on 1E`. It prints "Mastery: not yet". Sign in as TEST-P2, open "Your exam results". Pass: the results as in S31, no celebration, and the word "failed" nowhere. Home: no "Mastered" on the card, and 1E waits under "Recommended for you".
 6. Approval (TEST-P1). On the computer: `npm run mastery:dev -- --pupil p1 --percent 70 --provisional`. Open the results as TEST-P1. Pass: "Some answers are being checked by a teacher." and no celebration. On the computer, run the `npm run mark:approve` line it printed with `--marks 4`. It prints "Mastery reached on this paper". Open the results again ("Check again" or reopen). Pass: the score is final and the celebration opens once.
+
+## B9 re-check (S33, the B9 gate)
+
+Phone A with the dev build. Content imported with re-check reasons (`npm run content:import`). Afterwards: `npm run mastery:dev -- --pupil p1 --clear`, the same for p2, then `npm run seed:dev`.
+
+1. Mastery first (TEST-P1). On the computer: `npm run mastery:dev -- --pupil p1 --percent 85`. Sign in as TEST-P1; the celebration may show, then Home.
+2. Dev tools (Home, "Dev tools"), "Re-check (S33)", tap "Make re-check due now". Pass: "Done." Close the app fully and reopen it, sign in with the PIN. Pass: before Home, "Quick check on Materials. 3 questions. It takes about 2 minutes." with "Start" and "Later today".
+3. Tap "Later today". Pass: Home, with "Check in" as the first card under "Recommended for you". Go to another screen and back to Home. Pass: Home stays (no re-check for 4 hours).
+4. Tap the "Check in" card, then "Start". Pass: "Question 1 of 3", the question, typing first with "Choose an answer instead", then "How sure are you?", "Why do you think so?", the check, and "Here's what I understood: ..." with only "Next" (no "Not quite").
+5. Answer items 1 and 2 well and item 3 badly. Pass: "Your learning has stayed with you. Well done for coming back to it." and "Back to my lessons". No score anywhere. Home: no "Check in" card, the Materials card still says "Mastered".
+6. Miss (TEST-P2). On the computer: `npm run mastery:dev -- --pupil p2 --percent 85`. Sign in as TEST-P2, "Make re-check due now", reopen. Answer items 1 and 2 badly. Pass: "Let's look at a few parts again." and "Back to my lessons", no score, no "failed". Home: no "Mastered" on the card, and the parts of items 1 and 2 wait under "Recommended for you".
+7. Offline (rule 5): repeat step 6 setup for TEST-P1, then turn on airplane mode before "Start". Pass: the questions still show and take taps after the check gives up, and the end line shows. Turn airplane mode off and wait 15 seconds. On the computer: `npx supabase db query --linked --read-only "select status, recheck_result from mastery m join topics t on t.id = m.topic_id where t.code = 'B7-MATERIALS';"` shows the result.
+8. Preview build check (on the computer): `npm run check:stripped`. Pass: every marker, `atlas-dev-recheck-due` included, is in the dev bundle and absent from the release bundle.

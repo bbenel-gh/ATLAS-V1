@@ -44,7 +44,8 @@
     "try:results": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryResults.ts",
     "exam:print": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/printPaper.ts",
     "try:mastery": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryMastery.ts",
-    "mastery:dev": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/masteryDev.ts"
+    "mastery:dev": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/masteryDev.ts",
+    "try:recheck": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryRecheck.ts"
   },
   "dependencies": {
     "@expo-google-fonts/caveat": "^0.4.2",

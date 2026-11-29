@@ -164,7 +164,7 @@ const ALL_TABLES = [
   'schools', 'staff', 'classes', 'pupils', 'consents', 'app_settings', 'profiles', 'topics', 'segments',
   'video_versions', 'check_items', 'worked_examples', 'exam_papers', 'exam_items', 'exam_item_keys',
   'recheck_items', 'overview_responses', 'attempts', 'segment_status', 'flags', 'exam_attempts',
-  'exam_answers', 'mastery', 'ai_calls', 'signin_rate', 'class_topics', 'check_results',
+  'exam_answers', 'mastery', 'ai_calls', 'signin_rate', 'class_topics', 'check_results', 'recheck_answers',
 ] as const;
 
 /**
@@ -343,6 +343,11 @@ async function anonChecks() {
   check('anon cannot call get_exam_items', items.error !== null || (items.data ?? []).length === 0);
   const review = await anon.rpc('get_exam_review', { p_attempt_id: r1.examAttempt });
   check('anon cannot call get_exam_review', review.error !== null || (review.data ?? []).length === 0);
+  // S33 (D-71): the re-check functions.
+  const due = await anon.rpc('recheck_due');
+  check('anon cannot call recheck_due', due.error !== null || (due.data ?? []).length === 0);
+  const rItems = await anon.rpc('get_recheck_items', { p_topic_code: 'B7-MATERIALS' });
+  check('anon cannot call get_recheck_items', rItems.error !== null || (rItems.data ?? []).length === 0);
 }
 
 async function pupilChecks(admin: SupabaseClient) {
@@ -393,6 +398,22 @@ async function pupilChecks(admin: SupabaseClient) {
   check("P1 gets no questions through P2's attempt", (otherItems.data ?? []).length === 0);
   const otherReview = await p1.rpc('get_exam_review', { p_attempt_id: r2.examAttempt });
   check("P1 gets no answer key through P2's attempt", (otherReview.data ?? []).length === 0);
+
+  // S33 (D-71): the re-check key is staff only; pupils get items only through get_recheck_items, with mastery.
+  const recheckRows = await p1.from('recheck_items').select('id, accepted_answers').limit(5);
+  check('P1 cannot read recheck_items (the re-check key)', (recheckRows.data ?? []).length === 0, recheckRows.error?.message);
+  const noMastery = await p1.rpc('get_recheck_items', { p_topic_code: 'B7-MATERIALS' });
+  check('P1 gets no re-check items without mastery in that topic', !noMastery.error && (noMastery.data ?? []).length === 0, noMastery.error?.message);
+  await insertRefused(p1, 'P1 cannot write a re-check answer directly', 'recheck_answers', {
+    id: '00000000-0000-4000-8000-00000000aa01', pupil_id: P1,
+  });
+  for (const fn of ['finish_recheck', 'dev_make_recheck_due', 'decide_mastery'] as const) {
+    const args = fn === 'finish_recheck'
+      ? { p_mastery_id: r1.mastery, p_due_at: new Date().toISOString(), p_passed: true, p_missed_segment_codes: [] }
+      : fn === 'dev_make_recheck_due' ? { p_pupil_id: P1 } : { p_attempt_id: r1.examAttempt };
+    const r = await p1.rpc(fn, args as never);
+    check(`P1 cannot run ${fn}`, r.error !== null, JSON.stringify(r.data));
+  }
 
   // Marks and progress: refused, then proven unchanged by the admin.
   await updateRefused(p1, 'P1 cannot set marks on their own exam answer', 'exam_answers', { marks_awarded: 5 }, 'id', r1.examAnswer);

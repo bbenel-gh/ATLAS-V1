@@ -469,3 +469,13 @@ import_map = "./functions/submit-exam/deno.json"
 [functions.ai-mark-theory]
 verify_jwt = false
 import_map = "./functions/ai-mark-theory/deno.json"
+
+# S33 (D-71): the function checks the pupil session token itself.
+[functions.save-recheck]
+verify_jwt = false
+import_map = "./functions/save-recheck/deno.json"
+
+# S33 (D-71): dev only; refused unless ATLAS_DEV_FORCE is true (atlas-dev).
+[functions.dev-recheck]
+verify_jwt = false
+import_map = "./functions/dev-recheck/deno.json"

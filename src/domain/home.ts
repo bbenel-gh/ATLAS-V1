@@ -32,8 +32,8 @@ export type HomeMastery = {
   missedSegmentIds: string[];
 };
 
-/** A re-check that is due now. S33 fills this in; until then it is always null. */
-export type RecheckDue = { topicCode: string };
+/** A re-check that is due now (S33, recheck_due by the server's clock). dueAt names the sitting. */
+export type RecheckDue = { topicCode: string; dueAt?: string };
 
 export type HomeInput = {
   name: string;
