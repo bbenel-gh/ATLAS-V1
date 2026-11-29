@@ -303,6 +303,25 @@ describe('shape rules', () => {
   });
 });
 
+describe('tapOnly (S27, D-65)', () => {
+  it('is optional: the draft has none and passes', () => {
+    expect(contentSchema.safeParse(valid()).success).toBe(true);
+  });
+
+  it('accepts true or false on a check question', () => {
+    const c = valid();
+    (seg(c, '1B').checkQuestions[0] as Record<string, unknown>).tapOnly = true;
+    (seg(c, '1B').checkQuestions[1] as Record<string, unknown>).tapOnly = false;
+    expect(errorPaths(c)).toEqual([]);
+  });
+
+  it('refuses anything that is not true or false', () => {
+    const c = valid();
+    (seg(c, '1B').checkQuestions[0] as Record<string, unknown>).tapOnly = 'yes';
+    expect(errorPaths(c)).toContain('segments[1].checkQuestions[0].tapOnly');
+  });
+});
+
 describe('formatContentIssues', () => {
   it('writes each error as a JSON path and a plain-English sentence', () => {
     const c = valid();

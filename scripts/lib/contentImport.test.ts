@@ -96,6 +96,22 @@ describe('buildRows: stable keys', () => {
     );
   });
 
+  it('S27: tap_only is false unless the question says tapOnly', () => {
+    const c = content();
+    (c.segments[1]!.checkQuestions[0] as Record<string, unknown>).tapOnly = true;
+    const built = buildRows(c);
+    expect(byTable(built, 'check_items').find((r) => r.key === 'check_items:B7-MATERIALS/1B/try1')!.values.tap_only).toBe(true);
+    expect(byTable(built, 'check_items').find((r) => r.key === 'check_items:B7-MATERIALS/1B/try2')!.values.tap_only).toBe(false);
+  });
+
+  it('S27: tap_only is written as a SQL boolean', () => {
+    const c = content();
+    (c.segments[1]!.checkQuestions[0] as Record<string, unknown>).tapOnly = true;
+    const sql = buildImportSql(planImport({ content: c, state: asState([]), hash: HASH, today: TODAY }));
+    expect(sql).toMatch(/true/);
+    expect(sql).not.toContain("'true'");
+  });
+
   it('stores reason options as {text, code} with a null code on the sound reason', () => {
     const c = content();
     const check = byTable(rows, 'check_items').find((r) => r.key === 'check_items:B7-MATERIALS/1A/try1')!;
