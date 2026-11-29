@@ -51,6 +51,14 @@ describe('toHomeInput', () => {
     expect(input.classTopicCodes).toEqual(['B7-MATERIALS', 'B7-LATER']);
   });
 
+  it('S31: maps the weak exam parts, and none when the rows are missing', () => {
+    const base = { name: 'Ama', topics: [materials], classTopics: [], segmentStatus: [], mastery: [] };
+    const input = toHomeInput({ ...base, examWeak: [{ topic_code: 'B7-MATERIALS', segment_code: '1B' }] });
+    expect(input.examWeak).toEqual([{ topicCode: 'B7-MATERIALS', segmentCode: '1B' }]);
+    expect(buildHome(input).recommended).toEqual([{ kind: 'reteach', topicCode: 'B7-MATERIALS', segmentCode: '1B', segmentTitle: 'B', reason: 'exam' }]);
+    expect(toHomeInput(base).examWeak).toEqual([]);
+  });
+
   it('treats missing lists from the database as empty', () => {
     const input = toHomeInput({
       name: 'Ama',
