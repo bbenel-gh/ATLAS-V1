@@ -1,4 +1,4 @@
-import { isMastered, MASTERY_THRESHOLD, masteryBlockers, recheckDueAt } from './mastery';
+import { celebrationKey, isMastered, MASTERY_THRESHOLD, masteryBlockers, recheckDueAt, shouldCelebrate } from './mastery';
 
 const part = (code: string, status: 'not_started' | 'in_progress' | 'complete' | 'moved_on') => ({ code, status });
 const allComplete = ['1A', '1B', '1C', '1D', '1E'].map((c) => part(c, 'complete'));
@@ -113,5 +113,46 @@ describe('recheckDueAt', () => {
 
   it('refuses an invalid date', () => {
     expect(() => recheckDueAt(new Date('nope'))).toThrow();
+  });
+});
+
+describe('shouldCelebrate (shown once after results, runbook S32 item 3)', () => {
+  const row = { status: 'achieved' as const, examAttemptId: 'att-1', achievedAt: '2026-12-09T10:15:00.000Z' };
+
+  it('celebrates the paper that reached mastery, once its results are final', () => {
+    expect(shouldCelebrate({ attemptId: 'att-1', resultsState: 'final', mastery: row, seenKeys: [] })).toBe(true);
+  });
+
+  it('not again once seen for that achievement', () => {
+    const seenKeys = [celebrationKey(row)];
+    expect(shouldCelebrate({ attemptId: 'att-1', resultsState: 'final', mastery: row, seenKeys })).toBe(false);
+  });
+
+  it('a new achievement (after revision, a later paper) celebrates again', () => {
+    const seenKeys = [celebrationKey(row)];
+    const again = { status: 'achieved' as const, examAttemptId: 'att-3', achievedAt: '2026-12-20T09:00:00.000Z' };
+    expect(shouldCelebrate({ attemptId: 'att-3', resultsState: 'final', mastery: again, seenKeys })).toBe(true);
+  });
+
+  it('not while the paper is still marking or provisional', () => {
+    expect(shouldCelebrate({ attemptId: 'att-1', resultsState: 'marking', mastery: row, seenKeys: [] })).toBe(false);
+    expect(shouldCelebrate({ attemptId: 'att-1', resultsState: 'provisional', mastery: row, seenKeys: [] })).toBe(false);
+  });
+
+  it("not on another paper's results (an older or later paper)", () => {
+    expect(shouldCelebrate({ attemptId: 'att-2', resultsState: 'final', mastery: row, seenKeys: [] })).toBe(false);
+  });
+
+  it('not without mastery, or in revision', () => {
+    expect(shouldCelebrate({ attemptId: 'att-1', resultsState: 'final', mastery: null, seenKeys: [] })).toBe(false);
+    expect(shouldCelebrate({ attemptId: 'att-1', resultsState: 'final', mastery: { ...row, status: 'revision' }, seenKeys: [] })).toBe(false);
+  });
+
+  it('not without an achieved date', () => {
+    expect(shouldCelebrate({ attemptId: 'att-1', resultsState: 'final', mastery: { ...row, achievedAt: null }, seenKeys: [] })).toBe(false);
+  });
+
+  it('the key names the paper and the time, so a repeat achievement differs', () => {
+    expect(celebrationKey(row)).toBe('att-1@2026-12-09T10:15:00.000Z');
   });
 });

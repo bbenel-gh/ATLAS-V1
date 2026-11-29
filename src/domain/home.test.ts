@@ -71,7 +71,7 @@ describe('buildHome: Recommended for you', () => {
   it('shows the topic the class teacher has set, with its progress', () => {
     const home = buildHome(input({ classTopicCodes: ['B7-MATERIALS'], segmentStatus: { 's-1a': 'complete' } }));
     expect(home.recommended).toEqual([
-      { kind: 'topic', topicCode: 'B7-MATERIALS', title: 'Diversity of Matter: Materials', parts: 5, done: 1 },
+      { kind: 'topic', topicCode: 'B7-MATERIALS', title: 'Diversity of Matter: Materials', parts: 5, done: 1, mastered: false },
     ]);
   });
 
@@ -197,8 +197,8 @@ describe('buildHome: Choose a topic', () => {
         name: 'Integrated Science',
         available: true,
         topics: [
-          { topicCode: 'B7-MATERIALS', title: 'Diversity of Matter: Materials', parts: 5, done: 0 },
-          { topicCode: 'B7-LIVING', title: 'Living things', parts: 2, done: 0 },
+          { topicCode: 'B7-MATERIALS', title: 'Diversity of Matter: Materials', parts: 5, done: 0, mastered: false },
+          { topicCode: 'B7-LIVING', title: 'Living things', parts: 2, done: 0, mastered: false },
         ],
       },
       { name: 'Mathematics', available: false, topics: [] },
@@ -222,6 +222,38 @@ describe('buildHome: Choose a topic', () => {
   it('still lists the coming soon subjects with an empty library', () => {
     const home = buildHome(input({ topics: [] }));
     expect(home.subjects).toEqual(COMING_SOON_SUBJECTS.map((name) => ({ name, available: false, topics: [] })));
+  });
+});
+
+describe('buildHome: Mastered on the topic card (runbook S32 item 5)', () => {
+  const m = (status: 'achieved' | 'confirmed' | 'revision') => ({ topicCode: 'B7-MATERIALS', status, recheckResult: null, missedSegmentIds: [] });
+
+  it('marks the card mastered once mastery is achieved, in Choose a topic and Recommended', () => {
+    const home = buildHome(input({ classTopicCodes: ['B7-MATERIALS'], mastery: [m('achieved')] }));
+    expect(home.subjects[0]?.topics[0]?.mastered).toBe(true);
+    expect(home.recommended[0]).toMatchObject({ kind: 'topic', mastered: true });
+  });
+
+  it('still mastered once the re-check confirms it', () => {
+    expect(buildHome(input({ mastery: [m('confirmed')] })).subjects[0]?.topics[0]?.mastered).toBe(true);
+  });
+
+  it('not mastered while in revision, or with no mastery row', () => {
+    expect(buildHome(input({ mastery: [m('revision')] })).subjects[0]?.topics[0]?.mastered).toBe(false);
+    expect(buildHome(input()).subjects[0]?.topics[0]?.mastered).toBe(false);
+  });
+
+  it("only the mastered topic's card, never another topic's", () => {
+    const home = buildHome(input({ topics: [MATERIALS, LIVING], mastery: [m('achieved')] }));
+    expect(home.subjects[0]?.topics.map((t) => [t.topicCode, t.mastered])).toEqual([
+      ['B7-MATERIALS', true],
+      ['B7-LIVING', false],
+    ]);
+  });
+
+  it('nothing is locked: a mastered topic keeps its progress and stays in the library', () => {
+    const home = buildHome(input({ mastery: [m('achieved')], segmentStatus: { 's-1a': 'complete' } }));
+    expect(home.subjects[0]?.topics[0]).toMatchObject({ topicCode: 'B7-MATERIALS', parts: 5, done: 1, mastered: true });
   });
 });
 
