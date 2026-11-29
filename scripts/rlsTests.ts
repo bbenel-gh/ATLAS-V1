@@ -214,6 +214,33 @@ async function aiCapChecks(who: string, client: SupabaseClient, isAdmin: boolean
   }
 }
 
+/**
+ * S27 (D-65): safeguarding alerts are read by an admin only and written only
+ * through the service role functions; tap_only is read like the rest of a
+ * check item.
+ */
+async function alertChecks(who: string, client: SupabaseClient, isAdmin: boolean) {
+  const calls: [string, Record<string, unknown>][] = [
+    ['claim_safeguarding_alerts', { p_limit: 1 }],
+    ['record_safeguarding_alert', { p_alert_id: P1, p_status: 'sent', p_next_try_at: null, p_error: null }],
+    ['alert_cron_secret_ok', { p_secret: 'x' }],
+    ['kick_safeguarding_alerts', {}],
+  ];
+  for (const [fn, args] of calls) {
+    const { data, error } = await client.rpc(fn, args);
+    check(`${who} cannot run ${fn} (permission denied)`, error?.code === '42501', error ? `${error.code}: ${error.message}` : `returned ${JSON.stringify(data)}`);
+  }
+  const alerts = await client.from('safeguarding_alerts').select('id, status').limit(5);
+  if (isAdmin) check(`${who} may read safeguarding_alerts`, !alerts.error, alerts.error ? `${alerts.error.code}: ${alerts.error.message}` : undefined);
+  else check(`${who} reads nothing from safeguarding_alerts`, (alerts.data ?? []).length === 0, alerts.error ? undefined : `got ${(alerts.data ?? []).length} rows`);
+  const add = await client.from('safeguarding_alerts').insert({ flag_id: P1 });
+  check(`${who} cannot add a safeguarding alert`, !!add.error, 'insert was accepted');
+  if (!isAdmin && who !== 'anon') {
+    const tap = await client.from('check_items').select('id, tap_only').eq('id', CONTENT.checkItemId);
+    check(`${who} reads tap_only on a check item`, !tap.error && tap.data?.[0]?.tap_only === false, tap.error ? `${tap.error.code}: ${tap.error.message}` : JSON.stringify(tap.data));
+  }
+}
+
 // Seeded owners per pupil table, so "sees only" knows which test pupils have rows.
 const OWNERS: Record<(typeof PUPIL_TABLES)[number], string[]> = {
   // P3 has no profile and no consent, on purpose (seedDev: the new pupil).
@@ -482,6 +509,12 @@ async function main() {
   await aiCapChecks('P1', await signIn(USERS.p1), false);
   await aiCapChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
   await aiCapChecks('Admin', admin, true);
+
+  section('Safeguarding alerts and tap-only (S27)');
+  await alertChecks('anon', newClient(), false);
+  await alertChecks('P1', await signIn(USERS.p1), false);
+  await alertChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
+  await alertChecks('Admin', admin, true);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

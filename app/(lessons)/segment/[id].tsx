@@ -277,6 +277,7 @@ function SegmentTry({
       <YourTurn
         question={item.question}
         tapOptions={item.tapOptions}
+        tapOnly={item.tapOnly}
         draft={draft}
         onDraft={onDraft}
         onNext={() => setAnswer(toAnswerRecord(draft, Date.now()))}

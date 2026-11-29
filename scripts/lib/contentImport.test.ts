@@ -108,7 +108,7 @@ describe('buildRows: stable keys', () => {
     const c = content();
     (c.segments[1]!.checkQuestions[0] as Record<string, unknown>).tapOnly = true;
     const sql = buildImportSql(planImport({ content: c, state: asState([]), hash: HASH, today: TODAY }));
-    expect(sql).toMatch(/true/);
+    expect(sql).toMatch(/\btrue\b/);
     expect(sql).not.toContain("'true'");
   });
 

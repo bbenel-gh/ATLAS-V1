@@ -324,3 +324,13 @@ Run on Phone B with the dev build, signed in as TEST-P2, in a part you have not 
 3. Pick the options and finish the try. Pass: the outcome shows as for any fallback.
 4. On the computer: `npm run test:cap -- --clear`. Then type and check again. Pass: the read-back as before.
 5. Admin: `ai_usage_daily` for today shows a `cap_reached` row and `pupils_at_cap` at least 1, and no pupil text.
+
+## B7 safeguarding and offline (S27)
+
+Phone A with the dev build, signed in as TEST-P1, in a part you have not finished.
+
+1. Force "Safeguarding", type an answer and a reason, check. Pass: only "Thank you for sharing. A teacher may check in with you.", no verdict. Bright receives the email within 2 minutes; it has the time and class, no name and no pupil text.
+2. Airplane mode on. Type an answer and a reason, check. Pass: the tap options within 22 seconds; you carry on.
+3. Airplane mode off and wait 30 seconds (or leave the app and come back). Admin: a new `ai_calls` row for TEST-P1 with job `check` for that answer. Nothing on the phone changes.
+4. Admin: `safeguarding_alerts` shows the alert from step 1 as `sent` (or, before Resend is set up, `pending` or `failed` with `not_configured`).
+5. On the computer: `npm run gate -- --example`, then `npm run gate`. Pass: the two percentages, the unsure count and the results file name print.

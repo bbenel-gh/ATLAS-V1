@@ -213,6 +213,7 @@ export type Database = {
           reason_options: Json
           reference_reasoning: string
           segment_id: string
+          tap_only: boolean
           tap_options: Json
           try_number: number
         }
@@ -225,6 +226,7 @@ export type Database = {
           reason_options?: Json
           reference_reasoning?: string
           segment_id: string
+          tap_only?: boolean
           tap_options?: Json
           try_number: number
         }
@@ -237,6 +239,7 @@ export type Database = {
           reason_options?: Json
           reference_reasoning?: string
           segment_id?: string
+          tap_only?: boolean
           tap_options?: Json
           try_number?: number
         }
@@ -1043,6 +1046,53 @@ export type Database = {
           },
         ]
       }
+      safeguarding_alerts: {
+        Row: {
+          claimed_at: string | null
+          created_at: string
+          failures: Json
+          flag_id: string
+          id: string
+          last_error: string | null
+          next_try_at: string
+          sent_at: string | null
+          status: string
+          tries: number
+        }
+        Insert: {
+          claimed_at?: string | null
+          created_at?: string
+          failures?: Json
+          flag_id: string
+          id?: string
+          last_error?: string | null
+          next_try_at?: string
+          sent_at?: string | null
+          status?: string
+          tries?: number
+        }
+        Update: {
+          claimed_at?: string | null
+          created_at?: string
+          failures?: Json
+          flag_id?: string
+          id?: string
+          last_error?: string | null
+          next_try_at?: string
+          sent_at?: string | null
+          status?: string
+          tries?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "safeguarding_alerts_flag_id_fkey"
+            columns: ["flag_id"]
+            isOneToOne: true
+            referencedRelation: "flags"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       schools: {
         Row: {
           added_by: string | null
@@ -1354,6 +1404,7 @@ export type Database = {
       }
     }
     Functions: {
+      alert_cron_secret_ok: { Args: { p_secret: string }; Returns: boolean }
       can_answer_exam_item: {
         Args: { p_attempt_id: string; p_item_id: string }
         Returns: boolean
@@ -1363,6 +1414,15 @@ export type Database = {
         Returns: {
           failed_count: number
           ok: boolean
+        }[]
+      }
+      claim_safeguarding_alerts: {
+        Args: { p_limit: number }
+        Returns: {
+          alert_id: string
+          class_name: string
+          flagged_at: string
+          tries: number
         }[]
       }
       current_pupil_class_id: { Args: never; Returns: string }
@@ -1404,6 +1464,7 @@ export type Database = {
       is_signed_in_user: { Args: never; Returns: boolean }
       is_teacher_of: { Args: { p_class_id: string }; Returns: boolean }
       is_teacher_of_pupil: { Args: { p_pupil_id: string }; Returns: boolean }
+      kick_safeguarding_alerts: { Args: never; Returns: undefined }
       link_pupil_user: {
         Args: { p_pupil_id: string; p_user_id: string }
         Returns: boolean
@@ -1422,6 +1483,15 @@ export type Database = {
           status: Database["public"]["Enums"]["pupil_status"]
           user_id: string
         }[]
+      }
+      record_safeguarding_alert: {
+        Args: {
+          p_alert_id: string
+          p_error: string
+          p_next_try_at: string
+          p_status: string
+        }
+        Returns: boolean
       }
       reserve_ai_call: {
         Args: {

@@ -31,7 +31,7 @@ Amended 27 November 2026 by Bright with the team (D-49, S17): `profiles` gained 
 | `topics` | Code (like B7-MATERIALS), title, class level, subject, prerequisites (topic codes), content version (import date and short hash of the content file) |
 | `segments` | Topic, code (OV for the overview, then 1A, 1B and on, D-33), title, order, objective, reference meaning, misconceptions (list of code and text) |
 | `video_versions` | Segment, label (a or b), 360p and 480p URLs, example world, misconception tags, interest tags, poster URL (`poster_url` text), captions URL (`captions_url` text), board colour (`board_colour` text, hex like #F6F0E6), duration in seconds (`duration_seconds` integer) |
-| `check_items` | Segment, try number, question, accepted answers, tap options, reason options, reference reasoning, misconception codes |
+| `check_items` | Segment, try number, question, accepted answers, tap options, reason options, reference reasoning, misconception codes, tap only (S27: answered by taps only, no AI call, D-65) |
 | `worked_examples` | Segment, text, image URL |
 | `attempts` | Pupil, segment, round (Relearn, starts at 1, D-48), try number, version shown, answer, input mode, reason, reason input mode, sure or not sure, time taken, changed answer, AI verdicts, misconception codes, read-back and whether it was confirmed or edited, AI fallback used, the tap that decided an unsure or unchecked side (`tap_answer`, `tap_reason`, D-54). Id made on the phone. Written only by the save-attempt Edge Function (D-54) |
 | `segment_status` | Pupil, segment, status (in progress, complete, moved on; never goes down, D-48), tries used in the current round, current round (Relearn, starts at 1, D-48), round done (`round_done`, D-54). A round is opened by `start_segment_round` (D-54) |
@@ -45,6 +45,7 @@ Amended 27 November 2026 by Bright with the team (D-49, S17): `profiles` gained 
 | `exam_answers` | Attempt, item, answer, marks awarded, borderline, AI notes |
 | `mastery` | Pupil, topic, status, exam score, re-check due date, re-check result |
 | `ai_calls` | Job, model, pupil ID, input, output, success, time taken, date. Job `cap_reached` is a call refused by a daily cap (rule 13), not a call. Rows are written only through `reserve_ai_call` and `finish_ai_call` (service role only, D-64) |
+| `safeguarding_alerts` | One per safeguarding flag (made by a trigger): status pending, sending, sent or failed, tries, next try, last error, failures (error codes only). No pupil text. Admin reads; written only by alert-admin through service role functions (D-65) |
 | `ai_usage_daily` (view) | Per UTC day and job: calls, failures, average latency, pupils at the daily cap. No input or output. Runs as the caller, so only an admin sees rows (D-64) |
 | `check_results` | What ai-check judged for an attempt id: pupil, check item, the texts and modes judged, result, safeguarding flag. Read by save-attempt and raise-flag. Service role only, no policies (D-54) |
 | `signin_rate` | Sign-in calls per code per minute: keyed hash of the code (never the code), minute, count. Service role only, no policies (D-36) |

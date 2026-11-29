@@ -5,6 +5,8 @@
  * POST { pupil_id, segment_code, try_number, question_id, answer_text,
  *        answer_mode, reason_text, reason_mode } with the pupil's own session.
  *   { ok: true, result }            verdicts, codes, read-back, safeguarding (checkResultSchema)
+ *   { ok: true, recorded: true }    with record_only (S27): checked and logged, a safeguarding flag and
+ *                                   alert if needed, nothing kept for save-attempt
  *   { fallback: true, reason }      no verdict: "bad_output" (twice), "timeout", "api_error" (S25 wrapper)
  *                                   or "daily_cap" / "global_cap" (rule 13, S26); the app offers taps
  *   403 forbidden                   not this pupil, or no consent: nothing sent to the AI
@@ -24,6 +26,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
 import { callAi, finishAiCall, reserveAiCall } from '../_shared/callAi.ts';
+import { kickAlerts } from '../_shared/kickAlerts.ts';
 import { parseCheckOutput, type CheckReply, type CheckResult } from '../../../src/domain/aiSchemas.ts';
 import { pickProvider } from '../../../src/domain/aiProvider.ts';
 import {
@@ -35,6 +38,7 @@ import {
   filterCodes,
   judgeTapAnswer,
   judgeTapReason,
+  tapOnlyRefuses,
   tapReadBack,
   type CheckItem,
   type CheckSegment,
@@ -134,10 +138,14 @@ Deno.serve(async (req) => {
     // Everything about the question comes from the database, never from the phone.
     const row = await admin
       .from('check_items')
-      .select('id, segment_id, try_number, question, accepted_answers, tap_options, reason_options, reference_reasoning')
+      .select('id, segment_id, try_number, question, accepted_answers, tap_options, reason_options, reference_reasoning, tap_only')
       .eq('id', input.question_id)
       .maybeSingle();
     if (row.error) throw new Error('check item lookup failed');
+    if (row.data && tapOnlyRefuses(row.data.tap_only, input.answer_mode, input.reason_mode)) {
+      // S27 (D-65): a tap-only question is never typed, so nothing goes to the AI.
+      return reply(400, { error: 'bad_input' }, 'typed_on_tap_only', started, pupilId);
+    }
     if (!row.data || row.data.try_number !== input.try_number) {
       return reply(400, { error: 'bad_input' }, 'unknown_question', started, pupilId);
     }
@@ -187,8 +195,11 @@ Deno.serve(async (req) => {
     // S20 (D-54): with an attempt id, the result is kept on the server so
     // save-attempt can decide the verdicts without trusting the phone.
     const checkItemId = row.data.id;
+    // S27: a record-only check answers only that it was recorded.
+    const answer = (result: CheckResult): CheckReply => (input.record_only ? { ok: true, recorded: true } : { ok: true, result });
     const keep = async (result: CheckResult, flagId: string | null) => {
-      if (!input.attempt_id) return;
+      // S27: a record-only check (an answer checked later) never touches the saved attempt (D-56, D-65).
+      if (!input.attempt_id || input.record_only) return;
       const kept = await admin.from('check_results').insert({
         attempt_id: input.attempt_id,
         pupil_id: pupilId,
@@ -216,6 +227,8 @@ Deno.serve(async (req) => {
         .select('id')
         .single();
       if (flag.error) throw new Error('could not create the safeguarding flag');
+      // S27: the email goes now; pg_cron sends it within the minute if this call fails.
+      kickAlerts(url, serviceKey);
       return flag.data.id;
     };
 
@@ -242,13 +255,13 @@ Deno.serve(async (req) => {
       await finishAiCall(admin, { callId: reserved.id, model: 'dev-forced', output: forced, ok: true, ms: 0, job: 'check', pupilId });
       const result = combineCheck({ ai: forced, tapAnswer, tapReason });
       await keep(result, result.safeguarding ? await raiseSafeguarding() : null);
-      return reply(200, { ok: true, result }, 'checked_forced', started, pupilId);
+      return reply(200, answer(result), 'checked_forced', started, pupilId);
     }
 
     if (tapAnswer && tapReason) {
       const result = combineCheck({ ai: null, tapAnswer, tapReason, readBack: tapReadBack(input.answer_text, input.reason_text) });
       await keep(result, null);
-      return reply(200, { ok: true, result }, 'tap_only', started, pupilId);
+      return reply(200, answer(result), 'tap_only', started, pupilId);
     }
 
     // Rule 2: the question, the references, the misconception list and the pupil's two texts only.
@@ -297,7 +310,7 @@ Deno.serve(async (req) => {
 
     await keep(result, result.safeguarding ? await raiseSafeguarding() : null);
 
-    return reply(200, { ok: true, result }, result.safeguarding ? 'checked_safeguarding' : 'checked', started, pupilId);
+    return reply(200, answer(result), result.safeguarding ? 'checked_safeguarding' : 'checked', started, pupilId);
   } catch (e) {
     console.error(JSON.stringify({ outcome: 'server_error', reason: e instanceof Error ? e.message : 'unknown' }));
     return reply(500, { error: 'server' }, 'server_error', started);

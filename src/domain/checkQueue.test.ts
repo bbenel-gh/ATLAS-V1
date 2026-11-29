@@ -94,6 +94,7 @@ describe('interpretRecordReply', () => {
   it('server trouble, a strange reply or no network: try again later', () => {
     expect(interpretRecordReply({ kind: 'reply', status: 500, body: { error: 'server' } })).toBe('server');
     expect(interpretRecordReply({ kind: 'reply', status: 200, body: { something: 'else' } })).toBe('server');
+    expect(interpretRecordReply({ kind: 'reply', status: 200, body: null })).toBe('server');
     expect(interpretRecordReply({ kind: 'offline' })).toBe('offline');
   });
 });

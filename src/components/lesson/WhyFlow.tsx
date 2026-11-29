@@ -13,6 +13,7 @@ import { useReducedMotion } from '@/components/common/useReducedMotion';
 import { WHY_COPY } from '@/components/common/whyCopy';
 import { ChoicePill } from '@/components/onboarding/ChoicePill';
 import { requestCheck } from '@/data/aiCheck';
+import { queueCheckForRecord } from '@/data/checkQueue';
 import { takeForce } from '@/data/devFlags';
 import type { SegmentCheckItem } from '@/data/segmentContent';
 import type { AttemptRecord, EngineEvent } from '@/data/segmentEngine';
@@ -87,6 +88,20 @@ export function WhyFlow({
       reasonText: reason.text,
       reasonMode: reason.mode,
     }, force).then((outcome) => {
+      // S27 (D-65): typed words that could not be checked are kept and checked later, for the
+      // record and for safeguarding. Kept even if the screen has moved on.
+      if (!('ok' in outcome)) {
+        void queueCheckForRecord({
+          attemptId: s.attemptId,
+          segmentCode,
+          tryNumber,
+          questionId: item.id,
+          answerText: answer.answer_text,
+          answerMode: answer.answer_mode,
+          reasonText: reason.text,
+          reasonMode: reason.mode,
+        });
+      }
       if (!live) return;
       // A fresh attempt id, so a late AI result can never overrule the pupil's taps (D-56).
       send(
@@ -120,6 +135,12 @@ export function WhyFlow({
   useEffect(() => {
     onGrow();
   }, [s.step, onGrow]);
+
+  // S27 (D-65): a tap-only question takes the reason by taps too, so no AI call is made.
+  useEffect(() => {
+    // reasonMode applies once the reason step is open, so this runs again on each step.
+    if (item.tapOnly && s.reason.mode === 'typing') send({ type: 'reasonMode', mode: 'tap' });
+  }, [item.tapOnly, s.reason.mode, s.step]);
 
   const reason = s.reason;
   const showReasonInput = s.step === 'reason' || s.step === 'edit';
@@ -167,14 +188,16 @@ export function WhyFlow({
               ))}
             </View>
           )}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => send({ type: 'reasonMode', mode: reason.mode === 'typing' ? 'tap' : 'typing' })}
-            style={styles.quiet}
-            hitSlop={8}
-          >
-            <Body muted>{reason.mode === 'typing' ? WHY_COPY.chooseInstead : WHY_COPY.typeInstead}</Body>
-          </Pressable>
+          {item.tapOnly ? null : (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => send({ type: 'reasonMode', mode: reason.mode === 'typing' ? 'tap' : 'typing' })}
+              style={styles.quiet}
+              hitSlop={8}
+            >
+              <Body muted>{reason.mode === 'typing' ? WHY_COPY.chooseInstead : WHY_COPY.typeInstead}</Body>
+            </Pressable>
+          )}
           <PillButton label={WHY_COPY.check} onPress={() => send({ type: 'submit' })} disabled={!canSubmit(s)} />
         </Animated.View>
       ) : null}

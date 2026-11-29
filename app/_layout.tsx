@@ -18,6 +18,7 @@ import { getEnv } from '@/data/env';
 import { startLessonSync } from '@/data/lessonQueue';
 import { useLockStore } from '@/data/lockStore';
 import { startOnboardingSync } from '@/data/onboarding';
+import { startCheckSync } from '@/data/checkQueue';
 import { startOverviewSync } from '@/data/overviewQueue';
 import { scrubEvent } from '@/data/scrub';
 
@@ -87,6 +88,7 @@ function RootLayout() {
   useEffect(() => {
     startOnboardingSync();
     startOverviewSync();
+    startCheckSync();
     startLessonSync();
   }, []);
 

@@ -66,7 +66,7 @@ export const COLUMNS: Record<Table, readonly string[]> = {
     'misconception_tags',
     'interest_tags',
   ],
-  check_items: ['question', 'accepted_answers', 'tap_options', 'reason_options', 'reference_reasoning', 'misconception_codes'],
+  check_items: ['question', 'accepted_answers', 'tap_options', 'reason_options', 'reference_reasoning', 'misconception_codes', 'tap_only'],
   worked_examples: ['body', 'image_url'],
   exam_papers: ['duration_minutes'],
   exam_items: ['kind', 'question', 'options', 'marks'],
@@ -166,6 +166,7 @@ export function buildRows(content: Content): Row[] {
           reason_options: q.reasonOptions.map((o) => ({ text: o.text, code: o.misconceptionCode ?? null })),
           reference_reasoning: q.referenceReasoning,
           misconception_codes: q.reasonOptions.flatMap((o) => (o.misconceptionCode ? [o.misconceptionCode] : [])),
+          tap_only: q.tapOnly === true,
         }),
       );
     });
@@ -332,6 +333,7 @@ function sqlValue(column: string, value: unknown): string {
     return items.length === 0 ? `'{}'::text[]` : `array[${items.map(sqlLiteral).join(', ')}]::text[]`;
   }
   if (JSONB.has(column)) return `${sqlLiteral(JSON.stringify(value))}::jsonb`;
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
   if (typeof value === 'number') {
     if (!Number.isInteger(value)) throw new Error(`${column} must be a whole number`);
     return String(value);

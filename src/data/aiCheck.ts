@@ -83,7 +83,7 @@ async function send(req: CheckRequest, started: number, force?: ForceKind): Prom
   );
   if (reply.kind === 'offline') return FALLBACK;
   const parsed = checkReplySchema.safeParse(reply.body);
-  if (parsed.success && 'ok' in parsed.data) return { ok: true, result: parsed.data.result };
+  if (parsed.success && 'result' in parsed.data) return { ok: true, result: parsed.data.result };
   if (parsed.success && 'fallback' in parsed.data && isCapReason(parsed.data.reason)) return { fallback: true, capped: true };
   if (!parsed.success || 'error' in parsed.data) {
     // Never the pupil's words: only that the check could not be used.

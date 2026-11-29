@@ -86,6 +86,8 @@ const checkQuestionSchema = z.strictObject({
   tapOptions: z.array(text(200)).length(3),
   reasonOptions: z.array(reasonOptionSchema).length(3),
   referenceReasoning: text(600),
+  /** S27 (D-65): an item that fails the quality gate is answered by taps only, with no AI call. */
+  tapOnly: z.boolean().optional(),
 });
 
 const segmentSchema = z.strictObject({

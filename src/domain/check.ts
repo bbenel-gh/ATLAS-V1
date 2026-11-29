@@ -55,8 +55,15 @@ export const checkInputSchema = z.strictObject({
   attempt_id: z.uuid().optional(),
   /** S24 (D-59): dev only. A forced result with no AI call; refused unless atlas-dev allows it. */
   force: z.enum(SERVER_FORCE_KINDS).optional(),
+  /** S27 (D-65): an answer checked later. Logged and flagged on safeguarding; nothing kept for save-attempt. */
+  record_only: z.boolean().optional(),
 });
 export type CheckInput = z.infer<typeof checkInputSchema>;
+
+/** S27 (D-65): a tap-only question takes taps only; any typed side is refused. */
+export function tapOnlyRefuses(tapOnly: boolean, answerMode: PhoneMode, reasonMode: PhoneMode): boolean {
+  return tapOnly && (answerMode === 'typing' || reasonMode === 'typing');
+}
 
 /** A check_items row, as the function loads it. reason_options code is null for the sound reason. */
 export type ReasonOption = { text: string; code: string | null };
