@@ -6,7 +6,7 @@
  * "Start exam" is tapped, and the phone adds an offset it measured against
  * the server, so closing the app or a wrong phone clock never changes the time.
  */
-import { clockOffset, phoneToServer, remaining, shouldAutoSubmit } from './examTimer';
+import { anchorClock, clockOffset, phoneToServer, remaining, serverNowFrom, shouldAutoSubmit } from './examTimer';
 
 const START = '2026-12-10T09:00:00.000Z';
 const at = (seconds: number) => new Date(Date.parse(START) + seconds * 1000).toISOString();
@@ -84,6 +84,31 @@ describe('a wrong phone clock does not change the time', () => {
 
   it('phoneToServer gives an ISO time', () => {
     expect(phoneToServer(Date.parse(START), 60_000)).toBe(at(60));
+  });
+});
+
+describe('S29: a phone clock changed during the exam (anchored clock, D-67)', () => {
+  // When the exam screen opens, the server time is tied to the phone's uptime clock
+  // (which no one can set). From then on, server time = anchor + uptime passed.
+  it('server time moves with the uptime clock only', () => {
+    const anchor = anchorClock(at(100), 50_000);
+    expect(serverNowFrom(anchor, 50_000)).toBe(at(100));
+    expect(serverNowFrom(anchor, 110_000)).toBe(at(160));
+  });
+
+  it('changing the phone clock by 1 hour mid-exam: the time left does not jump', () => {
+    const anchor = anchorClock(at(600), 1_000);
+    // The wall clock jumped an hour; the uptime clock moved on by 30 seconds as usual.
+    expect(remaining(START, 1200, serverNowFrom(anchor, 31_000))).toBe(570);
+  });
+
+  it('an uptime clock that seems to go back never adds time', () => {
+    const anchor = anchorClock(at(600), 10_000);
+    expect(serverNowFrom(anchor, 5_000)).toBe(at(600));
+  });
+
+  it('an unreadable server time is refused', () => {
+    expect(() => anchorClock('not a time', 0)).toThrow();
   });
 });
 
