@@ -5,7 +5,8 @@
  *
  * Runs approve_exam_mark: a whole number from 0 to the question's marks, only
  * for a marked borderline answer. The borderline flag is cleared and the
- * paper's total worked out again; once nothing waits, the total is final.
+ * paper's total worked out again; once nothing waits, the total is final and
+ * mastery is decided (S32).
  * atlas-dev only (rule 15), through the Supabase CLI login (D-31).
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -34,7 +35,7 @@ const ref = assertAtlasDev({
   linkedRef: existsSync(linkedRefPath) ? readFileSync(linkedRefPath, 'utf8') : undefined,
 });
 
-type Total = { state?: string; total?: number; max?: number; waiting?: number } | null;
+type Total = { state?: string; total?: number; max?: number; waiting?: number; mastery?: { mastered?: boolean; changed?: boolean } | null } | null;
 
 try {
   const rows = runCliSql(root, ref, `select public.approve_exam_mark('${answer}', ${marks}) as total;`, 'write');
@@ -42,6 +43,7 @@ try {
   const t = (typeof raw === 'string' ? JSON.parse(raw) : raw) as Total;
   const state = t?.state === 'final' ? 'final' : `provisional, ${String(t?.waiting ?? '?')} still being checked`;
   console.log(`Approved ${marks} ${marks === 1 ? 'mark' : 'marks'}. Paper: ${String(t?.total ?? '?')} of ${String(t?.max ?? '?')}, ${state}.`);
+  if (t?.mastery?.mastered) console.log(t.mastery.changed ? 'Mastery reached on this paper (S32).' : 'Mastery was already reached.');
 } catch (e) {
   const text = e instanceof Error ? e.message : String(e);
   const range = /whole number from 0 to \d+/.exec(text)?.[0];

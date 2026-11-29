@@ -1465,6 +1465,7 @@ export type Database = {
       current_pupil_id: { Args: never; Returns: string }
       current_pupil_school_id: { Args: never; Returns: string }
       current_staff_id: { Args: never; Returns: string }
+      decide_mastery: { Args: { p_attempt_id: string }; Returns: Json }
       exam_item_place: {
         Args: { p_item: string; p_order: string[]; p_sort: number }
         Returns: number
@@ -1549,6 +1550,7 @@ export type Database = {
         Args: { p_pupil_id: string; p_until: string }
         Returns: undefined
       }
+      mastery_threshold: { Args: never; Returns: number }
       public_signup_enabled: { Args: never; Returns: boolean }
       pupil_signin_lookup: {
         Args: { p_code: string }
@@ -1560,6 +1562,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      recheck_due_at: { Args: { p_at: string }; Returns: string }
       recompute_exam_total: { Args: { p_attempt_id: string }; Returns: Json }
       record_safeguarding_alert: {
         Args: {

@@ -42,7 +42,8 @@
     "mark:approve": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/approveMark.ts",
     "try:theory": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryTheory.ts",
     "try:results": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryResults.ts",
-    "exam:print": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/printPaper.ts"
+    "exam:print": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/printPaper.ts",
+    "try:mastery": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryMastery.ts"
   },
   "dependencies": {
     "@expo-google-fonts/caveat": "^0.4.2",

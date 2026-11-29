@@ -5,8 +5,8 @@
  * The server decides mastery with the same rule in SQL (decide_mastery, S32
  * migration). `npm run try:mastery` checks the two agree on atlas-dev.
  */
-import { OVERVIEW_SEGMENT_CODE } from './examUnlock';
-import type { SegmentState } from './home';
+import { OVERVIEW_SEGMENT_CODE } from './examUnlock.ts';
+import type { SegmentState } from './home.ts';
 
 /**
  * The exam percentage a pupil needs for mastery. A draft: Bright sets the final
