@@ -61,7 +61,9 @@ export type ClassRow = {
 export async function fetchClasses(): Promise<ClassRow[]> {
   const { data, error } = await supabase
     .from('classes')
-    .select('id, name, level, teacher_id, join_code, pupils(count)')
+    // Pupil ids, counted here: pupils(count) is refused, because the pupils
+    // table grants named columns only (the PIN columns stay hidden, S05).
+    .select('id, name, level, teacher_id, join_code, pupils(id)')
     .order('name');
   fail(error);
   return (data ?? []).map((c) => ({
@@ -70,7 +72,7 @@ export async function fetchClasses(): Promise<ClassRow[]> {
     level: c.level,
     teacher_id: c.teacher_id,
     join_code: c.join_code,
-    pupilCount: (c.pupils as unknown as { count: number }[])[0]?.count ?? 0,
+    pupilCount: c.pupils.length,
   }));
 }
 

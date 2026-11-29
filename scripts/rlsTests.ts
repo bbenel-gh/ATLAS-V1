@@ -612,6 +612,15 @@ async function adminShellChecks(who: string, client: SupabaseClient, isAdmin: bo
     return;
   }
 
+  // Admin: the dashboard's own reads (src/data/admin.ts), as written there.
+  const classList = await client.from('classes').select('id, name, level, teacher_id, join_code, pupils(id)').in('id', [CLASSES.A.id, CLASSES.B.id]);
+  check('Admin reads the Classes page list with pupil ids', !classList.error && (classList.data ?? []).length === 2, classList.error?.message);
+  const pupilList = await client.from('pupils')
+    .select('id, display_name, code, status, created_at, consents(id, method, given_at, form_ref, withdrawn_at)')
+    .eq('class_id', CLASSES.A.id);
+  check('Admin reads the Pupils page list with consents',
+    !pupilList.error && sameSet((pupilList.data ?? []).map((r) => r.id), CLASS_7A_PUPIL_IDS), pupilList.error?.message);
+
   // Admin: PIN states for class 7A, without the hash.
   const states = await client.rpc('admin_pin_states', { p_class_id: CLASSES.A.id });
   const rows = (states.data ?? []) as Record<string, unknown>[];
