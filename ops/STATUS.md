@@ -4,7 +4,7 @@ Last updated: 28 November 2026, team with Bright (S25). Sprint mode is on (D-30)
 
 ## Current session
 
-S25, shared AI wrapper (B7), on `feat/S25-ai-wrapper` (cut from `feat/S24-path-checklist` at `4111469`, worktree `../ATLAS-V1-S25`). D-63. `runAiJob` (`src/domain/aiCall.ts`, all 12 runbook failure cases tested) run by `_shared/callAi.ts` in ai-check and ai-overview; app calls through `src/data/aiClient.ts` with a 22-second limit. Deployed to atlas-dev. Proven: typecheck, lint, 1310 tests, the AI scripts on atlas-dev. Not proven: force panel fallback and timeout on a phone. `test:rls` 2 count failures from script rows (re-seed after phone testing). Also open: BUG-1 keyboard, third fix D-62 on `fix/keyboard-covers-field` (merged into S24 and S25), waiting for an iPhone and an Android check with the dev keyboard line.
+S25, shared AI wrapper (B7), on `feat/S25-ai-wrapper` (cut from `feat/S24-path-checklist` at `4111469`, worktree `../ATLAS-V1-S25`). D-63. `runAiJob` (`src/domain/aiCall.ts`, all 12 runbook failure cases tested) run by `_shared/callAi.ts` in ai-check and ai-overview; app calls through `src/data/aiClient.ts` with a 22-second limit. Deployed to atlas-dev. Proven: typecheck, lint, 1310 tests, the AI scripts on atlas-dev. Not proven: force panel fallback and timeout on a phone. `test:rls` 202 of 202 after re-seeding on 29 Nov. S20 to S25 wait for Bright's merge into `main` (one pull request from this branch). Also open: BUG-1 keyboard, third fix D-62 on `fix/keyboard-covers-field` (merged into S24 and S25), waiting for an iPhone and an Android check with the dev keyboard line.
 
 ## Earlier
 
