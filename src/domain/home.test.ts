@@ -110,6 +110,34 @@ describe('buildHome: Recommended for you', () => {
     ]);
   });
 
+  it('S31: adds the weak parts of the latest exam not worked on since (FR-31, runbook S31 item 5)', () => {
+    const home = buildHome(input({ examWeak: [{ topicCode: 'B7-MATERIALS', segmentCode: '1E' }, { topicCode: 'B7-MATERIALS', segmentCode: '1B' }] }));
+    expect(home.recommended).toEqual([
+      { kind: 'reteach', topicCode: 'B7-MATERIALS', segmentCode: '1B', segmentTitle: 'Segment 1B', reason: 'exam' },
+      { kind: 'reteach', topicCode: 'B7-MATERIALS', segmentCode: '1E', segmentTitle: 'Segment 1E', reason: 'exam' },
+    ]);
+  });
+
+  it('S31: a part is listed once: moved on comes before a re-check miss, which comes before the exam', () => {
+    const home = buildHome(
+      input({
+        segmentStatus: { 's-1a': 'moved_on' },
+        mastery: [{ topicCode: 'B7-MATERIALS', status: 'revision', recheckResult: 'miss', missedSegmentIds: ['s-1b'] }],
+        examWeak: [
+          { topicCode: 'B7-MATERIALS', segmentCode: '1A' },
+          { topicCode: 'B7-MATERIALS', segmentCode: '1B' },
+          { topicCode: 'B7-MATERIALS', segmentCode: '1C' },
+        ],
+      }),
+    );
+    expect(home.recommended.map((r) => (r.kind === 'reteach' ? `${r.segmentCode}:${r.reason}` : r.kind))).toEqual(['1A:moved_on', '1B:recheck', '1C:exam']);
+  });
+
+  it('S31: an exam part of another topic or an unknown part is ignored', () => {
+    const home = buildHome(input({ examWeak: [{ topicCode: 'B7-OTHER', segmentCode: '1A' }, { topicCode: 'B7-MATERIALS', segmentCode: '9Z' }] }));
+    expect(home.recommended).toEqual([]);
+  });
+
   it('ignores missed segment ids unless the re-check result is a miss', () => {
     const home = buildHome(
       input({
