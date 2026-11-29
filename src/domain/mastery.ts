@@ -1,0 +1,72 @@
+/**
+ * The topic mastery rule (specs/prd.md FR-33 and FR-34, specs/framework.md
+ * stage 8, runbook S32 item 1). Pure TypeScript, no React.
+ *
+ * The server decides mastery with the same rule in SQL (decide_mastery, S32
+ * migration). `npm run try:mastery` checks the two agree on atlas-dev.
+ */
+import { OVERVIEW_SEGMENT_CODE } from './examUnlock';
+import type { SegmentState } from './home';
+
+/**
+ * The exam percentage a pupil needs for mastery. A draft: Bright sets the final
+ * value with teachers. Change it here only; decide_mastery in SQL reads the
+ * same number from its own constant, so change both together (try:mastery
+ * fails if they differ).
+ */
+export const MASTERY_THRESHOLD = 80;
+
+/** Days from the day mastery is reached to the day the re-check is due. */
+export const RECHECK_AFTER_DAYS = 3;
+
+export type MasteryInput = {
+  /** The paper's whole percentage (scoring.ts rounds down). */
+  examPercent: number;
+  /** True while any borderline mark still waits for a teacher. */
+  anyProvisional: boolean;
+  /** Every segment of the topic with the pupil's status. The overview is ignored. */
+  segments: readonly { code: string; status: SegmentState }[];
+};
+
+export type MasteryBlockers = {
+  belowThreshold: boolean;
+  provisional: boolean;
+  /** Parts left at three failed tries (moved on), in the order given. */
+  movedOn: string[];
+};
+
+/** Why a paper is not mastery yet. All false and empty means mastered. */
+export function masteryBlockers(input: MasteryInput): MasteryBlockers {
+  const p = input.examPercent;
+  const validPercent = Number.isFinite(p) && p >= 0 && p <= 100;
+  return {
+    belowThreshold: !validPercent || p < MASTERY_THRESHOLD,
+    provisional: input.anyProvisional,
+    movedOn: input.segments.filter((s) => s.code !== OVERVIEW_SEGMENT_CODE && s.status === 'moved_on').map((s) => s.code),
+  };
+}
+
+/**
+ * Mastery: the exam at or above the threshold, no mark still provisional, and
+ * no segment left at moved on. A part being revised after the exam keeps its
+ * earlier status (a new round never moves moved_on or complete back), so only
+ * a part still at moved_on blocks.
+ */
+export function isMastered(input: MasteryInput): boolean {
+  const b = masteryBlockers(input);
+  return !b.belowThreshold && !b.provisional && b.movedOn.length === 0;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * When the re-check is due: the start of the day RECHECK_AFTER_DAYS after the
+ * day mastery was reached, in Africa/Accra. Accra is UTC+0 all year with no
+ * daylight saving, so that day starts at 00:00 UTC.
+ */
+export function recheckDueAt(achievedAt: Date): Date {
+  const t = achievedAt.getTime();
+  if (!Number.isFinite(t)) throw new Error('recheckDueAt: invalid date');
+  const startOfDay = Math.floor(t / DAY_MS) * DAY_MS;
+  return new Date(startOfDay + RECHECK_AFTER_DAYS * DAY_MS);
+}
