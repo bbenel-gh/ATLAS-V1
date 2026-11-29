@@ -7,3 +7,10 @@
 Rules for any new sound: under 2 seconds, calm, no ticking or alarm sounds
 (CLAUDE.md rule 6). Either made by us or royalty-free with its licence named
 in this table.
+
+Audio files never go in the repo (CLAUDE.md, `.gitignore` has `*.wav`). The
+stop-work sound is made from code instead: `postinstall` and the EAS hook
+`eas-build-post-install` run `npm run sound:stop`, so every install and every
+build has it. In a new worktree that shares `node_modules`, run
+`npm run sound:stop` once, or the exam screen cannot bundle.
+

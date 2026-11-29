@@ -36,7 +36,8 @@
     "try:why": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryWhy.ts",
     "try:force": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryForce.ts",
     "check:stripped": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/checkStripped.ts",
-    "eas-build-post-install": "npm run check:stripped"
+    "eas-build-post-install": "npm run check:stripped && npm run sound:stop",
+    "postinstall": "npm run sound:stop"
   },
   "dependencies": {
     "@expo-google-fonts/caveat": "^0.4.2",
