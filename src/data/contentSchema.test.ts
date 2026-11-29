@@ -256,6 +256,30 @@ describe('cross-field rules', () => {
     expect(errorPaths(c)).toEqual(['recheck[1].tapOptions']);
   });
 
+  it('S33: a re-check item needs three reasons, exactly one sound, and the sound reasoning', () => {
+    const c = valid();
+    expect(c.recheck.every((r) => r.reasonOptions.length === 3 && r.referenceReasoning.length > 0)).toBe(true);
+    c.recheck[0]!.reasonOptions.forEach((o) => { o.sound = false; });
+    expect(errorPaths(c)).toContain('recheck[0].reasonOptions');
+    const d = valid();
+    (d.recheck[1] as { referenceReasoning?: string }).referenceReasoning = undefined;
+    expect(errorPaths(d)).toContain('recheck[1].referenceReasoning');
+    const e = valid();
+    e.recheck[2]!.reasonOptions.pop();
+    expect(errorPaths(e)).toContain('recheck[2].reasonOptions');
+  });
+
+  it("S33: a re-check reason's misconception code belongs to the item's segment", () => {
+    const c = valid();
+    const unsound = c.recheck[0]!.reasonOptions.findIndex((o) => !o.sound);
+    c.recheck[0]!.reasonOptions[unsound]!.misconceptionCode = '1E-M1';
+    expect(errorPaths(c)).toEqual([`recheck[0].reasonOptions[${unsound}].misconceptionCode`]);
+    const sound = c.recheck[1]!.reasonOptions.findIndex((o) => o.sound);
+    const d = valid();
+    d.recheck[1]!.reasonOptions[sound]!.misconceptionCode = `${d.recheck[1]!.segmentCode}-M1`;
+    expect(errorPaths(d)).toEqual([`recheck[1].reasonOptions[${sound}].misconceptionCode`]);
+  });
+
   it('refuses a prerequisite that is the topic itself', () => {
     const c = valid();
     c.topic.prerequisites = [c.topic.id];

@@ -253,3 +253,30 @@ describe('safeguarding (rule 14)', () => {
     expect(run(s, { type: 'readBackNotQuite' })).toBe(s);
   });
 });
+
+describe('the re-check: read-back shown, no edit (runbook S33 item 2)', () => {
+  const checking = () => run(typedReason(initialWhy(ID, 'typing', { readBackEdit: false })), { type: 'submit' });
+
+  it('the segment loop keeps the edit by default', () => {
+    expect(initialWhy(ID, 'typing').readBackEdit).toBe(true);
+  });
+
+  it('still shows the read-back after a check', () => {
+    expect(run(checking(), { type: 'checked', result: ai() }).step).toBe('readBack');
+  });
+
+  it('"Not quite" changes nothing', () => {
+    const s = run(checking(), { type: 'checked', result: ai() });
+    expect(run(s, { type: 'readBackNotQuite' })).toBe(s);
+  });
+
+  it('going on from the read-back finishes as "Yes" does', () => {
+    const s = run(checking(), { type: 'checked', result: ai() }, { type: 'readBackYes' });
+    expect(s).toMatchObject({ step: 'done', readBackConfirmed: true, edited: false });
+  });
+
+  it('an unsure verdict still asks for the tie-break taps', () => {
+    const s = run(checking(), { type: 'checked', result: ai({ answerCorrect: 'unsure' }) }, { type: 'readBackYes' });
+    expect(s.step).toBe('pick');
+  });
+});

@@ -115,6 +115,14 @@ describe('buildRows: stable keys', () => {
     expect(sql).not.toContain("'true'");
   });
 
+  it('S33: stores re-check reasons as {text, code} and the sound reasoning', () => {
+    const c = content();
+    const item = byTable(rows, 'recheck_items').find((r) => r.key === 'recheck_items:B7-MATERIALS/1')!;
+    const r = c.recheck[0]!;
+    expect(item.values.reason_options).toEqual(r.reasonOptions.map((o) => ({ text: o.text, code: o.misconceptionCode ?? null })));
+    expect(item.values.reference_reasoning).toBe(r.referenceReasoning);
+  });
+
   it('stores reason options as {text, code} with a null code on the sound reason', () => {
     const c = content();
     const check = byTable(rows, 'check_items').find((r) => r.key === 'check_items:B7-MATERIALS/1A/try1')!;

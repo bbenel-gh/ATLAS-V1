@@ -1,4 +1,16 @@
-import { celebrationKey, isMastered, MASTERY_THRESHOLD, masteryBlockers, recheckDueAt, shouldCelebrate } from './mastery';
+import {
+  celebrationKey,
+  isMastered,
+  MASTERY_THRESHOLD,
+  masteryBlockers,
+  RECHECK_PASS_COUNT,
+  RECHECK_SNOOZE_MS,
+  recheckDueAt,
+  recheckOutcome,
+  shouldCelebrate,
+  shouldPromptRecheck,
+  snoozeUntil,
+} from './mastery';
 
 const part = (code: string, status: 'not_started' | 'in_progress' | 'complete' | 'moved_on') => ({ code, status });
 const allComplete = ['1A', '1B', '1C', '1D', '1E'].map((c) => part(c, 'complete'));
@@ -154,5 +166,63 @@ describe('shouldCelebrate (shown once after results, runbook S32 item 3)', () =>
 
   it('the key names the paper and the time, so a repeat achievement differs', () => {
     expect(celebrationKey(row)).toBe('att-1@2026-12-09T10:15:00.000Z');
+  });
+});
+
+describe('RECHECK constants', () => {
+  it('passes on 2 of 3, and "Later today" waits 4 hours', () => {
+    expect(RECHECK_PASS_COUNT).toBe(2);
+    expect(RECHECK_SNOOZE_MS).toBe(4 * 60 * 60 * 1000);
+  });
+});
+
+describe('recheckOutcome (runbook S33 item 3)', () => {
+  const a = (segmentCode: string, answerCorrect: boolean, reasoningSound: boolean) => ({ segmentCode, answerCorrect, reasoningSound });
+
+  it('3 of 3 sound: passed, nothing missed', () => {
+    expect(recheckOutcome([a('1B', true, true), a('1C', true, true), a('1D', true, true)])).toEqual({ passed: true, missedSegmentCodes: [] });
+  });
+
+  it('2 of 3 sound: passed, and the missed part is still named for the record', () => {
+    expect(recheckOutcome([a('1B', true, true), a('1C', true, false), a('1D', true, true)])).toEqual({ passed: true, missedSegmentCodes: ['1C'] });
+  });
+
+  it('1 of 3: missed, with the parts of the items not passed', () => {
+    expect(recheckOutcome([a('1B', false, true), a('1C', true, true), a('1D', false, false)])).toEqual({ passed: false, missedSegmentCodes: ['1B', '1D'] });
+  });
+
+  it('a correct answer with unsound reasoning does not count', () => {
+    expect(recheckOutcome([a('1B', true, false), a('1C', true, false), a('1D', true, true)]).passed).toBe(false);
+  });
+
+  it('two items on one part name it once, in the order answered', () => {
+    expect(recheckOutcome([a('1D', false, false), a('1B', false, true), a('1D', false, true)]).missedSegmentCodes).toEqual(['1D', '1B']);
+  });
+
+  it('fewer than 3 answers is not an outcome yet', () => {
+    expect(() => recheckOutcome([a('1B', true, true), a('1C', true, true)])).toThrow();
+  });
+});
+
+describe('shouldPromptRecheck ("Later today", runbook S33 item 1)', () => {
+  const now = new Date('2026-12-12T09:00:00Z');
+
+  it('asks before Home when due and never put off', () => {
+    expect(shouldPromptRecheck({ due: true, snoozedUntil: null, now })).toBe(true);
+  });
+
+  it('never asks when not due', () => {
+    expect(shouldPromptRecheck({ due: false, snoozedUntil: null, now })).toBe(false);
+  });
+
+  it('waits while put off, and asks again once the 4 hours are over', () => {
+    const until = new Date(now.getTime() + RECHECK_SNOOZE_MS);
+    expect(shouldPromptRecheck({ due: true, snoozedUntil: until, now })).toBe(false);
+    expect(shouldPromptRecheck({ due: true, snoozedUntil: until, now: new Date(until.getTime() - 1) })).toBe(false);
+    expect(shouldPromptRecheck({ due: true, snoozedUntil: until, now: until })).toBe(true);
+  });
+
+  it('snoozeUntil is 4 hours from now', () => {
+    expect(snoozeUntil(now).toISOString()).toBe('2026-12-12T13:00:00.000Z');
   });
 });
