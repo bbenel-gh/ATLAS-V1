@@ -57,7 +57,9 @@ export const checkInputSchema = z.strictObject({
   force: z.enum(SERVER_FORCE_KINDS).optional(),
   /** S27 (D-65): an answer checked later. Logged and flagged on safeguarding; nothing kept for save-attempt. */
   record_only: z.boolean().optional(),
-});
+  /** S33 (D-71): question_id is a re-check item (recheck_items), always asked once, as try 1. */
+  recheck: z.boolean().optional(),
+}).refine((v) => !v.recheck || v.try_number === 1, { path: ['try_number'], message: 'a re-check item is try 1' });
 export type CheckInput = z.infer<typeof checkInputSchema>;
 
 /** S27 (D-65): a tap-only question takes taps only; any typed side is refused. */
