@@ -462,6 +462,7 @@ export type Database = {
           created_at: string
           id: string
           item_id: string
+          marking_started_at: string | null
           marks_awarded: number | null
           pupil_id: string
           updated_at: string
@@ -477,6 +478,7 @@ export type Database = {
           created_at?: string
           id?: string
           item_id: string
+          marking_started_at?: string | null
           marks_awarded?: number | null
           pupil_id: string
           updated_at?: string
@@ -492,6 +494,7 @@ export type Database = {
           created_at?: string
           id?: string
           item_id?: string
+          marking_started_at?: string | null
           marks_awarded?: number | null
           pupil_id?: string
           updated_at?: string
@@ -1405,6 +1408,10 @@ export type Database = {
     }
     Functions: {
       alert_cron_secret_ok: { Args: { p_secret: string }; Returns: boolean }
+      approve_exam_mark: {
+        Args: { p_answer_id: string; p_marks: number }
+        Returns: Json
+      }
       can_answer_exam_item: {
         Args: { p_attempt_id: string; p_item_id: string }
         Returns: boolean
@@ -1425,10 +1432,24 @@ export type Database = {
           tries: number
         }[]
       }
+      claim_theory_answers: {
+        Args: { p_attempt_id: string }
+        Returns: {
+          answer: string
+          answer_id: string
+          item_id: string
+          marks: number
+          pupil_id: string
+          question: string
+          scheme_points: Json
+          sort_order: number
+        }[]
+      }
       current_pupil_class_id: { Args: never; Returns: string }
       current_pupil_id: { Args: never; Returns: string }
       current_pupil_school_id: { Args: never; Returns: string }
       current_staff_id: { Args: never; Returns: string }
+      exam_marking_status: { Args: { p_attempt_id: string }; Returns: Json }
       exam_outline: { Args: { p_topic_code: string }; Returns: Json }
       finish_ai_call: {
         Args: {
@@ -1466,6 +1487,7 @@ export type Database = {
       is_teacher_of: { Args: { p_class_id: string }; Returns: boolean }
       is_teacher_of_pupil: { Args: { p_pupil_id: string }; Returns: boolean }
       kick_safeguarding_alerts: { Args: never; Returns: undefined }
+      kick_theory_marking: { Args: never; Returns: undefined }
       link_pupil_user: {
         Args: { p_pupil_id: string; p_user_id: string }
         Returns: boolean
@@ -1485,6 +1507,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      recompute_exam_total: { Args: { p_attempt_id: string }; Returns: Json }
       record_safeguarding_alert: {
         Args: {
           p_alert_id: string
@@ -1513,6 +1536,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      save_theory_mark: {
+        Args: {
+          p_answer_id: string
+          p_borderline: boolean
+          p_marks: number
+          p_notes: Json
+          p_safeguarding: boolean
+        }
+        Returns: Json
+      }
       server_time: { Args: never; Returns: string }
       set_pupil_pin: {
         Args: { p_pin: string; p_pupil_id: string }
@@ -1530,6 +1563,12 @@ export type Database = {
       tap_correct: {
         Args: { item: Database["public"]["Tables"]["check_items"]["Row"] }
         Returns: boolean[]
+      }
+      theory_marking_due: {
+        Args: { p_limit: number }
+        Returns: {
+          attempt_id: string
+        }[]
       }
     }
     Enums: {

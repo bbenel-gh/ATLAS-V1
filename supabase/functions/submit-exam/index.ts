@@ -11,13 +11,18 @@
  * submitted_at is the moment time ran out when that was earlier than now (a
  * paper handed in late because the phone was offline keeps its true time).
  * Objective answers are marked with src/domain/scoring.ts against the key,
- * which never leaves the server. Theory answers wait for ai-mark-theory (S30).
- * Marking is repeated on a second call for any answer still unmarked, so a
- * call that failed half way is put right by the next.
+ * which never leaves the server. Marking is repeated on a second call for any
+ * answer still unmarked, so a call that failed half way is put right by the next.
+ *
+ * S30 (D-68): then the total is worked out (recompute_exam_total), the reply
+ * goes, and the theory answers are marked in the background (waitUntil), so
+ * the phone never waits for the AI. If that run dies, pg_cron's sweep calls
+ * ai-mark-theory within a few minutes.
  */
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 
+import { markTheoryAnswers } from '../_shared/markTheory.ts';
 import { checkPupil, CORS, jsonReply, keyFromEnv } from '../_shared/pupilSession.ts';
 import { scoreObjective } from '../../../src/domain/scoring.ts';
 
@@ -91,6 +96,15 @@ Deno.serve(async (req) => {
         if (up.error) throw new Error('could not mark an answer');
       }
     }
+    // 3. The total so far, then theory marking after the reply (S30).
+    const total = await admin.rpc('recompute_exam_total', { p_attempt_id: input.attempt_id });
+    if (total.error) throw new Error('could not work out the total');
+    const marking = markTheoryAnswers(admin, input.attempt_id, url, serviceKey).catch((e: unknown) =>
+      console.error(JSON.stringify({ outcome: 'theory_marking_failed', reason: e instanceof Error ? e.message : 'unknown' })),
+    );
+    const runtime = (globalThis as { EdgeRuntime?: { waitUntil?: (p: Promise<unknown>) => void } }).EdgeRuntime;
+    if (runtime?.waitUntil) runtime.waitUntil(marking);
+    else await marking;
     return jsonReply(200, { ok: true }, outcome, started, pupilId);
   } catch (e) {
     console.error(JSON.stringify({ outcome: 'server_error', reason: e instanceof Error ? e.message : 'unknown' }));

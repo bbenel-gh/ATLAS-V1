@@ -12,8 +12,8 @@
  */
 import { z } from 'zod';
 
-import { cleanReadBack, extractJsonObject } from './aiSchemas';
-import { theoryItemMarks, totalScore } from './scoring';
+import { cleanReadBack, extractJsonObject } from './aiSchemas.ts';
+import { theoryItemMarks, totalScore } from './scoring.ts';
 
 export const THEORY_MODEL = 'claude-sonnet-5-5';
 export const THEORY_ANSWER_MAX = 4000;

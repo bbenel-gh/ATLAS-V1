@@ -6,6 +6,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Card } from '@/components/common/Card';
 import { EXAM_COPY } from '@/components/common/examCopy';
 import { LoadingCalm } from '@/components/common/LoadingCalm';
+import { MarkingStatusCard } from '@/components/exam/MarkingStatusCard';
 import { PillButton } from '@/components/common/PillButton';
 import { Body, Heading, Label } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
@@ -149,6 +150,7 @@ export function ExamPaper({ exam, onDone }: { exam: SavedExam; onDone: () => voi
         ) : (
           <LoadingCalm label={EXAM_COPY.handingIn} />
         )}
+        {state.handIn === 'handedIn' ? <MarkingStatusCard attemptId={exam.attemptId} /> : null}
         {state.handIn === 'handedIn' ? <PillButton label={EXAM_COPY.backToTopic} onPress={onDone} /> : null}
       </View>
     );

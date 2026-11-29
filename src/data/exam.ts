@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import type { ExamItem, ExamState } from '@/domain/examFlow';
 import { clockOffset } from '@/domain/examTimer';
+import { parseMarkingStatus, type MarkingStatus } from '@/domain/markingStatus';
 
 import { signedInUserId, withTimeout } from './pupilAuth';
 import { supabase } from './supabase';
@@ -105,6 +106,17 @@ export async function fetchExamItems(attemptId: string): Promise<ExamItem[] | nu
       options: i.options ?? [],
       marks: i.marks,
     }));
+  } catch {
+    return null;
+  }
+}
+
+/** S30: how marking of a handed-in paper is going (no marks), or null when it cannot be asked. */
+export async function fetchMarkingStatus(attemptId: string): Promise<MarkingStatus | null> {
+  try {
+    const r = await withTimeout((signal) => supabase.rpc('exam_marking_status', { p_attempt_id: attemptId }).abortSignal(signal));
+    if (r.error) return null;
+    return parseMarkingStatus(r.data);
   } catch {
     return null;
   }

@@ -8,7 +8,7 @@
  * direct inserts or hand-in from the phone; questions without the key and no
  * review before hand-in; answers saved, changed and refused when of the wrong
  * shape or another pupil's; submit-exam hands in and marks the objective
- * answers exactly as scoring.ts says, theory left for S30; a second hand-in
+ * answers exactly as scoring.ts says (theory marking: try:theory); a second hand-in
  * changes nothing; answers refused after hand-in; the review after; a retake
  * is Paper B; a paper handed in late keeps the time it ran out; another pupil
  * cannot hand it in. TEST-P2's part statuses are put back and its exam rows
@@ -152,7 +152,7 @@ async function main() {
     const expected = scoreObjective(objective.map((i) => ({ id: i.id, correctOption: correct.get(i.id) ?? 0, marks: i.marks })), chosen);
     const objectiveOk = marked.filter((m) => m.kind === 'objective').every((m) => Number(m.marks_awarded) === expected.perItem[String(m.item_id)]);
     check(`Objective marks match scoring.ts (${expected.marks} of ${expected.max})`, objectiveOk && marked.some((m) => m.kind === 'objective'), JSON.stringify(marked));
-    check('Theory left unmarked for ai-mark-theory (S30)', marked.filter((m) => m.kind === 'theory').every((m) => m.marks_awarded === null), JSON.stringify(marked));
+    // S30 (D-68): theory is now marked in the background after the reply; npm run try:theory checks it.
     const h2 = await submit(p2.token, P2, a.attempt_id, true);
     const att2 = read(`select submitted_at, auto_submitted from public.exam_attempts where id = '${a.attempt_id}';`)[0];
     check('A second hand-in changes nothing', h2.status === 200 && att2?.submitted_at === att?.submitted_at && att2?.auto_submitted === false, JSON.stringify(att2));
@@ -173,8 +173,9 @@ async function main() {
       check('Handed in 10 minutes late: keeps the time it ran out, marked automatic', h3.status === 200 && Math.abs(Number(lateRow?.gap)) < 1 && lateRow?.auto_submitted === true, JSON.stringify(lateRow));
     }
   } finally {
-    write(`delete from public.exam_attempts where pupil_id = '${P2}';
-      delete from public.flags where pupil_id = '${P2}' and kind = 'stalled' and created_at >= '${startedAt}';
+    write(`delete from public.safeguarding_alerts where flag_id in (select id from public.flags where pupil_id = '${P2}' and created_at >= '${startedAt}');
+      delete from public.flags where pupil_id = '${P2}' and kind in ('stalled', 'borderline', 'safeguarding') and created_at >= '${startedAt}';
+      delete from public.exam_attempts where pupil_id = '${P2}';
       delete from public.segment_status where pupil_id = '${P2}' and segment_id in (${LESSONS});
       ${before.map((r) => `insert into public.segment_status (pupil_id, segment_id, status) values ('${P2}', '${String(r.segment_id)}', '${String(r.status)}');`).join('\n')}`);
     console.log("\nINFO  TEST-P2's exam rows deleted and its part statuses put back (re-seed before test:rls, which counts exam rows).");

@@ -241,6 +241,35 @@ async function alertChecks(who: string, client: SupabaseClient, isAdmin: boolean
   }
 }
 
+/**
+ * S30 (D-68): theory marking is written by the service role only; an admin
+ * approves (an answer that is not borderline is refused with 55000, which
+ * proves the admin got past the role check without changing anything); a
+ * pupil reads only their own marking status.
+ */
+async function theoryMarkingChecks(who: string, client: SupabaseClient, role: 'anon' | 'pupil' | 'teacher' | 'admin') {
+  const calls: [string, Record<string, unknown>][] = [
+    ['recompute_exam_total', { p_attempt_id: rowIds(1).examAttempt }],
+    ['claim_theory_answers', { p_attempt_id: rowIds(1).examAttempt }],
+    ['save_theory_mark', { p_answer_id: rowIds(1).examAnswer, p_marks: 0, p_borderline: false, p_safeguarding: false, p_notes: {} }],
+    ['theory_marking_due', { p_limit: 1 }],
+    ['kick_theory_marking', {}],
+  ];
+  for (const [fn, args] of calls) {
+    const { data, error } = await client.rpc(fn, args);
+    check(`${who} cannot run ${fn} (permission denied)`, error?.code === '42501', error ? `${error.code}: ${error.message}` : `returned ${JSON.stringify(data)}`);
+  }
+  const approve = await client.rpc('approve_exam_mark', { p_answer_id: rowIds(1).examAnswer, p_marks: 0 });
+  if (role === 'admin') {
+    check(`${who} passes the approve_exam_mark role check (55000: not borderline)`, approve.error?.code === '55000' || approve.error?.code === '22023', JSON.stringify(approve.error ?? approve.data));
+  } else {
+    check(`${who} cannot approve a mark (permission denied)`, approve.error?.code === '42501', JSON.stringify(approve.error ?? approve.data));
+  }
+  const status = await client.rpc('exam_marking_status', { p_attempt_id: rowIds(2).examAttempt });
+  if (role === 'anon') check(`${who} cannot read a marking status (permission denied)`, status.error?.code === '42501', JSON.stringify(status.error ?? status.data));
+  else check(`${who} reads nothing from P2's marking status`, !status.error && status.data === null, JSON.stringify(status.error ?? status.data));
+}
+
 /** S29 (D-67): the exam is started, answered and handed in through the server only. */
 async function examFunctionChecks() {
   const anon = newClient();
@@ -535,6 +564,12 @@ async function main() {
 
   section('Exam functions (S29)');
   await examFunctionChecks();
+
+  section('Theory marking functions (S30)');
+  await theoryMarkingChecks('anon', newClient(), 'anon');
+  await theoryMarkingChecks('P1', await signIn(USERS.p1), 'pupil');
+  await theoryMarkingChecks('Teacher 7A', await signIn(USERS.teacher7A), 'teacher');
+  await theoryMarkingChecks('Admin', admin, 'admin');
 
   section('Safeguarding alerts and tap-only (S27)');
   await alertChecks('anon', newClient(), false);

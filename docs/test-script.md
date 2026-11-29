@@ -348,3 +348,13 @@ Phone A with the dev build, signed in as TEST-P1.
 6. `npm run exam:dev -- --pupil p1 --reset`. Start again. During the exam, change the phone clock by 1 hour. Pass: the time left does not jump.
 7. Leave the app open until zero. Pass: the short stop-work sound, then "Time is up. Your paper has been handed in."
 8. `npm run exam:dev -- --pupil p1 --reset`, start, airplane mode on, tap "Hand in my paper". Pass: the unanswered count, then "Your paper is saved. Results will show when you are back online." Airplane mode off. Pass: within 10 seconds, handed in.
+
+## B8 theory marking (S30)
+
+Phone A with the dev build, signed in as TEST-P1. Marking runs on atlas-dev (the OpenRouter stand-in until the Claude key is set, D-50).
+
+0. On the computer: `npm run exam:dev -- --pupil p1 --reset --unlock --minutes 30`. Afterwards: `npm run seed:dev`.
+1. Start the exam, answer one objective question, go to the theory section. On theory question 1 type only `conduct heat` (under 5 words). Leave the other theory questions empty.
+2. Tap "Hand in my paper", then "Hand in". Pass: "Your paper has been handed in." at once (the phone does not wait for the marking), then within about 30 seconds: "Some answers are being checked by a teacher. Your score may go up." and "Theory question 1: Being checked by a teacher". No marks, no right or wrong.
+3. On the computer, find the answer id: `npx supabase db query --remote=<atlas-dev ref> --read-only "select x.id from exam_answers x join exam_items i on i.id = x.item_id where x.pupil_id = '<TEST-P1 id>' and i.kind = 'theory' and x.borderline;"`. Then `npm run mark:approve -- --answer <id> --marks 1`. Pass: "Approved 1 mark. Paper: ... final."
+4. Nothing changes on the phone yet: the pupil sees the approved mark on the results screen (S31). `npm run try:theory` checks that the status turns to marked after approval.

@@ -463,3 +463,9 @@ import_map = "./functions/alert-admin/deno.json"
 [functions.submit-exam]
 verify_jwt = false
 import_map = "./functions/submit-exam/deno.json"
+
+# S30 (D-68): called by pg_cron with the alert secret and by scripts with the
+# service role key; the function checks both itself.
+[functions.ai-mark-theory]
+verify_jwt = false
+import_map = "./functions/ai-mark-theory/deno.json"
