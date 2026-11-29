@@ -183,12 +183,75 @@ describe('runAiJob', () => {
     expect(await run(m)).toMatchObject({ fallback: true, reason: 'api_error' });
   });
 
-  it('a cap reached before a try (rule 13) gives the cap fallback without asking', async () => {
+  it('S26: a reservation refused before the first try gives daily_cap and asks nothing', async () => {
+    const m = fakeModel([]);
+    const r = await run(m, { reserve: async () => ({ ok: false, reason: 'daily_cap' }) });
+    expect(r).toMatchObject({ fallback: true, reason: 'daily_cap', attempts: [] });
+    expect(m.calls).toHaveLength(0);
+  });
+
+  it('S26: a reservation refused before the retry gives daily_cap after one logged try', async () => {
     const m = fakeModel([{ reply: text('nonsense') }]);
-    const r = await run(m, { beforeTry: (i) => i === 0 });
-    expect(r).toMatchObject({ fallback: true, reason: 'cap' });
+    const asked: number[] = [];
+    const r = await run(m, {
+      reserve: async (i) => {
+        asked.push(i);
+        return i === 0 ? { ok: true, id: 41 } : { ok: false, reason: 'daily_cap' };
+      },
+    });
+    expect(r).toMatchObject({ fallback: true, reason: 'daily_cap' });
+    expect(asked).toEqual([0, 1]);
     expect(m.calls).toHaveLength(1);
-    expect(r.attempts).toHaveLength(1);
+    expect(r.attempts).toEqual([expect.objectContaining({ try: 1, ok: false, callId: 41 })]);
+  });
+
+  it('S26: the global cap passes through as global_cap', async () => {
+    const r = await run(fakeModel([]), { reserve: async () => ({ ok: false, reason: 'global_cap' }) });
+    expect(r).toMatchObject({ fallback: true, reason: 'global_cap' });
+  });
+
+  it('S26: every try carries its own reserved row id', async () => {
+    let next = 7;
+    const m = fakeModel([{ reply: text('nonsense') }, { reply: text(json(GOOD)) }]);
+    const r = await run(m, { reserve: async () => ({ ok: true, id: next++ }) });
+    expect(r.attempts.map((a) => a.callId)).toEqual([7, 8]);
+  });
+
+  it('S26: a reservation that fails is refused (fail closed), never a model call', async () => {
+    const m = fakeModel([]);
+    const r = await run(m, {
+      reserve: async () => {
+        throw new Error('database down');
+      },
+    });
+    expect(r).toMatchObject({ fallback: true, reason: 'api_error', attempts: [] });
+    expect(m.calls).toHaveLength(0);
+  });
+
+  it('S26: time spent reserving counts against the 20 seconds', async () => {
+    const m = fakeModel([{ reply: text(json(GOOD)) }]);
+    let clock = 1_000;
+    const now = () => clock;
+    const ask = async (message: string, remainingMs: number) => {
+      clock += 1_000;
+      return m.ask(message, remainingMs);
+    };
+    await runAiJob<CheckResult>({
+      userMessage: 'USER',
+      ask,
+      parse: parseCheckOutput,
+      now,
+      reserve: async () => {
+        clock += 500;
+        return { ok: true, id: 1 };
+      },
+    });
+    expect(m.calls[0]?.remainingMs).toBe(AI_BUDGET_MS - 500);
+  });
+
+  it('without reserve, attempts have no row id', async () => {
+    const r = await run(fakeModel([{ reply: text(json(GOOD)) }]));
+    expect(r.attempts[0]?.callId).toBeUndefined();
   });
 
   it('the model text kept in the log is cut to 2000 characters', async () => {

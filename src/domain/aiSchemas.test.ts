@@ -6,6 +6,7 @@ import {
   READ_BACK_MAX,
   checkReplySchema,
   checkResultSchema,
+  isCapReason,
   cleanReadBack,
   extractJsonObject,
   parseCheckOutput,
@@ -130,6 +131,20 @@ describe('checkResultSchema and checkReplySchema', () => {
     expect(checkReplySchema.safeParse({ fallback: true, reason: 'ai' }).success).toBe(true);
     expect(checkReplySchema.safeParse({ fallback: true, reason: 'cap' }).success).toBe(true);
     expect(checkReplySchema.safeParse({ error: 'forbidden' }).success).toBe(true);
+  });
+
+  it('accepts the S26 cap reasons, daily_cap and global_cap (D-64)', () => {
+    expect(checkReplySchema.safeParse({ fallback: true, reason: 'daily_cap' }).success).toBe(true);
+    expect(checkReplySchema.safeParse({ fallback: true, reason: 'global_cap' }).success).toBe(true);
+  });
+
+  it('isCapReason: only a cap shows the "use the choices" line', () => {
+    expect(isCapReason('daily_cap')).toBe(true);
+    expect(isCapReason('global_cap')).toBe(true);
+    expect(isCapReason('cap')).toBe(true);
+    for (const reason of ['ai', 'bad_output', 'timeout', 'api_error', undefined]) {
+      expect(isCapReason(reason)).toBe(false);
+    }
   });
 
   it('accepts the S25 wrapper fallback reasons (D-63)', () => {

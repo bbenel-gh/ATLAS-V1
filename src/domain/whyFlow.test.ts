@@ -189,6 +189,16 @@ describe('fallback (rule 5)', () => {
     expect(s).toMatchObject({ step: 'pick', readBackConfirmed: false, ask: { answer: false, reason: true, why: 'fallback' } });
   });
 
+  it('an ordinary fallback is not a cap', () => {
+    const s = run(typedReason(initialWhy(ID, 'typing')), { type: 'submit' }, { type: 'fallback', attemptId: ID2 });
+    expect(s.capped).toBe(false);
+  });
+
+  it('S26: a daily cap fallback is marked capped and asks the same picks (rule 13)', () => {
+    const s = run(typedReason(initialWhy(ID, 'typing')), { type: 'submit' }, { type: 'fallback', attemptId: ID2, capped: true });
+    expect(s).toMatchObject({ step: 'pick', fallback: true, capped: true, ask: { answer: true, reason: true, why: 'fallback' } });
+  });
+
   it('a tapped answer and a tapped reason never need the fallback picks', () => {
     const s = run(
       initialWhy(ID, 'tap'),
