@@ -102,15 +102,20 @@ const segmentSchema = z.strictObject({
 });
 
 const objectiveItemSchema = z.strictObject({
+  // S31 (D-69): the part the question tests, for "Watch part 1B again" and Recommended.
+  segmentCode,
   question: text(1200),
   options: z.array(text(300)).length(4),
   correctIndex: z.number().int().min(0).max(3),
 });
 
 const theoryItemSchema = z.strictObject({
+  segmentCode,
   question: text(1200),
   marks: z.number().int().min(1).max(20),
   schemePoints: z.array(z.strictObject({ point: text(600), marks: z.number().int().min(1).max(20) })).min(1),
+  // S31 (D-69): "A good answer" on the results screen.
+  suggestedAnswer: text(1200),
 });
 
 const paperSchema = z.strictObject({
@@ -233,6 +238,14 @@ export const contentSchema = shapeSchema.superRefine((content, ctx) => {
       }
     });
   });
+
+  for (const paper of ['paperA', 'paperB'] as const) {
+    for (const section of ['objective', 'theory'] as const) {
+      content.exam[paper][section].forEach((item, ii) => {
+        if (!segmentCodes.has(item.segmentCode)) add(['exam', paper, section, ii, 'segmentCode'], `${item.segmentCode} is not a segment in this file`);
+      });
+    }
+  }
 
   content.recheck.forEach((item, ri) => {
     if (!segmentCodes.has(item.segmentCode)) add(['recheck', ri, 'segmentCode'], `${item.segmentCode} is not a segment in this file`);

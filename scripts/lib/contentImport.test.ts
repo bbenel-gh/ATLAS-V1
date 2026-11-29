@@ -86,7 +86,9 @@ describe('buildRows: stable keys', () => {
   it('keeps answers out of exam_items and puts them in exam_item_keys', () => {
     const c = content();
     const item = byTable(rows, 'exam_items').find((r) => r.key === 'exam_items:B7-MATERIALS/A/1')!;
-    expect(Object.keys(item.values).sort()).toEqual(['kind', 'marks', 'options', 'question']);
+    // S31 (D-69): the part it tests, written as segment_id. Still no answer here.
+    expect(Object.keys(item.values).sort()).toEqual(['kind', 'marks', 'options', 'question', 'segment_code']);
+    expect(item.values.segment_code).toBe(c.exam.paperA.objective[0]!.segmentCode);
     const key = byTable(rows, 'exam_item_keys').find((r) => r.key === 'exam_item_keys:B7-MATERIALS/A/1')!;
     expect(key.values.correct_option).toBe(c.exam.paperA.objective[0]!.correctIndex);
     const theoryKey = byTable(rows, 'exam_item_keys').find((r) => r.key === 'exam_item_keys:B7-MATERIALS/A/11')!;
@@ -94,6 +96,7 @@ describe('buildRows: stable keys', () => {
     expect(theoryKey.values.scheme_points).toEqual(
       c.exam.paperA.theory[0]!.schemePoints.map((p, i) => ({ id: `s${i + 1}`, text: p.point, marks: p.marks })),
     );
+    expect(theoryKey.values.suggested_answer).toBe(c.exam.paperA.theory[0]!.suggestedAnswer);
   });
 
   it('S27: tap_only is false unless the question says tapOnly', () => {

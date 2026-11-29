@@ -36,11 +36,20 @@ function renameSegment(s: ContentSegment, code: string): ContentSegment {
   return copy;
 }
 
+/** S31 (D-69): every exam question's part, changed the way the test changes the segments. */
+function mapExamCodes(c: Content, f: (code: string) => string) {
+  for (const paper of [c.exam.paperA, c.exam.paperB]) {
+    paper.objective.forEach((i) => { i.segmentCode = f(i.segmentCode); });
+    paper.theory.forEach((i) => { i.segmentCode = f(i.segmentCode); });
+  }
+}
+
 /** The draft with n segments, all copies of 1A, coded 1A, 1B, and so on. */
 function withSegments(n: number): Content {
   const c = valid();
   c.segments = Array.from({ length: n }, (_, i) => renameSegment(c.segments[0]!, segmentCodeFor('1', i)));
   c.recheck.forEach((r) => { r.segmentCode = '1A'; });
+  mapExamCodes(c, () => '1A');
   return c;
 }
 
@@ -215,6 +224,19 @@ describe('cross-field rules', () => {
     expect(errorPaths(c)).toEqual(['segments[2].code']);
   });
 
+  it('S31: needs every exam question to name a real segment', () => {
+    const c = valid();
+    c.exam.paperA.objective[4]!.segmentCode = '1F';
+    c.exam.paperB.theory[1]!.segmentCode = '1Z';
+    expect(errorPaths(c)).toEqual(['exam.paperA.objective[4].segmentCode', 'exam.paperB.theory[1].segmentCode']);
+  });
+
+  it('S31: a theory question needs a good answer for the results screen', () => {
+    const c = valid();
+    (c.exam.paperA.theory[0] as { suggestedAnswer?: string }).suggestedAnswer = undefined;
+    expect(errorPaths(c)).toContain('exam.paperA.theory[0].suggestedAnswer');
+  });
+
   it('needs every re-check item to name a real segment', () => {
     const c = valid();
     c.recheck[2]!.segmentCode = '1F';
@@ -263,6 +285,7 @@ describe('number of segments', () => {
     const c = valid();
     c.segments = c.segments.map((s, i) => renameSegment(s, `2${String.fromCharCode(65 + i)}`));
     c.recheck.forEach((r) => { r.segmentCode = `2${r.segmentCode.slice(1)}`; });
+    mapExamCodes(c, (code) => `2${code.slice(1)}`);
     expect(errorPaths(c)).toEqual([]);
   });
 
@@ -271,6 +294,7 @@ describe('number of segments', () => {
     c.segments[1] = renameSegment(c.segments[1]!, '2B');
     c.recheck = c.recheck.filter((r) => r.segmentCode !== '1B');
     c.recheck.push(structuredClone(c.recheck[0]!));
+    mapExamCodes(c, (code) => (code === '1B' ? '1A' : code));
     expect(errorPaths(c)).toEqual(['segments[1].code']);
   });
 
