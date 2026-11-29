@@ -70,3 +70,33 @@ export function recheckDueAt(achievedAt: Date): Date {
   const startOfDay = Math.floor(t / DAY_MS) * DAY_MS;
   return new Date(startOfDay + RECHECK_AFTER_DAYS * DAY_MS);
 }
+
+/** The pupil's mastery row for a topic, as the phone reads it. */
+export type MasteryRecord = {
+  status: 'achieved' | 'confirmed' | 'revision';
+  examAttemptId: string | null;
+  achievedAt: string | null;
+};
+
+/** One achievement: the paper and the moment. A later achievement (after revision) has a new key. */
+export function celebrationKey(m: { examAttemptId: string; achievedAt: string }): string {
+  return `${m.examAttemptId}@${m.achievedAt}`;
+}
+
+/**
+ * The celebration shows once, after the results of the paper that reached
+ * mastery, when those results are final. seenKeys are the celebration keys
+ * this phone has already shown.
+ */
+export function shouldCelebrate(input: {
+  attemptId: string;
+  resultsState: 'marking' | 'provisional' | 'final';
+  mastery: MasteryRecord | null;
+  seenKeys: readonly string[];
+}): boolean {
+  const m = input.mastery;
+  if (!m || input.resultsState !== 'final') return false;
+  if (m.status !== 'achieved' && m.status !== 'confirmed') return false;
+  if (!m.achievedAt || m.examAttemptId !== input.attemptId) return false;
+  return !input.seenKeys.includes(celebrationKey({ examAttemptId: m.examAttemptId, achievedAt: m.achievedAt }));
+}

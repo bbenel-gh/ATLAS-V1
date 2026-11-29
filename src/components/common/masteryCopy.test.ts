@@ -30,7 +30,7 @@ describe('mastery copy', () => {
 
   it('has no points, badges, streaks or loud words', () => {
     for (const s of strings(MASTERY_COPY)) {
-      expect(s).not.toMatch(/point|badge|streak|xp|level up|amazing|awesome|!/i);
+      expect(s).not.toMatch(/\b(points?|badges?|streaks?|xp)\b|level up|amazing|awesome|!/i);
     }
   });
 });

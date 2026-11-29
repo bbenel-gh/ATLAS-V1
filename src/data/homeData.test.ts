@@ -31,7 +31,7 @@ describe('toHomeInput', () => {
     ]);
     expect(input.recheckDue).toBeNull();
     expect(buildHome(input).recommended).toEqual([
-      { kind: 'topic', topicCode: 'B7-MATERIALS', title: 'Diversity of Matter: Materials', parts: 2, done: 1 },
+      { kind: 'topic', topicCode: 'B7-MATERIALS', title: 'Diversity of Matter: Materials', parts: 2, done: 1, mastered: false },
       { kind: 'reteach', topicCode: 'B7-MATERIALS', segmentCode: '1B', segmentTitle: 'B', reason: 'recheck' },
     ]);
   });

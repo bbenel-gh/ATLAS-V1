@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/common/Card';
@@ -12,7 +12,9 @@ import { Screen } from '@/components/common/Screen';
 import { Body, Heading } from '@/components/common/Text';
 import { spacing } from '@/components/common/theme';
 import { ResultCard } from '@/components/exam/ResultCard';
+import { celebratedKeys, fetchMastery } from '@/data/mastery';
 import { fetchResults, markNudgeShown, nudgeShownBefore } from '@/data/results';
+import { shouldCelebrate } from '@/domain/mastery';
 import { buildResults, retakeNudge } from '@/domain/results';
 
 const RESULTS_SCREEN_COPY = {
@@ -31,6 +33,9 @@ const RESULTS_SCREEN_COPY = {
  * opens Home, where those parts wait under "Recommended for you" (the server
  * keeps them there until the pupil works on them). "Retake now" opens the
  * exam: the server gives Paper B, then A and B again as repeat papers.
+ *
+ * S32 (D-70): once this paper's results are final and it reached mastery, the
+ * celebration opens, once per achievement. Not mastered yet: nothing changes.
  */
 export default function Results() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -51,6 +56,22 @@ export default function Results() {
       if (!live || seen) return;
       setNudge(line);
       void markNudgeShown(attemptId);
+    });
+    return () => {
+      live = false;
+    };
+  }, [data, attemptId]);
+
+  // The celebration, once, after final results that reached mastery (runbook S32 item 3).
+  const celebrating = useRef(false);
+  useEffect(() => {
+    if (!data || data.input.state !== 'final' || celebrating.current) return;
+    let live = true;
+    void Promise.all([fetchMastery(data.topicCode), celebratedKeys()]).then(([found, seenKeys]) => {
+      if (!live || celebrating.current) return;
+      if (!shouldCelebrate({ attemptId, resultsState: data.input.state, mastery: found?.mastery ?? null, seenKeys })) return;
+      celebrating.current = true;
+      router.push({ pathname: '/mastered/[id]', params: { id: data.topicCode } });
     });
     return () => {
       live = false;

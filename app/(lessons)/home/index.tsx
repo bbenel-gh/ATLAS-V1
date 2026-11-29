@@ -118,7 +118,7 @@ function HomeView({ input: serverInput }: { input: HomeInput }) {
           )}
         </View>
         {chosen?.topics.map((t) => (
-          <TopicCard key={t.topicCode} title={t.title} parts={t.parts} done={t.done} onPress={() => openTopic(t.topicCode)} />
+          <TopicCard key={t.topicCode} title={t.title} parts={t.parts} done={t.done} mastered={t.mastered} onPress={() => openTopic(t.topicCode)} />
         ))}
       </View>
 
@@ -156,7 +156,7 @@ function RecommendedCard({
   const open = () => onOpen(item.topicCode);
   switch (item.kind) {
     case 'topic':
-      return <TopicCard label={COPY.home.setByTeacher} title={item.title} parts={item.parts} done={item.done} onPress={open} />;
+      return <TopicCard label={COPY.home.setByTeacher} title={item.title} parts={item.parts} done={item.done} mastered={item.mastered} onPress={open} />;
     case 'reteach':
       if (item.reason === 'exam') {
         return (
