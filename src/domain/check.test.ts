@@ -69,6 +69,12 @@ describe('model and prompt', () => {
 });
 
 describe('checkInputSchema', () => {
+  it('S33: takes recheck true for a re-check item (try 1 only)', () => {
+    expect(checkInputSchema.safeParse({ ...input, recheck: true, try_number: 1 }).success).toBe(true);
+    expect(checkInputSchema.safeParse({ ...input, recheck: true, try_number: 2 }).success).toBe(false);
+    expect(checkInputSchema.safeParse({ ...input, recheck: 'yes' }).success).toBe(false);
+  });
+
   it('accepts a typed attempt and trims the texts', () => {
     const r = checkInputSchema.parse({ ...input, answer_text: '  Metal ', reason_text: ' because ' });
     expect(r.answer_text).toBe('Metal');
