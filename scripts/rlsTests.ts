@@ -12,11 +12,13 @@
  * in atlas-dev never makes a check pass or fail. Write attempts that are
  * supposed to be refused are re-read as the admin to prove nothing changed.
  */
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
+import { generatePupilCode } from '../src/domain/pupilCode.ts';
 import { assertAtlasDev, parseEnvFile } from './lib/devTarget.ts';
 import {
   CLASS_7A_PUPIL_IDS,
@@ -165,6 +167,7 @@ const ALL_TABLES = [
   'video_versions', 'check_items', 'worked_examples', 'exam_papers', 'exam_items', 'exam_item_keys',
   'recheck_items', 'overview_responses', 'attempts', 'segment_status', 'flags', 'exam_attempts',
   'exam_answers', 'mastery', 'ai_calls', 'signin_rate', 'class_topics', 'check_results', 'recheck_answers',
+  'admin_audit',
 ] as const;
 
 /**
@@ -589,6 +592,74 @@ async function adminChecks(admin: SupabaseClient) {
   await columnRefused(admin, 'Admin cannot read pin_hash either (service role only)', 'pupils', 'pin_hash', 'id', PUPIL_IDS);
 }
 
+/**
+ * S34 (D-72): the admin audit and the admin PIN functions. Only an admin reads
+ * the audit or runs the functions; the audit holds column names, never values,
+ * so no pupil name reaches it.
+ */
+async function adminShellChecks(who: string, client: SupabaseClient, isAdmin: boolean) {
+  const audit = await client.from('admin_audit').select('id').limit(1);
+  if (!isAdmin) check(`${who} reads nothing from admin_audit`, (audit.data ?? []).length === 0);
+  const write = await client.from('admin_audit').insert({ action: 'classes.update', changed: [] });
+  check(`${who} cannot write admin_audit`, write.error !== null, 'insert was accepted');
+  if (!isAdmin) {
+    const states = await client.rpc('admin_pin_states', { p_class_id: CLASSES.A.id });
+    check(`${who} cannot call admin_pin_states`, states.error !== null, 'call was accepted');
+    const reset = await client.rpc('admin_reset_pin', { p_pupil_id: P1 });
+    check(`${who} cannot call admin_reset_pin`, reset.error !== null, 'call was accepted');
+    const unlock = await client.rpc('admin_unlock_code', { p_pupil_id: P1 });
+    check(`${who} cannot call admin_unlock_code`, unlock.error !== null, 'call was accepted');
+    return;
+  }
+
+  // Admin: PIN states for class 7A, without the hash.
+  const states = await client.rpc('admin_pin_states', { p_class_id: CLASSES.A.id });
+  const rows = (states.data ?? []) as Record<string, unknown>[];
+  check('Admin reads PIN states for Test Basic 7A, no hash',
+    !states.error && sameSet(rows.map((r) => r.pupil_id), CLASS_7A_PUPIL_IDS) && rows.every((r) => typeof r.has_pin === 'boolean' && !('pin_hash' in r)),
+    states.error?.message ?? JSON.stringify(rows));
+
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const unlock = await client.rpc('admin_unlock_code', { p_pupil_id: P1 });
+  check('Admin unlocks a code', !unlock.error && unlock.data === true, unlock.error?.message);
+
+  // A throwaway pupil for reset and the audit, deleted again at the end.
+  const code = generatePupilCode((n) => new Uint8Array(randomBytes(n)));
+  const made = await client.from('pupils')
+    .insert({ class_id: CLASSES.A.id, display_name: 'Auditcheck Name', code, signed_up_by: 'admin' })
+    .select('id').single();
+  check('Admin adds a pupil', !made.error && !!made.data, made.error?.message);
+  const tempId = (made.data as { id: string } | null)?.id;
+  if (tempId) {
+    const reset = await client.rpc('admin_reset_pin', { p_pupil_id: tempId });
+    check('Admin resets a PIN', !reset.error && reset.data === true, reset.error?.message);
+    const renamed = await client.from('pupils').update({ display_name: 'Auditcheck Other' }).eq('id', tempId);
+    check('Admin renames the pupil', !renamed.error, renamed.error?.message);
+    const consent = await client.from('consents')
+      .insert({ pupil_id: tempId, method: 'paper', recorded_by: STAFF.admin.id, given_at: new Date().toISOString(), form_ref: 'AUDIT-FORM' });
+    check('Admin records a paper consent', !consent.error, consent.error?.message);
+    const withdrawn = await client.from('consents').update({ withdrawn_at: new Date().toISOString() }).eq('pupil_id', tempId).is('withdrawn_at', null);
+    check('Admin withdraws the consent', !withdrawn.error, withdrawn.error?.message);
+
+    const log = await client.from('admin_audit').select('staff_id, action, target_id, changed, at').gte('at', since);
+    const lines = (log.data ?? []) as { staff_id: string; action: string; target_id: string; changed: string[] }[];
+    const has = (action: string, target: string) => lines.some((l) => l.action === action && l.target_id === target && l.staff_id === STAFF.admin.id);
+    check('Audit has the unlock, by the admin', has('pupils.unlock_code', P1), JSON.stringify(lines));
+    check('Audit has the new pupil, the reset, the rename, the consent and the withdrawal',
+      has('pupils.insert', tempId) && has('pupils.reset_pin', tempId) && has('pupils.update', tempId)
+        && lines.some((l) => l.action === 'consents.insert') && lines.some((l) => l.action === 'consents.update'),
+      JSON.stringify(lines.map((l) => l.action)));
+    const rename = lines.find((l) => l.action === 'pupils.update' && l.target_id === tempId);
+    check('The rename names the column only', JSON.stringify(rename?.changed) === JSON.stringify(['display_name']), JSON.stringify(rename));
+    const text = JSON.stringify(lines);
+    check('No pupil text in the audit (no names, no form reference)', !/Auditcheck|AUDIT-FORM/.test(text));
+    const reread = await client.from('pupils').select('id').eq('id', tempId);
+    check('The reset pupil is still there', (reread.data ?? []).length === 1);
+    const gone = await client.from('pupils').delete().eq('id', tempId);
+    check('Admin deletes the throwaway pupil', !gone.error, gone.error?.message);
+  }
+}
+
 async function main() {
   console.log(`RLS suite against atlas-dev, ${new Date().toISOString()}`);
   await anonChecks();
@@ -629,6 +700,12 @@ async function main() {
   await alertChecks('P1', await signIn(USERS.p1), false);
   await alertChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
   await alertChecks('Admin', admin, true);
+
+  section('Admin audit and PIN functions (S34)');
+  await adminShellChecks('anon', newClient(), false);
+  await adminShellChecks('P1', await signIn(USERS.p1), false);
+  await adminShellChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
+  await adminShellChecks('Admin', admin, true);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

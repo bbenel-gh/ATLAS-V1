@@ -150,6 +150,16 @@ describe('consentState', () => {
     ).toEqual({ kind: 'active', id: 'b', method: 'paper', givenAt: '2026-11-28T12:00:00Z', formRef: 'NEW' });
   });
 
+  it('picks the newest of two consents not withdrawn', () => {
+    expect(
+      consentState([
+        { id: 'a', method: 'in_app', given_at: '2026-11-21T12:00:00Z', form_ref: null, withdrawn_at: null },
+        { id: 'b', method: 'paper', given_at: '2026-11-29T12:00:00Z', form_ref: 'P2', withdrawn_at: null },
+        { id: 'c', method: 'paper', given_at: '2026-11-25T12:00:00Z', form_ref: 'P1', withdrawn_at: null },
+      ]),
+    ).toMatchObject({ kind: 'active', id: 'b' });
+  });
+
   it('is active for an in-app guardian consent with no form reference', () => {
     expect(
       consentState([{ id: 'c', method: 'in_app', given_at: '2026-11-28T08:00:00Z', form_ref: null, withdrawn_at: null }]),

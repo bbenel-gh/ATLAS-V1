@@ -5,7 +5,7 @@ import { Inter_400Regular, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import * as Sentry from '@sentry/react-native';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { Fragment, useEffect } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
@@ -68,7 +68,10 @@ AppState.addEventListener('change', (state) => {
  * and are registered at startup, so the app also works in Expo Go.
  */
 function RootLayout() {
-  const locked = useLockStore((s) => s.locked);
+  const pathname = usePathname();
+  // S34 (D-72): the web dashboard is for staff, so the pupil PIN lock never covers it.
+  const onDashboard = Platform.OS === 'web' && pathname.startsWith('/admin');
+  const locked = useLockStore((s) => s.locked) && !onDashboard;
   const [loaded, error] = useFonts({
     Inter_400Regular,
     Inter_600SemiBold,

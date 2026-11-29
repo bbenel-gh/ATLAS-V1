@@ -14,6 +14,41 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_audit: {
+        Row: {
+          action: string
+          at: string
+          changed: string[]
+          id: number
+          staff_id: string | null
+          target_id: string | null
+        }
+        Insert: {
+          action: string
+          at?: string
+          changed?: string[]
+          id?: never
+          staff_id?: string | null
+          target_id?: string | null
+        }
+        Update: {
+          action?: string
+          at?: string
+          changed?: string[]
+          id?: never
+          staff_id?: string | null
+          target_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_audit_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_calls: {
         Row: {
           created_at: string
@@ -1543,6 +1578,16 @@ export type Database = {
       }
     }
     Functions: {
+      admin_pin_states: {
+        Args: { p_class_id: string }
+        Returns: {
+          has_pin: boolean
+          locked_until: string
+          pupil_id: string
+        }[]
+      }
+      admin_reset_pin: { Args: { p_pupil_id: string }; Returns: boolean }
+      admin_unlock_code: { Args: { p_pupil_id: string }; Returns: boolean }
       alert_cron_secret_ok: { Args: { p_secret: string }; Returns: boolean }
       approve_exam_mark: {
         Args: { p_answer_id: string; p_marks: number }

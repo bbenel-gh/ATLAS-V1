@@ -22,7 +22,9 @@ export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
     storage: AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false,
+    // S34 (D-72): on the web the staff magic link comes back with the session
+    // in the address, and the client reads it. Phones never get one.
+    detectSessionInUrl: Platform.OS === 'web',
   },
 });
 

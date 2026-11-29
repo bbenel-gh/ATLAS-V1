@@ -403,3 +403,21 @@ Phone A with the dev build. Content imported with re-check reasons (`npm run con
 6. Miss (TEST-P2). On the computer: `npm run mastery:dev -- --pupil p2 --percent 85`. Sign in as TEST-P2, "Make re-check due now", reopen. Answer items 1 and 2 badly. Pass: "Let's look at a few parts again." and "Back to my lessons", no score, no "failed". Home: no "Mastered" on the card, and the parts of items 1 and 2 wait under "Recommended for you".
 7. Offline (rule 5): repeat step 6 setup for TEST-P1, then turn on airplane mode before "Start". Pass: the questions still show and take taps after the check gives up, and the end line shows. Turn airplane mode off and wait 15 seconds. On the computer: `npx supabase db query --linked --read-only "select status, recheck_result from mastery m join topics t on t.id = m.topic_id where t.code = 'B7-MATERIALS';"` shows the result.
 8. Preview build check (on the computer): `npm run check:stripped`. Pass: every marker, `atlas-dev-recheck-due` included, is in the dev bundle and absent from the release bundle.
+
+## B10 admin shell (S34)
+
+A laptop with Chrome or Edge, and Phone A with the dev build. Needs the S34 migration on atlas-dev, the dashboard deployed (or `npx expo start --web` on this computer), and a staff row for your email in atlas-dev (see `ops/STATUS.md`, "Bright must set up").
+
+1. Open `<dashboard URL>/admin`. Pass: "ATLAS for teachers" and a "Staff email" box. Type an email with no staff account and tap "Send me a link". Pass: "If ... has a staff account, a sign-in link is on its way." and no email arrives.
+2. Type your staff email, tap "Send me a link", open the link on the same laptop. Pass: the left menu (Flags, Pupils, Progress, Classes, AI usage), "Signed in as <your name> (admin)", 1px line borders, no shadows.
+3. Classes, "Add a class": name "Test Basic 7C", level Basic 7, teacher "Teacher 7A Test". Save. Pass: the row shows with 0 pupils. Tap "Edit", change the name to "Test Basic 7C2", save. Pass: the new name shows.
+4. Tap "Pupils" on that row. "Paste a list": three first names on three lines. Pass: "Add 3 pupils", then "Added 3 pupils.", three rows with 6-character codes (no 0, O, 1 or I), PIN "No PIN yet", consent "Not recorded".
+5. "Print code sheet". Pass: a new tab with 3 cards (class, name, code, "Keep this code. Do not share your PIN."); print preview fits A4.
+6. "Record consent" on two pupils: today's date and a form reference, "Save consent". Pass: "Given <date> (paper, <ref>)". Try a date after today. Pass: "The date the form was signed cannot be after today."
+7. Phone A: sign in with the code of a pupil with consent, choose a PIN. Pass: the AI notice, then onboarding. Sign out ("Not you?"), sign in with the pupil without consent. Pass: the waiting screen.
+8. Laptop: "Withdraw consent" on the first pupil. Phone A: sign that pupil in again. Pass: the waiting screen.
+9. Laptop: "Reset PIN" on that pupil. Pass: PIN shows "No PIN yet". Phone A: sign in with the code. Pass: it asks for a new PIN.
+10. Phone A: type a wrong PIN 5 times for another pupil. Laptop: reload Pupils. Pass: "Locked for 15 more minutes" and "Unlock". Tap it. Pass: "Code unlocked.", and Phone A signs in with the right PIN.
+11. Audit (on the computer): `npx supabase db query --linked --read-only "select action, changed, at from admin_audit order by at desc limit 20;"`. Pass: one line per action above, by your staff id, column names only, no pupil names or form references.
+12. A teacher (sign in as the 7A teacher's email, if it receives mail). Pass: only "Progress" in the menu. A pupil account: "This page is for teachers."
+13. Phone A with the preview build: on the computer, `npx uri-scheme open atlas://admin --android`. Pass: the app's start (sign-in or Home), never the dashboard. On the computer: `npm run check:stripped`. Pass: "Neither Android bundle has the web dashboard".
