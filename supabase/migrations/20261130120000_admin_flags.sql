@@ -236,3 +236,23 @@ revoke all on function public.admin_review_theory(uuid, integer[]) from public, 
 grant execute on function public.admin_flag_list() to authenticated;
 grant execute on function public.admin_decide_flag(uuid, public.flag_action, text) to authenticated;
 grant execute on function public.admin_review_theory(uuid, integer[]) to authenticated;
+
+-- 6. Teachers read flags only when an admin allows it, per teacher (Bright,
+--    30 Nov 2026, D-73). Off by default. Then only their own class's flags,
+--    as before. Only an admin changes the switch (staff_admin_update, S05).
+alter table public.staff add column can_read_flags boolean not null default false;
+
+create function public.teacher_may_read_flags()
+returns boolean language sql stable security definer set search_path = ''
+as $$
+  select coalesce((select s.can_read_flags from public.staff s where s.user_id = auth.uid() and s.role = 'teacher'), false)
+$$;
+revoke all on function public.teacher_may_read_flags() from public, anon, authenticated;
+grant execute on function public.teacher_may_read_flags() to authenticated;
+
+drop policy flags_select on public.flags;
+create policy flags_select on public.flags for select to authenticated
+  using (
+    (select public.is_admin())
+    or ((select public.teacher_may_read_flags()) and public.is_teacher_of_pupil(pupil_id))
+  );

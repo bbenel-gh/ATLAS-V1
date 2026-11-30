@@ -9,7 +9,7 @@ import { PillButton } from '@/components/common/PillButton';
 import { Body, Heading, Label } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
 import { borderWidth, colors, radius, spacing } from '@/components/common/theme';
-import { createClass, fetchClasses, fetchTeachers, updateClass, type ClassRow, type TeacherRow } from '@/data/admin';
+import { createClass, fetchClasses, fetchTeachers, setTeacherReadsFlags, updateClass, type ClassRow, type TeacherRow } from '@/data/admin';
 import { validateClassForm } from '@/domain/adminForms';
 
 import { ADMIN_COPY } from './adminCopy';
@@ -93,6 +93,45 @@ export function ClassesPage() {
                   }
                 />
               </View>
+            ),
+          },
+        ]}
+      />
+      <TeachersTable teachers={teachers.data} />
+    </>
+  );
+}
+
+/** S35 (D-73): teachers read no flags unless the admin allows it here, one teacher at a time. */
+function TeachersTable({ teachers }: { teachers: TeacherRow[] }) {
+  const queryClient = useQueryClient();
+  const toggle = useMutation({
+    mutationFn: (t: TeacherRow) => setTeacherReadsFlags(t.id, !t.can_read_flags),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['adminTeachers'] }),
+  });
+  return (
+    <>
+      <Heading size="heading">Teachers</Heading>
+      <Body muted>{"A teacher sees their own class's flags only if you allow it here."}</Body>
+      {toggle.isError ? <Body accessibilityLiveRegion="polite">{ADMIN_COPY.pupils.failed}</Body> : null}
+      <Table<TeacherRow>
+        rows={teachers}
+        rowKey={(t) => t.id}
+        empty="No teacher accounts yet."
+        columns={[
+          { key: 'name', title: C.teacher, flex: 2, render: (t) => t.display_name },
+          { key: 'flags', title: 'Reads flags', render: (t) => (t.can_read_flags ? 'Yes' : 'No') },
+          {
+            key: 'action',
+            title: '',
+            flex: 2,
+            render: (t) => (
+              <SmallButton
+                label={t.can_read_flags ? 'Stop flag access' : 'Allow flag access'}
+                accessibilityLabel={`${t.can_read_flags ? 'Stop flag access' : 'Allow flag access'} for ${t.display_name}`}
+                disabled={toggle.isPending}
+                onPress={() => toggle.mutate(t)}
+              />
             ),
           },
         ]}

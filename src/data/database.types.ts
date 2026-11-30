@@ -501,8 +501,8 @@ export type Database = {
           answer: string | null
           answer_option: number | null
           approved_at: string | null
-          approved_points: number[] | null
           approved_by: string | null
+          approved_points: number[] | null
           attempt_id: string
           borderline: boolean
           created_at: string
@@ -518,8 +518,8 @@ export type Database = {
           answer?: string | null
           answer_option?: number | null
           approved_at?: string | null
-          approved_points?: number[] | null
           approved_by?: string | null
+          approved_points?: number[] | null
           attempt_id: string
           borderline?: boolean
           created_at?: string
@@ -535,8 +535,8 @@ export type Database = {
           answer?: string | null
           answer_option?: number | null
           approved_at?: string | null
-          approved_points?: number[] | null
           approved_by?: string | null
+          approved_points?: number[] | null
           attempt_id?: string
           borderline?: boolean
           created_at?: string
@@ -1420,6 +1420,7 @@ export type Database = {
       }
       staff: {
         Row: {
+          can_read_flags: boolean
           created_at: string
           display_name: string
           id: string
@@ -1427,6 +1428,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          can_read_flags?: boolean
           created_at?: string
           display_name: string
           id?: string
@@ -1434,6 +1436,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          can_read_flags?: boolean
           created_at?: string
           display_name?: string
           id?: string
@@ -1844,6 +1847,7 @@ export type Database = {
         Args: { item: Database["public"]["Tables"]["check_items"]["Row"] }
         Returns: boolean[]
       }
+      teacher_may_read_flags: { Args: never; Returns: boolean }
       theory_marking_due: {
         Args: { p_limit: number }
         Returns: {
@@ -2014,7 +2018,13 @@ export const Constants = {
       consent_method: ["paper", "in_app"],
       exam_attempt_status: ["in_progress", "submitted", "marked"],
       exam_item_kind: ["objective", "theory"],
-      flag_action: ["content_fix", "human_help", "handled", "agree", "disagree"],
+      flag_action: [
+        "content_fix",
+        "human_help",
+        "handled",
+        "agree",
+        "disagree",
+      ],
       flag_kind: ["stalled", "borderline", "safeguarding"],
       input_mode: ["typed", "tap", "handwriting"],
       mastery_status: ["achieved", "confirmed", "revision"],

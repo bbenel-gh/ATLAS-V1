@@ -76,10 +76,10 @@ export async function fetchClasses(): Promise<ClassRow[]> {
   }));
 }
 
-export type TeacherRow = { id: string; display_name: string };
+export type TeacherRow = { id: string; display_name: string; can_read_flags: boolean };
 
 export async function fetchTeachers(): Promise<TeacherRow[]> {
-  const { data, error } = await supabase.from('staff').select('id, display_name').eq('role', 'teacher').order('display_name');
+  const { data, error } = await supabase.from('staff').select('id, display_name, can_read_flags').eq('role', 'teacher').order('display_name');
   fail(error);
   return data ?? [];
 }
@@ -102,6 +102,12 @@ export async function updateClass(id: string, input: { name: string; level: stri
       teacher_id: input.teacherId,
     })
     .eq('id', id);
+  fail(error);
+}
+
+/** S35 (D-73): a teacher reads their class's flags only when an admin allows it. */
+export async function setTeacherReadsFlags(staffId: string, allowed: boolean): Promise<void> {
+  const { error } = await supabase.from('staff').update({ can_read_flags: allowed }).eq('id', staffId).eq('role', 'teacher');
   fail(error);
 }
 

@@ -516,9 +516,18 @@ async function teacherChecks(admin: SupabaseClient) {
   for (const table of PUPIL_TABLES) {
     await seesOnly(t7a, 'Teacher 7A', table, 'pupil_id', PUPIL_IDS, OWNERS[table].filter((p) => CLASS_7A_PUPIL_IDS.includes(p)), table);
   }
-  await seesOnly(t7a, 'Teacher 7A', 'flags', 'pupil_id', PUPIL_IDS, [P1, P2], 'flags');
+  // S35 (D-73): a teacher reads flags only when an admin allows it, and then only their own class's.
+  await seesNothing(t7a, 'Teacher 7A reads no flags until an admin allows it', 'flags', 'pupil_id', PUPIL_IDS);
+  const selfAllow = await t7a.from('staff').update({ can_read_flags: true }).eq('id', STAFF.teacher7A.id).select('id');
+  check('Teacher 7A cannot allow themselves to read flags', !!selfAllow.error || (selfAllow.data ?? []).length === 0, JSON.stringify(selfAllow.data));
+  const allow = await admin.from('staff').update({ can_read_flags: true }).eq('id', STAFF.teacher7A.id).select('id');
+  check('Admin allows Teacher 7A to read flags', !allow.error && (allow.data ?? []).length === 1, allow.error?.message);
+  await seesOnly(t7a, 'Teacher 7A (allowed)', 'flags', 'pupil_id', PUPIL_IDS, [P1, P2], 'flags');
+  await seesNothing(t7a, "Teacher 7A (allowed) still cannot read P4's flags", 'flags', 'pupil_id', [P4]);
+  const disallow = await admin.from('staff').update({ can_read_flags: false }).eq('id', STAFF.teacher7A.id).select('id');
+  check('Admin switches it off again', !disallow.error && (disallow.data ?? []).length === 1, disallow.error?.message);
+  await seesNothing(t7a, 'Teacher 7A reads no flags once it is switched off', 'flags', 'pupil_id', PUPIL_IDS);
   await seesNothing(t7a, 'Teacher 7A cannot read P4 at all', 'pupils', 'id', [P4]);
-  await seesNothing(t7a, "Teacher 7A cannot read P4's flags", 'flags', 'pupil_id', [P4]);
   await seesOnly(t7a, 'Teacher 7A', 'classes', 'id', [CLASSES.A.id, CLASSES.B.id], [CLASSES.A.id], 'class');
   await seesOnly(t7a, 'Teacher 7A', 'staff', 'id', Object.values(STAFF).map((s) => s.id), [STAFF.teacher7A.id], 'staff');
   await seesNothing(t7a, 'Teacher 7A cannot read ai_calls', 'ai_calls', 'pupil_id', PUPIL_IDS);
@@ -552,7 +561,7 @@ async function teacherChecks(admin: SupabaseClient) {
   const t7b = await signIn(USERS.teacher7B);
   await seesOnly(t7b, 'Teacher 7B', 'pupils', 'id', PUPIL_IDS, [P4], 'pupil (P4 only)');
   await seesOnly(t7b, 'Teacher 7B', 'attempts', 'pupil_id', PUPIL_IDS, [P4], 'attempts');
-  await seesOnly(t7b, 'Teacher 7B', 'flags', 'pupil_id', PUPIL_IDS, [P4], 'flags');
+  await seesNothing(t7b, 'Teacher 7B reads no flags (not allowed)', 'flags', 'pupil_id', PUPIL_IDS);
   await seesOnly(t7b, 'Teacher 7B', 'class_topics', 'class_id', [CLASSES.A.id, CLASSES.B.id], [CLASSES.B.id], 'class_topics');
 }
 
