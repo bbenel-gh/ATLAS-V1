@@ -733,6 +733,22 @@ async function adminFlagsChecks(who: string, client: SupabaseClient, isAdmin: bo
   }
 }
 
+/**
+ * S36 (D-74): the progress views read through RLS (security_invoker) and need
+ * a staff row. An admin reads every test pupil, a teacher only their class,
+ * a pupil and anon nothing (not even their own row).
+ */
+async function progressViewChecks(who: string, client: SupabaseClient, expected: string[]) {
+  const classIds = [CLASSES.A.id, CLASSES.B.id];
+  const expectedClasses = [...new Set(PUPILS_LIST_CLASS(expected))];
+  await seesOnly(client, who, 'admin_progress', 'pupil_id', PUPIL_IDS, expected, 'progress');
+  // The seeded exam attempts are not handed in, so no role sees a sitting; npm run try:progress covers a handed-in one.
+  if (expected.length === 0) await seesNothing(client, `${who} reads no exam sittings`, 'admin_exam_sittings', 'pupil_id', PUPIL_IDS);
+  await seesOnly(client, who, 'admin_stall_counts', 'class_id', classIds, expectedClasses, 'stall count');
+  await seesOnly(client, who, 'admin_pilot_measures', 'class_id', classIds, expectedClasses, 'pilot measure');
+}
+const PUPILS_LIST_CLASS = (ids: string[]) => Object.values(PUPILS).filter((p) => ids.includes(p.id)).map((p) => p.classId);
+
 async function main() {
   console.log(`RLS suite against atlas-dev, ${new Date().toISOString()}`);
   await anonChecks();
@@ -785,6 +801,13 @@ async function main() {
   await adminFlagsChecks('P1', await signIn(USERS.p1), false);
   await adminFlagsChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
   await adminFlagsChecks('Admin', admin, true);
+
+  section('Progress views (S36)');
+  await progressViewChecks('anon', newClient(), []);
+  await progressViewChecks('P1', await signIn(USERS.p1), []);
+  await progressViewChecks('Teacher 7A', await signIn(USERS.teacher7A), CLASS_7A_PUPIL_IDS);
+  await progressViewChecks('Teacher 7B', await signIn(USERS.teacher7B), [PUPILS.p4.id]);
+  await progressViewChecks('Admin', admin, PUPIL_IDS);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

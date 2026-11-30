@@ -22,6 +22,7 @@ import {
   type Section,
 } from '@/domain/adminFlags';
 
+import { Chips } from './Chips';
 import { SmallButton } from './SmallButton';
 
 /** "Within a minute" (runbook S35 You check): the list refreshes every 30 seconds. */
@@ -95,22 +96,6 @@ export function FlagsPage() {
       <Group title="Borderline checks" rows={shown.borderlineCheck} empty="No borderline checks here." />
       <Group title="Borderline theory marks" rows={shown.borderlineTheory} empty="No theory marks waiting here." />
     </>
-  );
-}
-
-function Chips<K extends string | null>({ label, options, value, onChange }: { label: string; options: { key: K; label: string }[]; value: K; onChange: (k: K) => void }) {
-  return (
-    <View style={styles.chipRow}>
-      <Label>{label}</Label>
-      {options.map((o) => (
-        <SmallButton
-          key={o.key ?? 'all'}
-          label={`${o.key === value ? '● ' : ''}${o.label}`}
-          accessibilityLabel={`${label}: ${o.label}${o.key === value ? ', chosen' : ''}`}
-          onPress={() => onChange(o.key)}
-        />
-      ))}
-    </View>
   );
 }
 

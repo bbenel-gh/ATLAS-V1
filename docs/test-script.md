@@ -421,3 +421,18 @@ A laptop with Chrome or Edge, and Phone A with the dev build. Needs the S34 migr
 11. Audit (on the computer): `npx supabase db query --linked --read-only "select action, changed, at from admin_audit order by at desc limit 20;"`. Pass: one line per action above, by your staff id, column names only, no pupil names or form references.
 12. A teacher (sign in as the 7A teacher's email, if it receives mail). Pass: only "Progress" in the menu. A pupil account: "This page is for teachers."
 13. Phone A with the preview build: on the computer, `npx uri-scheme open atlas://admin --android`. Pass: the app's start (sign-in or Home), never the dashboard. On the computer: `npm run check:stripped`. Pass: "Neither Android bundle has the web dashboard".
+
+## B10 progress (S36)
+
+A laptop with Chrome or Edge, and a spreadsheet program (Excel, LibreOffice or Google Sheets). Needs the S36 migration on atlas-dev and the dashboard deployed (or `npx expo start --web` on this computer). Run `npm run seed:dev` first, so TEST-P1 to TEST-P3 are in Test Basic 7A.
+
+1. On the computer: `npm run try:progress`. Pass: "All checks passed." It gives TEST-P1 to P3 a known state, checks every cell as the admin, both teachers, TEST-P1 and anon, then puts things back.
+2. To see that state on the laptop, comment out the `finally` block's clean-up in `scripts/tryProgress.ts` for one run (put it back afterwards and run `npm run seed:dev`). Sign in, open "Progress", choose "Test Basic 7A". Pass, row by row:
+   - Ama Test: Onboarding Done, Overview Done, 1A "Complete on try 1", 1B "Moved on after 3 tries", 1C "Complete on try 2", 1D and 1E "Not started", Exam latest and best "Paper A, 85%", Mastery "Achieved, re-check to come", Re-check "Due <date in 3 days>".
+   - Kofi Test: Overview "Not yet", 1C "In progress, 2 of 3 tries used", "No exam yet", Mastery "Back to revision", Re-check "Missed, 1 of 3".
+   - Esi Test: Onboarding "Not yet", every segment "Not started", Last active "Not yet".
+3. Stall counts. Pass: 1B "Moved on" 1 of 1 (100%); 1C "Wrong-reason retries ending sound" 1 of 2 (50%).
+4. Pilot measures (admin only). Pass: "Finished onboarding to exam" 1 of 3; "Segments completed within 3 tries" 2 of 4; "Paper A" 85% average, 1 pupil; "Re-check" 0 of 1 passed; "Borderline checks agreed" 1 of 2; "Borderline theory marks approved unchanged" 1 of 1.
+5. No cell uses colour alone and nothing is red. Every state is a word.
+6. "Download CSV". Open the file in a spreadsheet. Pass: one header row (Pupil, Class, Onboarding, Overview, 1A to 1E, Exam latest, Exam best, Mastery, Re-check, Last active), one row per pupil, names as on the page, and no answers, reasons or "TRYPROGRESS" words anywhere.
+7. Sign in as the 7A teacher (if the email receives mail). Pass: "Progress" shows only Test Basic 7A, with the stall counts and no pilot measures box.

@@ -1574,6 +1574,82 @@ export type Database = {
       }
     }
     Views: {
+      admin_exam_sittings: {
+        Row: {
+          exam_attempt_id: string | null
+          final: boolean | null
+          paper: string | null
+          percent: number | null
+          pupil_id: string | null
+          submitted_at: string | null
+          topic_id: string | null
+        }
+        Relationships: []
+      }
+      admin_pilot_measures: {
+        Row: {
+          checks_agreed: number | null
+          checks_decided: number | null
+          class_id: string | null
+          class_name: string | null
+          onboarded: number | null
+          onboarding_to_exam: number | null
+          paper_a_mean: number | null
+          paper_a_pupils: number | null
+          parts_started: number | null
+          parts_within_3: number | null
+          pupils: number | null
+          recheck_mean_sound: number | null
+          recheck_passed: number | null
+          recheck_pupils: number | null
+          theory_approved: number | null
+          theory_unchanged: number | null
+          topic_id: string | null
+        }
+        Relationships: []
+      }
+      admin_progress: {
+        Row: {
+          best_paper: string | null
+          best_percent: number | null
+          class_id: string | null
+          class_name: string | null
+          display_name: string | null
+          last_active: string | null
+          latest_final: boolean | null
+          latest_paper: string | null
+          latest_percent: number | null
+          mastery_status: string | null
+          onboarded: boolean | null
+          overview_done: boolean | null
+          pupil_id: string | null
+          recheck_answered: number | null
+          recheck_due_at: string | null
+          recheck_result: string | null
+          recheck_sound: number | null
+          segments: Json | null
+          topic_code: string | null
+          topic_id: string | null
+        }
+        Relationships: []
+      }
+      admin_stall_counts: {
+        Row: {
+          class_id: string | null
+          class_name: string | null
+          ended_sound: number | null
+          pupils_complete: number | null
+          pupils_moved_on: number | null
+          pupils_started: number | null
+          pupils_still_moved_on: number | null
+          segment_code: string | null
+          segment_id: string | null
+          sort_order: number | null
+          topic_id: string | null
+          wrong_reason_retries: number | null
+        }
+        Relationships: []
+      }
       ai_usage_daily: {
         Row: {
           avg_latency_ms: number | null
@@ -1748,6 +1824,7 @@ export type Database = {
       has_consent: { Args: { p_pupil_id: string }; Returns: boolean }
       is_admin: { Args: never; Returns: boolean }
       is_signed_in_user: { Args: never; Returns: boolean }
+      is_staff: { Args: never; Returns: boolean }
       is_teacher_of: { Args: { p_class_id: string }; Returns: boolean }
       is_teacher_of_pupil: { Args: { p_pupil_id: string }; Returns: boolean }
       kick_safeguarding_alerts: { Args: never; Returns: undefined }
