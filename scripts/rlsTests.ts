@@ -669,6 +669,61 @@ async function adminShellChecks(who: string, client: SupabaseClient, isAdmin: bo
   }
 }
 
+/**
+ * S35 (D-73): the flags page functions are for admins only. The admin checks
+ * use throwaway flags (no safeguarding flag, which would send a real alert
+ * email), and delete them again.
+ */
+async function adminFlagsChecks(who: string, client: SupabaseClient, isAdmin: boolean) {
+  const list = await client.rpc('admin_flag_list');
+  const decide = await client.rpc('admin_decide_flag', { p_flag_id: rowIds(1).flag, p_action: 'agree', p_note: 'RLS check' });
+  const review = await client.rpc('admin_review_theory', { p_answer_id: rowIds(1).examAnswer, p_points: [0] });
+  if (!isAdmin) {
+    check(`${who} cannot call admin_flag_list`, list.error !== null, 'call was accepted');
+    check(`${who} cannot call admin_decide_flag`, decide.error !== null, 'call was accepted');
+    check(`${who} cannot call admin_review_theory`, review.error !== null, 'call was accepted');
+    return;
+  }
+  const rows = (list.data ?? []) as { id: string; pupil_name: string; class_name: string | null }[];
+  const seeded = rows.filter((r) => [1, 2, 4].some((n) => r.id === rowIds(n).flag));
+  check('Admin lists every seeded flag with the pupil name and class', !list.error && seeded.length === 3 && seeded.every((r) => r.pupil_name && r.class_name),
+    list.error?.message ?? JSON.stringify(seeded));
+  check('Admin cannot approve marks on an objective answer', review.error?.code === '22023', review.error?.message ?? 'accepted');
+
+  // Throwaway flags for P1, deleted at the end.
+  const made = await client.from('flags').insert([
+    { pupil_id: P1, kind: 'stalled', segment_id: CONTENT.segmentId, note: 'RLS throwaway' },
+    { pupil_id: P1, kind: 'borderline', segment_id: CONTENT.segmentId, note: 'RLS throwaway' },
+  ]).select('id, kind');
+  const made2 = (made.data ?? []) as { id: string; kind: string }[];
+  const stalled = made2.find((f) => f.kind === 'stalled')?.id;
+  const borderline = made2.find((f) => f.kind === 'borderline')?.id;
+  check('Admin makes two throwaway flags', !made.error && !!stalled && !!borderline, made.error?.message);
+  if (stalled && borderline) {
+    const wrong = await client.rpc('admin_decide_flag', { p_flag_id: stalled, p_action: 'agree', p_note: 'x' });
+    check('A stalled flag refuses "agree"', wrong.error?.code === '22023', wrong.error?.message ?? 'accepted');
+    const empty = await client.rpc('admin_decide_flag', { p_flag_id: borderline, p_action: 'agree', p_note: '   ' });
+    check('A decision with no note is refused', empty.error?.code === '22023', empty.error?.message ?? 'accepted');
+    const fix = await client.rpc('admin_decide_flag', { p_flag_id: stalled, p_action: 'content_fix', p_note: 'Version B confuses melting and dissolving.' });
+    const agree = await client.rpc('admin_decide_flag', { p_flag_id: borderline, p_action: 'disagree', p_note: 'The reason was sound.' });
+    check('Admin decides both', !fix.error && !agree.error, fix.error?.message ?? agree.error?.message);
+    const after = await client.from('flags').select('id, admin_action, admin_note, decided_by, cleared_at').in('id', [stalled, borderline]);
+    const byId = new Map(((after.data ?? []) as { id: string; admin_action: string; admin_note: string; decided_by: string; cleared_at: string | null }[]).map((r) => [r.id, r]));
+    check('The stalled flag keeps its decision and stays open until the pupil completes the segment (FR-26)',
+      byId.get(stalled)?.admin_action === 'content_fix' && byId.get(stalled)?.cleared_at === null && byId.get(stalled)?.decided_by === STAFF.admin.id,
+      JSON.stringify(byId.get(stalled)));
+    check('The borderline check is closed as "disagree"', byId.get(borderline)?.admin_action === 'disagree' && byId.get(borderline)?.cleared_at !== null,
+      JSON.stringify(byId.get(borderline)));
+    const audit = await client.from('admin_audit').select('action, target_id, changed').in('target_id', [stalled, borderline]);
+    const lines = (audit.data ?? []) as { action: string; changed: string[] }[];
+    check('The decisions are in the audit, column names only',
+      lines.filter((l) => l.action === 'flags.update').length === 2 && !JSON.stringify(lines).includes('melting'),
+      JSON.stringify(lines));
+    const gone = await client.from('flags').delete().in('id', [stalled, borderline]);
+    check('Admin deletes the throwaway flags', !gone.error, gone.error?.message);
+  }
+}
+
 async function main() {
   console.log(`RLS suite against atlas-dev, ${new Date().toISOString()}`);
   await anonChecks();
@@ -715,6 +770,12 @@ async function main() {
   await adminShellChecks('P1', await signIn(USERS.p1), false);
   await adminShellChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
   await adminShellChecks('Admin', admin, true);
+
+  section('Flags page functions (S35)');
+  await adminFlagsChecks('anon', newClient(), false);
+  await adminFlagsChecks('P1', await signIn(USERS.p1), false);
+  await adminFlagsChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
+  await adminFlagsChecks('Admin', admin, true);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

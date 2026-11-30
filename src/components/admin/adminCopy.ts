@@ -26,7 +26,6 @@ export const ADMIN_COPY = {
     notYours: 'This page is not part of your account.',
   },
   later: {
-    flags: 'Flags arrive in session S35.',
     progress: 'The progress table arrives in session S36.',
     'ai-usage': 'AI usage arrives in session S37.',
   },

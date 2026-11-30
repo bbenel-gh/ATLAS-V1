@@ -10,9 +10,11 @@ import { borderWidth, colors, radius, spacing, typography } from '@/components/c
 import { fetchSignedIn, signOutStaff } from '@/data/admin';
 import { supabase } from '@/data/supabase';
 import { adminAccess, menuFor, signedInAsLine, type StaffRole } from '@/domain/adminAccess';
+import { unhandledSafeguarding } from '@/domain/adminFlags';
 
 import { AdminSignIn, Centre, NotStaff } from './AdminSignIn';
 import { ADMIN_COPY } from './adminCopy';
+import { useFlags } from './FlagsPage';
 
 /** Present in the web bundle only; scripts/checkStripped.ts proves the Android bundles never hold it. */
 export const ADMIN_SHELL_MARKER = 'atlas-admin-shell';
@@ -96,7 +98,9 @@ function Shell({ role, name, children }: { role: StaffRole; name: string; childr
                 onPress={() => router.push(href)}
                 style={({ pressed }) => [styles.item, current && styles.itemCurrent, pressed && styles.itemPressed]}
               >
-                <Text style={[typography.bodyStrong, styles.itemText]}>{item.label}</Text>
+                <Text style={[typography.bodyStrong, styles.itemText]}>
+                  {item.key === 'flags' && role === 'admin' ? <FlagsLabel label={item.label} /> : item.label}
+                </Text>
               </Pressable>
             );
           })}
@@ -112,6 +116,13 @@ function Shell({ role, name, children }: { role: StaffRole; name: string; childr
       <View style={styles.main}>{children}</View>
     </View>
   );
+}
+
+/** S35: the unhandled safeguarding count beside "Flags", refreshed with the flags list. */
+function FlagsLabel({ label }: { label: string }) {
+  const flags = useFlags();
+  const n = flags.data ? unhandledSafeguarding(flags.data) : 0;
+  return <>{n > 0 ? `${label} (${n} safeguarding)` : label}</>;
 }
 
 const styles = StyleSheet.create({

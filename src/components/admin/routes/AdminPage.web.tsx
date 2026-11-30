@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { ADMIN_COPY } from '@/components/admin/adminCopy';
 import { useStaff } from '@/components/admin/AdminShell';
 import { ClassesPage } from '@/components/admin/ClassesPage';
+import { FlagsPage } from '@/components/admin/FlagsPage';
 import { PupilsPage } from '@/components/admin/PupilsPage';
 import { Screen } from '@/components/common/Screen';
 import { Body, Heading } from '@/components/common/Text';
@@ -26,6 +27,7 @@ function PageBody() {
   const staff = useStaff();
 
   if (!canOpen(staff.role, page)) return <Body>{ADMIN_COPY.shell.notYours}</Body>;
+  if (page === 'flags') return <FlagsPage />;
   if (page === 'classes') return <ClassesPage />;
   if (page === 'pupils') return <PupilsPage />;
 

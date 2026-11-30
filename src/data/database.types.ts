@@ -501,6 +501,7 @@ export type Database = {
           answer: string | null
           answer_option: number | null
           approved_at: string | null
+          approved_points: number[] | null
           approved_by: string | null
           attempt_id: string
           borderline: boolean
@@ -517,6 +518,7 @@ export type Database = {
           answer?: string | null
           answer_option?: number | null
           approved_at?: string | null
+          approved_points?: number[] | null
           approved_by?: string | null
           attempt_id: string
           borderline?: boolean
@@ -533,6 +535,7 @@ export type Database = {
           answer?: string | null
           answer_option?: number | null
           approved_at?: string | null
+          approved_points?: number[] | null
           approved_by?: string | null
           attempt_id?: string
           borderline?: boolean
@@ -753,6 +756,7 @@ export type Database = {
       flags: {
         Row: {
           admin_action: Database["public"]["Enums"]["flag_action"] | null
+          admin_note: string | null
           attempt_id: string | null
           cleared_at: string | null
           created_at: string
@@ -767,6 +771,7 @@ export type Database = {
         }
         Insert: {
           admin_action?: Database["public"]["Enums"]["flag_action"] | null
+          admin_note?: string | null
           attempt_id?: string | null
           cleared_at?: string | null
           created_at?: string
@@ -781,6 +786,7 @@ export type Database = {
         }
         Update: {
           admin_action?: Database["public"]["Enums"]["flag_action"] | null
+          admin_note?: string | null
           attempt_id?: string | null
           cleared_at?: string | null
           created_at?: string
@@ -1578,6 +1584,15 @@ export type Database = {
       }
     }
     Functions: {
+      admin_decide_flag: {
+        Args: {
+          p_action: Database["public"]["Enums"]["flag_action"]
+          p_flag_id: string
+          p_note: string
+        }
+        Returns: boolean
+      }
+      admin_flag_list: { Args: never; Returns: Json }
       admin_pin_states: {
         Args: { p_class_id: string }
         Returns: {
@@ -1587,7 +1602,12 @@ export type Database = {
         }[]
       }
       admin_reset_pin: { Args: { p_pupil_id: string }; Returns: boolean }
+      admin_review_theory: {
+        Args: { p_answer_id: string; p_points: number[] }
+        Returns: Json
+      }
       admin_unlock_code: { Args: { p_pupil_id: string }; Returns: boolean }
+      ai_input_text: { Args: { p_input: Json }; Returns: Json }
       alert_cron_secret_ok: { Args: { p_secret: string }; Returns: boolean }
       approve_exam_mark: {
         Args: { p_answer_id: string; p_marks: number }
@@ -1842,7 +1862,12 @@ export type Database = {
       consent_method: "paper" | "in_app"
       exam_attempt_status: "in_progress" | "submitted" | "marked"
       exam_item_kind: "objective" | "theory"
-      flag_action: "content_fix" | "human_help"
+      flag_action:
+        | "content_fix"
+        | "human_help"
+        | "handled"
+        | "agree"
+        | "disagree"
       flag_kind: "stalled" | "borderline" | "safeguarding"
       input_mode: "typed" | "tap" | "handwriting"
       mastery_status: "achieved" | "confirmed" | "revision"
@@ -1989,7 +2014,7 @@ export const Constants = {
       consent_method: ["paper", "in_app"],
       exam_attempt_status: ["in_progress", "submitted", "marked"],
       exam_item_kind: ["objective", "theory"],
-      flag_action: ["content_fix", "human_help"],
+      flag_action: ["content_fix", "human_help", "handled", "agree", "disagree"],
       flag_kind: ["stalled", "borderline", "safeguarding"],
       input_mode: ["typed", "tap", "handwriting"],
       mastery_status: ["achieved", "confirmed", "revision"],
