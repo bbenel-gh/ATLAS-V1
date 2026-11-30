@@ -741,6 +741,14 @@ async function adminFlagsChecks(who: string, client: SupabaseClient, isAdmin: bo
 async function progressViewChecks(who: string, client: SupabaseClient, expected: string[]) {
   const classIds = [CLASSES.A.id, CLASSES.B.id];
   const expectedClasses = [...new Set(PUPILS_LIST_CLASS(expected))];
+  if (expected.length === 0) {
+    // D-75: anon is refused outright (no grant), a pupil gets no rows. Either is "nothing".
+    await seesNothing(client, `${who} reads no progress rows`, 'admin_progress', 'pupil_id', PUPIL_IDS);
+    await seesNothing(client, `${who} reads no exam sittings`, 'admin_exam_sittings', 'pupil_id', PUPIL_IDS);
+    await seesNothing(client, `${who} reads no stall counts`, 'admin_stall_counts', 'class_id', classIds);
+    await seesNothing(client, `${who} reads no pilot measures`, 'admin_pilot_measures', 'class_id', classIds);
+    return;
+  }
   await seesOnly(client, who, 'admin_progress', 'pupil_id', PUPIL_IDS, expected, 'progress');
   // The seeded exam attempts are not handed in, so no role sees a sitting; npm run try:progress covers a handed-in one.
   if (expected.length === 0) await seesNothing(client, `${who} reads no exam sittings`, 'admin_exam_sittings', 'pupil_id', PUPIL_IDS);

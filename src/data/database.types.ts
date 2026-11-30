@@ -88,6 +88,13 @@ export type Database = {
             foreignKeyName: "ai_calls_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "ai_calls_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
           },
@@ -219,8 +226,22 @@ export type Database = {
             foreignKeyName: "attempts_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "attempts_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attempts_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
           },
           {
             foreignKeyName: "attempts_segment_id_fkey"
@@ -279,6 +300,13 @@ export type Database = {
           try_number?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "check_items_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
+          },
           {
             foreignKeyName: "check_items_segment_id_fkey"
             columns: ["segment_id"]
@@ -350,6 +378,13 @@ export type Database = {
             foreignKeyName: "check_results_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "check_results_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
           },
@@ -395,6 +430,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "staff"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "class_topics_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "class_topics_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
           },
           {
             foreignKeyName: "class_topics_topic_id_fkey"
@@ -483,6 +532,13 @@ export type Database = {
             foreignKeyName: "consents_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "consents_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
           },
@@ -559,6 +615,13 @@ export type Database = {
             foreignKeyName: "exam_answers_attempt_id_fkey"
             columns: ["attempt_id"]
             isOneToOne: false
+            referencedRelation: "admin_exam_sittings"
+            referencedColumns: ["exam_attempt_id"]
+          },
+          {
+            foreignKeyName: "exam_answers_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: false
             referencedRelation: "exam_attempts"
             referencedColumns: ["id"]
           },
@@ -568,6 +631,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "exam_items"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_answers_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
           },
           {
             foreignKeyName: "exam_answers_pupil_id_fkey"
@@ -631,6 +701,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "exam_papers"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_attempts_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
           },
           {
             foreignKeyName: "exam_attempts_pupil_id_fkey"
@@ -716,6 +793,13 @@ export type Database = {
             foreignKeyName: "exam_items_segment_id_fkey"
             columns: ["segment_id"]
             isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
+          },
+          {
+            foreignKeyName: "exam_items_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
             referencedRelation: "segments"
             referencedColumns: ["id"]
           },
@@ -744,6 +828,20 @@ export type Database = {
           topic_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "exam_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "exam_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
+          },
           {
             foreignKeyName: "exam_papers_topic_id_fkey"
             columns: ["topic_id"]
@@ -825,8 +923,22 @@ export type Database = {
             foreignKeyName: "flags_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "flags_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flags_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
           },
           {
             foreignKeyName: "flags_segment_id_fkey"
@@ -885,6 +997,13 @@ export type Database = {
             foreignKeyName: "mastery_exam_attempt_id_fkey"
             columns: ["exam_attempt_id"]
             isOneToOne: false
+            referencedRelation: "admin_exam_sittings"
+            referencedColumns: ["exam_attempt_id"]
+          },
+          {
+            foreignKeyName: "mastery_exam_attempt_id_fkey"
+            columns: ["exam_attempt_id"]
+            isOneToOne: false
             referencedRelation: "exam_attempts"
             referencedColumns: ["id"]
           },
@@ -892,8 +1011,29 @@ export type Database = {
             foreignKeyName: "mastery_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "mastery_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mastery_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "mastery_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
           },
           {
             foreignKeyName: "mastery_topic_id_fkey"
@@ -943,8 +1083,29 @@ export type Database = {
             foreignKeyName: "overview_responses_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "overview_responses_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overview_responses_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "overview_responses_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
           },
           {
             foreignKeyName: "overview_responses_topic_id_fkey"
@@ -990,6 +1151,13 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "profiles_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: true
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
           {
             foreignKeyName: "profiles_pupil_id_fkey"
             columns: ["pupil_id"]
@@ -1153,6 +1321,13 @@ export type Database = {
             foreignKeyName: "recheck_answers_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "recheck_answers_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
           },
@@ -1162,6 +1337,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "recheck_items"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recheck_answers_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
           },
           {
             foreignKeyName: "recheck_answers_segment_id_fkey"
@@ -1214,8 +1396,29 @@ export type Database = {
             foreignKeyName: "recheck_items_segment_id_fkey"
             columns: ["segment_id"]
             isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
+          },
+          {
+            foreignKeyName: "recheck_items_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
             referencedRelation: "segments"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recheck_items_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "recheck_items_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
           },
           {
             foreignKeyName: "recheck_items_topic_id_fkey"
@@ -1344,8 +1547,22 @@ export type Database = {
             foreignKeyName: "segment_status_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "segment_status_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "segment_status_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
           },
           {
             foreignKeyName: "segment_status_segment_id_fkey"
@@ -1391,6 +1608,20 @@ export type Database = {
           topic_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "segments_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "segments_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
+          },
           {
             foreignKeyName: "segments_topic_id_fkey"
             columns: ["topic_id"]
@@ -1535,6 +1766,13 @@ export type Database = {
             foreignKeyName: "video_versions_segment_id_fkey"
             columns: ["segment_id"]
             isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
+          },
+          {
+            foreignKeyName: "video_versions_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
             referencedRelation: "segments"
             referencedColumns: ["id"]
           },
@@ -1567,6 +1805,13 @@ export type Database = {
             foreignKeyName: "worked_examples_segment_id_fkey"
             columns: ["segment_id"]
             isOneToOne: true
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
+          },
+          {
+            foreignKeyName: "worked_examples_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: true
             referencedRelation: "segments"
             referencedColumns: ["id"]
           },
@@ -1584,7 +1829,43 @@ export type Database = {
           submitted_at: string | null
           topic_id: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "exam_attempts_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "exam_attempts_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "pupils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "exam_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "exam_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       admin_pilot_measures: {
         Row: {
@@ -1606,7 +1887,15 @@ export type Database = {
           theory_unchanged: number | null
           topic_id: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "pupils_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       admin_progress: {
         Row: {
@@ -1631,7 +1920,15 @@ export type Database = {
           topic_code: string | null
           topic_id: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "pupils_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       admin_stall_counts: {
         Row: {
@@ -1648,7 +1945,36 @@ export type Database = {
           topic_id: string | null
           wrong_reason_retries: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "pupils_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "segments_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "segments_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "segments_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       ai_usage_daily: {
         Row: {

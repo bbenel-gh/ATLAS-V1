@@ -195,7 +195,17 @@ async function main() {
     check('TEST-P2: no exam', r2?.latest_paper === null && r2?.best_paper === null);
     check('TEST-P2: back to revision, re-check missed with 1 of 3 sound', r2?.mastery_status === 'revision' && r2?.recheck_result === 'miss'
       && Number(r2?.recheck_sound) === 1 && Number(r2?.recheck_answered) === 3, JSON.stringify(r2));
-    check('TEST-P3: not onboarded, nothing started, no mastery', r3?.onboarded === false && same(r3?.segments, {}) && r3?.mastery_status === null && r3?.last_active === null, JSON.stringify(r3));
+    check('TEST-P3: not onboarded, nothing started, no mastery', r3?.onboarded === false && same(r3?.segments, {}) && r3?.mastery_status === null, JSON.stringify(r3));
+    // Last active counts every topic (D-75): the seed gives TEST-P3 an attempt
+    // and an overview answer on the test topic, and nothing else, so it must be
+    // exactly the later of those two.
+    const p3Attempts = await admin.from('attempts').select('created_at').eq('pupil_id', P3);
+    const p3Overview = await admin.from('overview_responses').select('created_at').eq('pupil_id', P3);
+    const p3Times = [...(p3Attempts.data ?? []), ...(p3Overview.data ?? [])].map((r) => Date.parse(r.created_at));
+    const p3Expected = p3Times.length > 0 ? Math.max(...p3Times) : null;
+    check('TEST-P3: last active is her latest seeded action, from any topic',
+      (p3Expected === null ? r3?.last_active === null : Date.parse(String(r3?.last_active)) === p3Expected),
+      `got ${String(r3?.last_active)}, expected ${p3Expected === null ? 'null' : new Date(p3Expected).toISOString()}`);
 
     console.log('\nStall counts, Test Basic 7A');
     const stalls = await admin.from('admin_stall_counts').select('*').eq('topic_id', c.topicId).eq('class_id', CLASSES.A.id);
