@@ -2,7 +2,7 @@
  * Who gets into the web dashboard and what they see (runbook S34 items 1 and 2;
  * specs/prd.md section 9; CLAUDE.md rule 8; D-72). Written before adminAccess.ts.
  */
-import { ADMIN_MENU, adminAccess, canOpen, isStaffEmail, menuFor, signedInAsLine } from './adminAccess';
+import { ADMIN_MENU, adminAccess, canOpen, isStaffEmail, menuFor, pageAccess, signedInAsLine } from './adminAccess';
 
 describe('adminAccess', () => {
   it('asks for the email when nobody is signed in', () => {
@@ -56,6 +56,33 @@ describe('the menu', () => {
 
   it('refuses a page that is not in the menu', () => {
     expect(canOpen('admin', 'settings')).toBe(false);
+  });
+});
+
+describe('pageAccess (runbook S37: a teacher typing an address)', () => {
+  it('opens every menu page for an admin', () => {
+    for (const item of ADMIN_MENU) expect(pageAccess('admin', item.key)).toBe('open');
+  });
+
+  it('opens Progress for a teacher', () => {
+    expect(pageAccess('teacher', 'progress')).toBe('open');
+  });
+
+  it.each(['flags', 'pupils', 'classes', 'ai-usage'])('tells a teacher that /admin/%s is for the admin', (key) => {
+    expect(pageAccess('teacher', key)).toBe('adminOnly');
+  });
+
+  it.each(['settings', 'audit', 'FLAGS', '', 'progress/7b', '../flags'])('knows no page called "%s", for either role', (key) => {
+    expect(pageAccess('admin', key)).toBe('unknown');
+    expect(pageAccess('teacher', key)).toBe('unknown');
+  });
+
+  it('agrees with canOpen for every role and page', () => {
+    for (const role of ['admin', 'teacher'] as const) {
+      for (const key of [...ADMIN_MENU.map((m) => m.key), 'settings']) {
+        expect(pageAccess(role, key) === 'open').toBe(canOpen(role, key));
+      }
+    }
   });
 });
 
