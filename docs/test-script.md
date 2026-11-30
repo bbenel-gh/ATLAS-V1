@@ -430,9 +430,24 @@ A laptop with Chrome or Edge, and a spreadsheet program (Excel, LibreOffice or G
 2. To see that state on the laptop, comment out the `finally` block's clean-up in `scripts/tryProgress.ts` for one run (put it back afterwards and run `npm run seed:dev`). Sign in, open "Progress", choose "Test Basic 7A". Pass, row by row:
    - Ama Test: Onboarding Done, Overview Done, 1A "Complete on try 1", 1B "Moved on after 3 tries", 1C "Complete on try 2", 1D and 1E "Not started", Exam latest and best "Paper A, 85%", Mastery "Achieved, re-check to come", Re-check "Due <date in 3 days>".
    - Kofi Test: Overview "Not yet", 1C "In progress, 2 of 3 tries used", "No exam yet", Mastery "Back to revision", Re-check "Missed, 1 of 3".
-   - Esi Test: Onboarding "Not yet", every segment "Not started", Last active "Not yet".
+   - Esi Test: Onboarding "Not yet", every segment "Not started", Last active the time of the last `npm run seed:dev` (it counts every topic, and the seed gives her a test-topic attempt; D-75).
 3. Stall counts. Pass: 1B "Moved on" 1 of 1 (100%); 1C "Wrong-reason retries ending sound" 1 of 2 (50%).
 4. Pilot measures (admin only). Pass: "Finished onboarding to exam" 1 of 3; "Segments completed within 3 tries" 2 of 4; "Paper A" 85% average, 1 pupil; "Re-check" 0 of 1 passed; "Borderline checks agreed" 1 of 2; "Borderline theory marks approved unchanged" 1 of 1.
 5. No cell uses colour alone and nothing is red. Every state is a word.
 6. "Download CSV". Open the file in a spreadsheet. Pass: one header row (Pupil, Class, Onboarding, Overview, 1A to 1E, Exam latest, Exam best, Mastery, Re-check, Last active), one row per pupil, names as on the page, and no answers, reasons or "TRYPROGRESS" words anywhere.
 7. Sign in as the 7A teacher (if the email receives mail). Pass: "Progress" shows only Test Basic 7A, with the stall counts and no pilot measures box.
+
+## B10 teacher view and AI usage (S37)
+
+A laptop with Chrome or Edge. Needs the S36 and S37 migrations on atlas-dev (applied 30 Nov 2026), the dashboard deployed or `npx expo start --web` on this computer, and `npm run seed:dev` run once.
+
+1. On the computer: `npm run test:rls`. Pass: "0 failed", with the "Dashboard privacy (S37)" section all PASS.
+2. Sign in as the 7A test teacher (if that email receives mail; otherwise use a teacher account of your own linked to a test class). Pass: the menu shows only "Progress", "Signed in as ... (teacher)", and the class choice shows only Test Basic 7A. No pilot measures box. The only button is "Download CSV".
+3. In the address bar, replace the end of the address with `/admin/flags` and press Enter. Pass: "This page is for the admin." and "Go to Progress". Repeat with `/admin/pupils`, `/admin/classes` and `/admin/ai-usage`. Pass: the same words each time, and no flag, pupil or AI usage data appears even for a moment.
+4. Type `/admin/settings`. Pass: "There is no page at this address."
+5. Tap "Go to Progress". Pass: back on the progress table.
+6. Sign out and sign in as the admin. Open "AI usage". Pass: a line like "312 of 2000 calls today", the cap box, and a table of the last 14 days (Day, Job, Calls, Failed, Average time, Pupils at their cap) with no pupil words anywhere.
+7. Type `abc` in the cap box and choose "Save cap". Pass: "Type a whole number, like 2000." Type `20001`. Pass: "Choose a number from 1 to 20000."
+8. Type a new number, for example 1999, and "Save cap". Pass: "Cap saved." and the line at the top shows the new cap. Put the old number back the same way.
+9. Audit (on the computer): `npx supabase db query --linked --read-only "select action, changed, at from admin_audit where action = 'app_settings.update' order by at desc limit 5;"`. Pass: one line per save, `{global_daily_ai_cap}` only.
+10. Give `docs/dashboard-guide.md` to the class teacher. Pass: they sign in and read their class's table without help.

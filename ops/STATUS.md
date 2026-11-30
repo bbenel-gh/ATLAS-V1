@@ -1,10 +1,14 @@
 # ATLAS V1 status
 
-Last updated: 30 November 2026, team with Bright (S36). Sprint mode is on (D-30).
+Last updated: 30 November 2026, team with Bright (S37). Sprint mode is on (D-30).
 
 ## Current session
 
-S36, progress table and stall counts (B10), on `feat/S36-admin-progress` (cut from the S35 head `5c8c824`, worktree `../ATLAS-V1-S36`). D-74. Tests first (`442c535`): `src/domain/adminProgress.ts` (cell words, shares, the CSV with formula guard and no pupil text), 28 tests, 100% of lines. Server: migration `20261130150000_admin_progress.sql` (views `admin_progress`, `admin_stall_counts`, `admin_pilot_measures`, `admin_exam_sittings`, all `security_invoker`, staff only through `is_staff()`); **not yet applied on atlas-dev, waiting for Bright's yes**; view types added by hand to `database.types.ts`. Web: `/admin/progress` (topic and class choice, the progress table in words, stall counts, pilot measures for admins, Download CSV). Checks: new `npm run try:progress` (known TEST-P1 to P3 state, every cell, every role) and a `test:rls` section (S36). Proven: typecheck, lint, test (1966), `check:stripped` all PASS. Not proven: `try:progress`, `test:rls` and type regeneration (need the migration), the laptop steps (`docs/test-script.md` "B10 progress"), the redeploy. Next: S37.
+S37, teacher view and dashboard privacy tests (B10 gate), on `feat/S37-teacher-view` (cut from the S36 head `2da3b64`, worktree `../ATLAS-V1-S37`). D-75. First: S36's migration applied on atlas-dev, types regenerated (`3f1c840`). Tests first (`6ec4713`): `pageAccess` in `src/domain/adminAccess.ts` and new `src/domain/aiUsage.ts`, both 100% of lines. Server: migration `20261130180000_admin_ai_usage.sql` (cap ceiling 20000, `updated_by` stamped on the server, audit line per settings change, column names only), applied on atlas-dev; types unchanged. Web: a teacher typing an admin page address sees "This page is for the admin.", an unknown address "There is no page at this address.", decided before any page mounts; new admin-only AI usage page (14 days of `ai_usage_daily`, today against the cap, set the global daily cap). `test:rls` gains "Dashboard privacy (S37)" (145 checks: no 7B progress, flags, AI log, usage, audit or settings for the 7A teacher; no insert, update or delete in any table except `class_topics` (D-44); no admin function for a teacher, pupil or anon; pupil token and anon read no dashboard view; the admin reads them all and sets the cap), and a dropped connection now fails a "cannot" check. `docs/dashboard-guide.md` for the class teacher. Proven: `test:rls` 542 of 542, `try:progress` all PASS, typecheck, lint, test (2019), `check:stripped` all PASS. Not proven: the laptop steps (`docs/test-script.md` "B10 teacher view and AI usage"), so the B10 gate is proven by the RLS suite but not yet by hand; the redeploy. Next: S38.
+
+## Earlier
+
+S36, progress table and stall counts (B10), on `feat/S36-admin-progress` (cut from `5c8c824`, worktree `../ATLAS-V1-S36`). D-74. Migration applied on atlas-dev in S37 with Bright's yes; `try:progress` all PASS and the S36 `test:rls` section PASS on the S37 branch, after two S36 checks were corrected (D-75 item 5). Not proven: the laptop steps (`docs/test-script.md` "B10 progress"), the redeploy.
 
 ## Earlier
 
