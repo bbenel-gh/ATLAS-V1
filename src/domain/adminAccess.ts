@@ -49,6 +49,20 @@ export function canOpen(role: StaffRole, key: string): boolean {
   return ADMIN_MENU.some((m) => m.key === key && m.roles.includes(role));
 }
 
+export type PageAccess = 'open' | 'adminOnly' | 'unknown';
+
+/**
+ * What a typed address gets (runbook S37 item 3): the page, "This page is for
+ * the admin." for a menu page this role may not open, or "no page here" for an
+ * address that is not a menu page at all. The database refuses the data
+ * either way; this only decides the words.
+ */
+export function pageAccess(role: StaffRole, key: string): PageAccess {
+  const item = ADMIN_MENU.find((m) => m.key === key);
+  if (!item) return 'unknown';
+  return item.roles.includes(role) ? 'open' : 'adminOnly';
+}
+
 export function signedInAsLine(name: string, role: StaffRole): string {
   return `Signed in as ${name} (${role})`;
 }

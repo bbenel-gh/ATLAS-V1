@@ -80,11 +80,25 @@ async function signIn(u: TestUser): Promise<SupabaseClient> {
 
 // Read helpers ---------------------------------------------------------------------
 
-type Rows = { rows: Record<string, unknown>[]; error: string | null };
+type Rows = { rows: Record<string, unknown>[]; error: string | null; network: boolean };
+
+/**
+ * S37 (D-75): a dropped connection is not a refusal. supabase-js reports it as
+ * an error with no code and "fetch failed", which a "cannot" check would
+ * otherwise count as a PASS.
+ */
+function isNetworkError(error: { code?: string; message?: string } | null | undefined): boolean {
+  return !!error && !error.code && /fetch failed|network|timeout/i.test(error.message ?? '');
+}
+
+/** Refused by the database (an error with a code), not lost on the way. */
+function refused(error: { code?: string; message?: string } | null | undefined): boolean {
+  return !!error && !isNetworkError(error);
+}
 
 async function read(client: SupabaseClient, table: string, columns: string, column: string, ids: string[]): Promise<Rows> {
   const { data, error } = await client.from(table).select(columns).in(column, ids);
-  return { rows: (data ?? []) as unknown as Record<string, unknown>[], error: error?.message ?? null };
+  return { rows: (data ?? []) as unknown as Record<string, unknown>[], error: error?.message ?? null, network: isNetworkError(error) };
 }
 
 const sorted = (values: unknown[]) => values.map(String).sort();
@@ -109,8 +123,8 @@ async function seesOnly(
 
 /** Reads nothing: either refused outright or an empty result. */
 async function seesNothing(client: SupabaseClient, name: string, table: string, column: string, ids: string[]) {
-  const { rows, error } = await read(client, table, column, column, ids);
-  check(name, rows.length === 0, error ? undefined : `got ${rows.length} rows`);
+  const { rows, error, network } = await read(client, table, column, column, ids);
+  check(name, rows.length === 0 && !network, network ? `network error: ${error}` : error ? undefined : `got ${rows.length} rows`);
 }
 
 /** A column read that must be refused, even on the user's own row. */
@@ -133,12 +147,12 @@ async function updateRefused(
 ) {
   const { data, error } = await client.from(table).update(values).eq(column, idValue).select(column);
   const changed = (data ?? []).length;
-  check(name, error !== null || changed === 0, `no error and ${changed} row(s) updated`);
+  check(name, !isNetworkError(error) && (error !== null || changed === 0), isNetworkError(error) ? `network error: ${error?.message}` : `no error and ${changed} row(s) updated`);
 }
 
 async function insertRefused(client: SupabaseClient, name: string, table: string, values: Record<string, unknown>) {
   const { error } = await client.from(table).insert(values);
-  check(name, error !== null, 'insert was accepted');
+  check(name, refused(error), error ? `network error: ${error.message}` : 'insert was accepted');
 }
 
 // The suite ------------------------------------------------------------------------
@@ -757,6 +771,171 @@ async function progressViewChecks(who: string, client: SupabaseClient, expected:
 }
 const PUPILS_LIST_CLASS = (ids: string[]) => Object.values(PUPILS).filter((p) => ids.includes(p.id)).map((p) => p.classId);
 
+/**
+ * S37 (D-75): dashboard privacy. For every table, the column that holds the
+ * test rows, all test ids in scope, and one row the 7A teacher can usually see
+ * (so a refused update or delete is refused for a row in reach, not one that
+ * was invisible anyway). class_topics is left out: D-44 lets a teacher set
+ * topics for their own class, proven in the S15 lines above.
+ */
+const TEACHER_WRITE_SCOPE: Record<string, { column: string; ids: (string | boolean)[]; target: string | boolean; serviceOnly?: true }> = {
+  schools: { column: 'id', ids: [SCHOOL.id], target: SCHOOL.id },
+  staff: { column: 'id', ids: Object.values(STAFF).map((s) => s.id), target: STAFF.teacher7A.id },
+  classes: { column: 'id', ids: [CLASSES.A.id, CLASSES.B.id], target: CLASSES.A.id },
+  pupils: { column: 'id', ids: PUPIL_IDS, target: P1 },
+  consents: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  app_settings: { column: 'id', ids: [true], target: true },
+  profiles: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  topics: { column: 'id', ids: [CONTENT.topicId], target: CONTENT.topicId },
+  segments: { column: 'id', ids: [CONTENT.segmentId], target: CONTENT.segmentId },
+  video_versions: { column: 'id', ids: [CONTENT.videoVersionId], target: CONTENT.videoVersionId },
+  check_items: { column: 'id', ids: [CONTENT.checkItemId], target: CONTENT.checkItemId },
+  worked_examples: { column: 'segment_id', ids: [CONTENT.segmentId], target: CONTENT.segmentId },
+  exam_papers: { column: 'id', ids: [CONTENT.paperId], target: CONTENT.paperId },
+  exam_items: { column: 'paper_id', ids: [CONTENT.paperId], target: CONTENT.paperId },
+  exam_item_keys: { column: 'item_id', ids: [CONTENT.objectiveItemId, CONTENT.theoryItemId], target: CONTENT.objectiveItemId },
+  recheck_items: { column: 'segment_id', ids: [CONTENT.segmentId], target: CONTENT.segmentId },
+  overview_responses: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  attempts: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  segment_status: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  flags: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  exam_attempts: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  exam_answers: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  mastery: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  ai_calls: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  // No signed-in role has any grant on these two, the admin included.
+  signin_rate: { column: 'key', ids: ['0'.repeat(64)], target: '0'.repeat(64), serviceOnly: true },
+  check_results: { column: 'pupil_id', ids: PUPIL_IDS, target: P1, serviceOnly: true },
+  recheck_answers: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  admin_audit: { column: 'staff_id', ids: Object.values(STAFF).map((s) => s.id), target: STAFF.admin.id },
+  safeguarding_alerts: { column: 'flag_id', ids: [r1.flag, r2.flag, r4.flag], target: r1.flag },
+};
+
+/** Every admin-only function the dashboard uses, with harmless arguments. */
+const ADMIN_FUNCTIONS: [string, Record<string, unknown>][] = [
+  ['admin_flag_list', {}],
+  ['admin_decide_flag', { p_flag_id: r1.flag, p_action: 'agree', p_note: 'S37 privacy check' }],
+  ['admin_review_theory', { p_answer_id: r1.examAnswer, p_points: [0] }],
+  ['approve_exam_mark', { p_answer_id: r1.examAnswer, p_marks: 0 }],
+  ['admin_pin_states', { p_class_id: CLASSES.B.id }],
+  ['admin_reset_pin', { p_pupil_id: P4 }],
+  ['admin_unlock_code', { p_pupil_id: P4 }],
+];
+
+/** The dashboard's views: counts per pupil, class and day. */
+const ADMIN_VIEWS: [string, string, (string | boolean)[]][] = [
+  ['admin_progress', 'pupil_id', PUPIL_IDS],
+  ['admin_exam_sittings', 'pupil_id', PUPIL_IDS],
+  ['admin_stall_counts', 'class_id', [CLASSES.A.id, CLASSES.B.id]],
+  ['admin_pilot_measures', 'class_id', [CLASSES.A.id, CLASSES.B.id]],
+];
+
+async function testRowCounts(admin: SupabaseClient): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const [table, s] of Object.entries(TEACHER_WRITE_SCOPE)) {
+    const { count, error } = await admin.from(table).select(s.column, { count: 'exact', head: true }).in(s.column, s.ids);
+    // -1 refused by the database, -2 lost on the network (never a pass).
+    counts[table] = isNetworkError(error) ? -2 : error ? -1 : (count ?? 0);
+  }
+  return counts;
+}
+
+/** Nothing came back, and not because the connection dropped. */
+function readsNone(name: string, res: { data: unknown[] | null; error: { code?: string; message?: string } | null }) {
+  const n = (res.data ?? []).length;
+  check(name, n === 0 && !isNetworkError(res.error), isNetworkError(res.error) ? `network error: ${res.error?.message}` : `got ${n} rows`);
+}
+
+async function dashboardPrivacyChecks(admin: SupabaseClient) {
+  const t7a = await signIn(USERS.teacher7A);
+
+  // 1. Teacher of 7A: no 7B progress, no flags, no AI log, no usage, no audit, no settings.
+  await seesNothing(t7a, 'Teacher 7A reads no 7B progress row', 'admin_progress', 'pupil_id', [P4]);
+  await seesNothing(t7a, 'Teacher 7A reads no 7B stall counts', 'admin_stall_counts', 'class_id', [CLASSES.B.id]);
+  await seesNothing(t7a, 'Teacher 7A reads no 7B pilot measures', 'admin_pilot_measures', 'class_id', [CLASSES.B.id]);
+  await seesNothing(t7a, 'Teacher 7A reads no 7B exam sittings', 'admin_exam_sittings', 'pupil_id', [P4]);
+  await seesNothing(t7a, 'Teacher 7A reads no flags', 'flags', 'pupil_id', PUPIL_IDS);
+  await seesNothing(t7a, 'Teacher 7A reads no ai_calls', 'ai_calls', 'pupil_id', PUPIL_IDS);
+  readsNone('Teacher 7A reads no AI usage', await t7a.from('ai_usage_daily').select('day').limit(5));
+  readsNone('Teacher 7A reads no audit rows', await t7a.from('admin_audit').select('id').limit(5));
+  readsNone('Teacher 7A reads no app settings', await t7a.from('app_settings').select('global_daily_ai_cap'));
+
+  // 2. Teacher of 7A writes nothing, anywhere (except class_topics, D-44).
+  const before = await testRowCounts(admin);
+  for (const [table, s] of Object.entries(TEACHER_WRITE_SCOPE)) {
+    const ins = await t7a.from(table).insert({});
+    check(`Teacher 7A cannot insert into ${table} (permission denied)`, ins.error?.code === '42501',
+      ins.error ? `${ins.error.code}: ${ins.error.message}` : 'insert was accepted');
+    // Sets the key to the value it already has: harmless if it were allowed, and seen.
+    const upd = await t7a.from(table).update({ [s.column]: s.target }).eq(s.column, s.target).select(s.column);
+    const del = await t7a.from(table).delete().eq(s.column, s.target).select(s.column);
+    if (s.serviceOnly) {
+      check(`Teacher 7A cannot update ${table} (no privilege)`, refused(upd.error), `${(upd.data ?? []).length} row(s) updated`);
+      check(`Teacher 7A cannot delete from ${table} (no privilege)`, refused(del.error), `${(del.data ?? []).length} row(s) deleted`);
+    } else {
+      check(`Teacher 7A cannot update ${table}`, refused(upd.error) || (!upd.error && (upd.data ?? []).length === 0), `${(upd.data ?? []).length} row(s) updated`);
+      check(`Teacher 7A cannot delete from ${table}`, refused(del.error) || (!del.error && (del.data ?? []).length === 0), `${(del.data ?? []).length} row(s) deleted`);
+    }
+  }
+  const after = await testRowCounts(admin);
+  const serviceOnly = Object.keys(TEACHER_WRITE_SCOPE).filter((t) => TEACHER_WRITE_SCOPE[t]?.serviceOnly);
+  check(`The admin cannot read ${serviceOnly.join(' or ')} either (service role only)`, serviceOnly.every((t) => before[t] === -1 && after[t] === -1),
+    serviceOnly.map((t) => `${t}: ${before[t]}`).join(', '));
+  const changed = Object.keys(before).filter((t) => !serviceOnly.includes(t) && (before[t] !== after[t] || before[t] === -1));
+  check('Admin re-reads every table: the test rows are all still there', changed.length === 0,
+    changed.map((t) => `${t}: ${before[t]} then ${after[t]}`).join(', '));
+
+  // 3. No admin function runs for a teacher, a pupil or anyone signed out.
+  const p1 = await signIn(USERS.p1);
+  for (const [who, client] of [['Teacher 7A', t7a], ['P1', p1], ['anon', newClient()]] as const) {
+    for (const [fn, args] of ADMIN_FUNCTIONS) {
+      const { data, error } = await client.rpc(fn, args);
+      check(`${who} cannot run ${fn}`, refused(error), error ? `network error: ${error.message}` : `returned ${JSON.stringify(data)}`);
+    }
+  }
+
+  // 4. A pupil token (and anon) calling the dashboard's views gets nothing.
+  for (const [who, client] of [['P1', p1], ['anon', newClient()]] as const) {
+    for (const [view, column, ids] of ADMIN_VIEWS) {
+      readsNone(`${who} reads nothing from ${view}`, await client.from(view).select(column).in(column, ids));
+    }
+    for (const view of ['ai_usage_daily', 'admin_audit', 'app_settings']) {
+      readsNone(`${who} reads nothing from ${view}`, await client.from(view).select('*').limit(5));
+    }
+  }
+
+  // 5. The admin reads every view and sets the global cap, which is audited by column name only.
+  for (const [view, column, ids] of ADMIN_VIEWS.filter(([v]) => v !== 'admin_exam_sittings')) {
+    const { data, error } = await admin.from(view).select(column).in(column, ids);
+    check(`Admin reads ${view}`, !error && (data ?? []).length > 0, error?.message ?? 'no rows');
+  }
+  const sittings = await admin.from('admin_exam_sittings').select('pupil_id').limit(1);
+  check('Admin may read admin_exam_sittings', !sittings.error, sittings.error?.message);
+  const usageAdmin = await admin.from('ai_usage_daily').select('day').limit(1);
+  check('Admin reads AI usage', !usageAdmin.error && (usageAdmin.data ?? []).length > 0, usageAdmin.error?.message ?? 'no rows');
+
+  const cap = await admin.from('app_settings').select('global_daily_ai_cap').single();
+  const original = cap.data?.global_daily_ai_cap;
+  check('Admin reads the global daily cap', !cap.error && typeof original === 'number', cap.error?.message);
+  if (typeof original === 'number') {
+    const since = new Date(Date.now() - 60_000).toISOString();
+    const testCap = original === 1999 ? 1998 : 1999;
+    const set = await admin.from('app_settings').update({ global_daily_ai_cap: testCap }).eq('id', true).select('global_daily_ai_cap, updated_by');
+    check('Admin sets the global cap, stamped with their staff id on the server',
+      !set.error && set.data?.[0]?.global_daily_ai_cap === testCap && set.data?.[0]?.updated_by === STAFF.admin.id,
+      set.error?.message ?? JSON.stringify(set.data));
+    const tooHigh = await admin.from('app_settings').update({ global_daily_ai_cap: 20001 }).eq('id', true);
+    check('A cap above 20000 is refused (23514)', tooHigh.error?.code === '23514', tooHigh.error?.message ?? 'accepted');
+    const back = await admin.from('app_settings').update({ global_daily_ai_cap: original }).eq('id', true).select('global_daily_ai_cap');
+    check('Admin puts the cap back', !back.error && back.data?.[0]?.global_daily_ai_cap === original, back.error?.message);
+    const lines = await admin.from('admin_audit').select('staff_id, action, target_id, changed').eq('action', 'app_settings.update').gte('at', since);
+    const rows = (lines.data ?? []) as { staff_id: string; changed: string[]; target_id: string | null }[];
+    check('Both cap changes are in the audit, by the admin, column name only',
+      rows.length === 2 && rows.every((r) => r.staff_id === STAFF.admin.id && JSON.stringify(r.changed) === '["global_daily_ai_cap"]' && r.target_id === null),
+      JSON.stringify(rows));
+  }
+}
+
 async function main() {
   console.log(`RLS suite against atlas-dev, ${new Date().toISOString()}`);
   await anonChecks();
@@ -816,6 +995,9 @@ async function main() {
   await progressViewChecks('Teacher 7A', await signIn(USERS.teacher7A), CLASS_7A_PUPIL_IDS);
   await progressViewChecks('Teacher 7B', await signIn(USERS.teacher7B), [PUPILS.p4.id]);
   await progressViewChecks('Admin', admin, PUPIL_IDS);
+
+  section('Dashboard privacy (S37)');
+  await dashboardPrivacyChecks(admin);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

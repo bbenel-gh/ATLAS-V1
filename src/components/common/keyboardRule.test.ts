@@ -27,7 +27,7 @@ const files = ['app', 'src']
   .map((full) => ({ path: relative(repoRoot, full).replace(/\\/g, '/'), text: readFileSync(full, 'utf8') }));
 
 /** Components that contain a typing box. Each is shown inside Screen by its route. */
-const TYPING = ['TextField', 'TextInput', 'SlotInput', 'CodeAndPin', 'YourTurn', 'WhyFlow', 'OverviewQuestions', 'OnboardingFlow', 'ExamPaper', 'ClassesPage', 'PupilsPage', 'FlagsPage'];
+const TYPING = ['TextField', 'TextInput', 'SlotInput', 'CodeAndPin', 'YourTurn', 'WhyFlow', 'OverviewQuestions', 'OnboardingFlow', 'ExamPaper', 'ClassesPage', 'PupilsPage', 'FlagsPage', 'AiUsagePage'];
 /** Components with a typing box that render their own Screen. */
 const OWN_SCREEN = ['PinLock', 'AdminSignIn'];
 
