@@ -12,6 +12,31 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.18"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       admin_audit: {
@@ -659,8 +684,10 @@ export type Database = {
           paper_id: string
           pupil_id: string
           repeat_paper: boolean
+          reservation_id: string | null
           score: number | null
           started_at: string
+          started_offline: boolean
           status: Database["public"]["Enums"]["exam_attempt_status"]
           submitted_at: string | null
         }
@@ -674,8 +701,10 @@ export type Database = {
           paper_id: string
           pupil_id: string
           repeat_paper?: boolean
+          reservation_id?: string | null
           score?: number | null
           started_at?: string
+          started_offline?: boolean
           status?: Database["public"]["Enums"]["exam_attempt_status"]
           submitted_at?: string | null
         }
@@ -689,8 +718,10 @@ export type Database = {
           paper_id?: string
           pupil_id?: string
           repeat_paper?: boolean
+          reservation_id?: string | null
           score?: number | null
           started_at?: string
+          started_offline?: boolean
           status?: Database["public"]["Enums"]["exam_attempt_status"]
           submitted_at?: string | null
         }
@@ -714,6 +745,13 @@ export type Database = {
             columns: ["pupil_id"]
             isOneToOne: false
             referencedRelation: "pupils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_attempts_reservation_fk"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "exam_reservations"
             referencedColumns: ["id"]
           },
         ]
@@ -844,6 +882,85 @@ export type Database = {
           },
           {
             foreignKeyName: "exam_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_reservations: {
+        Row: {
+          id: string
+          item_order: string[] | null
+          paper_id: string
+          pupil_id: string
+          repeat_paper: boolean
+          reserved_at: string
+          topic_id: string
+          used_at: string | null
+          voided_at: string | null
+        }
+        Insert: {
+          id?: string
+          item_order?: string[] | null
+          paper_id: string
+          pupil_id: string
+          repeat_paper?: boolean
+          reserved_at?: string
+          topic_id: string
+          used_at?: string | null
+          voided_at?: string | null
+        }
+        Update: {
+          id?: string
+          item_order?: string[] | null
+          paper_id?: string
+          pupil_id?: string
+          repeat_paper?: boolean
+          reserved_at?: string
+          topic_id?: string
+          used_at?: string | null
+          voided_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_reservations_paper_id_fkey"
+            columns: ["paper_id"]
+            isOneToOne: false
+            referencedRelation: "exam_papers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_reservations_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "exam_reservations_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "pupils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_reservations_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "exam_reservations_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "exam_reservations_topic_id_fkey"
             columns: ["topic_id"]
             isOneToOne: false
             referencedRelation: "topics"
@@ -2029,6 +2146,14 @@ export type Database = {
           ok: boolean
         }[]
       }
+      claim_offline_exam: {
+        Args: {
+          p_attempt_id: string
+          p_reservation_id: string
+          p_started_at: string
+        }
+        Returns: Json
+      }
       claim_safeguarding_alerts: {
         Args: { p_limit: number }
         Returns: {
@@ -2062,6 +2187,10 @@ export type Database = {
         Returns: number
       }
       exam_marking_status: { Args: { p_attempt_id: string }; Returns: Json }
+      exam_open_for: {
+        Args: { p_pupil: string; p_topic: string }
+        Returns: boolean
+      }
       exam_outline: { Args: { p_topic_code: string }; Returns: Json }
       exam_result_items: {
         Args: { p_attempt_id: string }
@@ -2209,6 +2338,7 @@ export type Database = {
         }
         Returns: Json
       }
+      reserve_exam_paper: { Args: { p_topic_code: string }; Returns: Json }
       save_exam_answer: {
         Args: {
           p_answer: string
@@ -2408,6 +2538,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       ai_job: [

@@ -13,11 +13,20 @@
  * is Paper B; a paper handed in late keeps the time it ran out; another pupil
  * cannot hand it in. TEST-P2's part statuses are put back and its exam rows
  * deleted at the end.
+ *
+ * S38 (D-76), starting offline: a reservation holds the next paper with no
+ * key and is the same when asked again; only its pupil reads it and nobody
+ * writes it directly; a claim waits until the exam is open; the start time is
+ * the phone's, kept between the reservation and the claim; a second claim
+ * changes nothing; a used reservation is refused; the hand-in takes the
+ * phone's time, clamped; an online start voids the open reservation and
+ * ignores a phone hand-in time.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { parseReservation } from '../src/domain/examOffline.ts';
 import { scoreObjective } from '../src/domain/scoring.ts';
 import { runCliSql } from './lib/cliSql.ts';
 import { assertAtlasDev, parseEnvFile } from './lib/devTarget.ts';
@@ -59,11 +68,11 @@ async function signIn(u: TestUser): Promise<{ db: SupabaseClient; token: string 
   return { db, token: data.session.access_token };
 }
 
-async function submit(token: string, pupilId: string, attemptId: string, auto: boolean) {
+async function submit(token: string, pupilId: string, attemptId: string, auto: boolean, handedInAt?: string) {
   const res = await fetch(`${supabaseUrl}/functions/v1/submit-exam`, {
     method: 'POST',
     headers: { apikey: anonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ pupil_id: pupilId, attempt_id: attemptId, auto }),
+    body: JSON.stringify({ pupil_id: pupilId, attempt_id: attemptId, auto, ...(handedInAt ? { handed_in_at: handedInAt } : {}) }),
   });
   return { status: res.status, body: (await res.json().catch(() => null)) as unknown };
 }
@@ -172,10 +181,97 @@ async function main() {
         from public.exam_attempts where id = '${b.attempt_id}';`)[0];
       check('Handed in 10 minutes late: keeps the time it ran out, marked automatic', h3.status === 200 && Math.abs(Number(lateRow?.gap)) < 1 && lateRow?.auto_submitted === true, JSON.stringify(lateRow));
     }
+
+    console.log('\nStarting offline (S38, D-76)');
+    const r1 = await p2.db.rpc('reserve_exam_paper', { p_topic_code: TOPIC });
+    const res1 = parseReservation(r1.data);
+    const paperACount = Number(read(`select count(*)::int as n from public.exam_items i join public.exam_papers p on p.id = i.paper_id
+      join public.topics t on t.id = p.topic_id where t.code = '${TOPIC}' and p.label = 'A';`)[0]?.n);
+    check(
+      'A reservation: the third sitting is Paper A again, every question, no key (strict parse)',
+      res1?.paper === 'A' && res1.items.length === paperACount,
+      JSON.stringify(r1.error ?? r1.data),
+    );
+    if (!res1) throw new Error('no reservation, cannot go on');
+    const r2 = await p2.db.rpc('reserve_exam_paper', { p_topic_code: TOPIC });
+    check('Asked again: the same reservation', parseReservation(r2.data)?.reservationId === res1.reservationId, JSON.stringify(r2.data ?? r2.error));
+    const own = await p2.db.from('exam_reservations').select('id').eq('id', res1.reservationId);
+    const theirs = await p1.db.from('exam_reservations').select('id').eq('id', res1.reservationId);
+    check('P2 reads its own reservation, P1 cannot', (own.data ?? []).length === 1 && (theirs.data ?? []).length === 0, JSON.stringify({ own: own.data, theirs: theirs.data }));
+    const topicId = String(read(`select id from public.topics where code = '${TOPIC}';`)[0]?.id);
+    const forged = await p2.db.from('exam_reservations').insert({ pupil_id: P2, topic_id: topicId, paper_id: paperB });
+    check('No direct insert of a reservation (no choosing a paper)', !!forged.error, JSON.stringify(forged.error));
+
+    const offId = crypto.randomUUID();
+    write(`update public.exam_reservations set reserved_at = now() - interval '1 hour' where id = '${res1.reservationId}';
+      delete from public.segment_status where pupil_id = '${P2}' and segment_id in (${LESSONS});`);
+    const phoneStart = new Date(Date.now() - 20 * 60_000).toISOString();
+    const notYet = await p2.db.rpc('claim_offline_exam', { p_attempt_id: offId, p_reservation_id: res1.reservationId, p_started_at: phoneStart });
+    check(
+      'A claim before the parts reach the server: not open yet (the phone tries again)',
+      (notYet.data as { outcome?: string } | null)?.outcome === 'not_open_yet',
+      JSON.stringify(notYet.data ?? notYet.error),
+    );
+    write(`insert into public.segment_status (pupil_id, segment_id, status) select '${P2}', id, 'complete'::public.segment_state from (${LESSONS}) l;`);
+    const c1 = await p2.db.rpc('claim_offline_exam', { p_attempt_id: offId, p_reservation_id: res1.reservationId, p_started_at: phoneStart });
+    const claimed = c1.data as { outcome?: string; attempt_id?: string; started_at?: string } | null;
+    check(
+      'Claimed with the phone id and the phone start time',
+      claimed?.outcome === 'claimed' && claimed.attempt_id === offId && Math.abs(Date.parse(claimed.started_at ?? '') - Date.parse(phoneStart)) < 1000,
+      JSON.stringify(c1.data ?? c1.error),
+    );
+    const offRow = read(`select started_offline, reservation_id, item_order is not null as ordered from public.exam_attempts where id = '${offId}';`)[0];
+    check(
+      'Marked started offline, with the reserved repeat order',
+      offRow?.started_offline === true && offRow.reservation_id === res1.reservationId && offRow.ordered === true,
+      JSON.stringify(offRow),
+    );
+    const c2 = await p2.db.rpc('claim_offline_exam', { p_attempt_id: offId, p_reservation_id: res1.reservationId, p_started_at: new Date().toISOString() });
+    check('A second claim changes nothing', (c2.data as { started_at?: string } | null)?.started_at === claimed?.started_at, JSON.stringify(c2.data ?? c2.error));
+    const reuse = await p2.db.rpc('claim_offline_exam', { p_attempt_id: crypto.randomUUID(), p_reservation_id: res1.reservationId, p_started_at: phoneStart });
+    check('The used reservation cannot open a second paper: stale', (reuse.data as { outcome?: string } | null)?.outcome === 'stale', JSON.stringify(reuse.data ?? reuse.error));
+    const steal = await p1.db.rpc('claim_offline_exam', { p_attempt_id: offId, p_reservation_id: res1.reservationId, p_started_at: phoneStart });
+    check("P1 cannot claim P2's paper (42501)", steal.error?.code === '42501', JSON.stringify(steal.data ?? steal.error));
+    const future = await p2.db.rpc('claim_offline_exam', {
+      p_attempt_id: crypto.randomUUID(),
+      p_reservation_id: crypto.randomUUID(),
+      p_started_at: new Date().toISOString(),
+    });
+    check('An unknown reservation is refused: stale', (future.data as { outcome?: string } | null)?.outcome === 'stale', JSON.stringify(future.data ?? future.error));
+    const offItems = await p2.db.rpc('get_exam_items', { p_attempt_id: offId });
+    const offFirst = ((offItems.data ?? []) as { id: string; kind: string }[]).find((i) => i.kind === 'objective');
+    const offAns = await p2.db.rpc('save_exam_answer', { p_attempt_id: offId, p_item_id: offFirst?.id ?? '', p_answer: null as unknown as string, p_option: 0 });
+    check('Answers made offline are saved after the claim', !offAns.error, JSON.stringify(offAns.error));
+    const phoneHandIn = new Date(Date.parse(phoneStart) + 5 * 60_000).toISOString();
+    const h4 = await submit(p2.token, P2, offId, false, phoneHandIn);
+    const offDone = read(`select submitted_at from public.exam_attempts where id = '${offId}';`)[0];
+    check(
+      'Handed in at the phone time (5 minutes after its start)',
+      h4.status === 200 && Math.abs(Date.parse(String(offDone?.submitted_at)) - Date.parse(phoneHandIn)) < 1000,
+      JSON.stringify({ h4, offDone }),
+    );
+
+    const r3 = parseReservation((await p2.db.rpc('reserve_exam_paper', { p_topic_code: TOPIC })).data);
+    const s4 = await p2.db.rpc('start_exam', { p_topic_code: TOPIC });
+    const online = s4.data as Started | null;
+    const voided = r3 ? read(`select voided_at is not null as v from public.exam_reservations where id = '${r3.reservationId}';`)[0] : null;
+    check('An online start voids the open reservation', !!online && voided?.v === true, JSON.stringify({ s4: s4.data ?? s4.error, voided }));
+    if (r3 && online) {
+      const late2 = await p2.db.rpc('claim_offline_exam', {
+        p_attempt_id: crypto.randomUUID(),
+        p_reservation_id: r3.reservationId,
+        p_started_at: new Date().toISOString(),
+      });
+      check('A voided reservation is refused: stale', (late2.data as { outcome?: string } | null)?.outcome === 'stale', JSON.stringify(late2.data ?? late2.error));
+      const h5 = await submit(p2.token, P2, online.attempt_id, false, online.started_at);
+      const onRow = read(`select extract(epoch from (submitted_at - started_at))::float as gap from public.exam_attempts where id = '${online.attempt_id}';`)[0];
+      check('A paper started online ignores a phone hand-in time', h5.status === 200 && Number(onRow?.gap) > 0.5, JSON.stringify({ h5, onRow }));
+    }
   } finally {
     write(`delete from public.safeguarding_alerts where flag_id in (select id from public.flags where pupil_id = '${P2}' and created_at >= '${startedAt}');
       delete from public.flags where pupil_id = '${P2}' and kind in ('stalled', 'borderline', 'safeguarding') and created_at >= '${startedAt}';
       delete from public.exam_attempts where pupil_id = '${P2}';
+      delete from public.exam_reservations where pupil_id = '${P2}';
       delete from public.segment_status where pupil_id = '${P2}' and segment_id in (${LESSONS});
       ${before.map((r) => `insert into public.segment_status (pupil_id, segment_id, status) values ('${P2}', '${String(r.segment_id)}', '${String(r.status)}');`).join('\n')}`);
     console.log("\nINFO  TEST-P2's exam rows deleted and its part statuses put back (re-seed before test:rls, which counts exam rows).");

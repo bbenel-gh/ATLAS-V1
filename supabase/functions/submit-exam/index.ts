@@ -18,19 +18,30 @@
  * goes, and the theory answers are marked in the background (waitUntil), so
  * the phone never waits for the AI. If that run dies, pg_cron's sweep calls
  * ai-mark-theory within a few minutes.
+ *
+ * S38 (D-76): a paper started offline also sends handed_in_at, the phone's
+ * time. It counts only for a paper marked started_offline, clamped by
+ * offlineHandInAt (src/domain/examOffline.ts): not before the start, not
+ * after the time ran out, not after now.
  */
 import { createClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 
 import { markTheoryAnswers } from '../_shared/markTheory.ts';
 import { checkPupil, CORS, jsonReply, keyFromEnv } from '../_shared/pupilSession.ts';
+import { offlineHandInAt } from '../../../src/domain/examOffline.ts';
 import { scoreObjective } from '../../../src/domain/scoring.ts';
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const serviceKey = keyFromEnv('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEYS');
 const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } });
 
-const inputSchema = z.strictObject({ pupil_id: z.uuid(), attempt_id: z.uuid(), auto: z.boolean() });
+const inputSchema = z.strictObject({
+  pupil_id: z.uuid(),
+  attempt_id: z.uuid(),
+  auto: z.boolean(),
+  handed_in_at: z.iso.datetime({ offset: true }).optional(),
+});
 
 Deno.serve(async (req) => {
   const started = Date.now();
@@ -50,7 +61,7 @@ Deno.serve(async (req) => {
 
     const attempt = await admin
       .from('exam_attempts')
-      .select('id, pupil_id, paper_id, started_at, duration_seconds, submitted_at')
+      .select('id, pupil_id, paper_id, started_at, duration_seconds, submitted_at, started_offline')
       .eq('id', input.attempt_id)
       .maybeSingle();
     if (attempt.error) throw new Error('attempt lookup failed');
@@ -59,8 +70,12 @@ Deno.serve(async (req) => {
     // 1. Close the paper (once). After this, save_exam_answer refuses.
     let outcome = 'already_handed_in';
     if (!attempt.data.submitted_at) {
-      const deadline = Date.parse(attempt.data.started_at) + attempt.data.duration_seconds * 1000;
-      const at = new Date(Math.min(Date.now(), deadline)).toISOString();
+      const at = offlineHandInAt({
+        phoneHandedInAt: attempt.data.started_offline ? (input.handed_in_at ?? null) : null,
+        startedAt: attempt.data.started_at,
+        durationSeconds: attempt.data.duration_seconds,
+        now: Date.now(),
+      });
       const closed = await admin
         .from('exam_attempts')
         .update({ submitted_at: at, auto_submitted: input.auto, status: 'submitted' })

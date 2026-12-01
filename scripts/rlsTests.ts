@@ -181,7 +181,7 @@ const ALL_TABLES = [
   'video_versions', 'check_items', 'worked_examples', 'exam_papers', 'exam_items', 'exam_item_keys',
   'recheck_items', 'overview_responses', 'attempts', 'segment_status', 'flags', 'exam_attempts',
   'exam_answers', 'mastery', 'ai_calls', 'signin_rate', 'class_topics', 'check_results', 'recheck_answers',
-  'admin_audit',
+  'admin_audit', 'exam_reservations',
 ] as const;
 
 /**
@@ -808,6 +808,8 @@ const TEACHER_WRITE_SCOPE: Record<string, { column: string; ids: (string | boole
   check_results: { column: 'pupil_id', ids: PUPIL_IDS, target: P1, serviceOnly: true },
   recheck_answers: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
   admin_audit: { column: 'staff_id', ids: Object.values(STAFF).map((s) => s.id), target: STAFF.admin.id },
+  // S38 (D-76): only the exam functions write reservations.
+  exam_reservations: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
   safeguarding_alerts: { column: 'flag_id', ids: [r1.flag, r2.flag, r4.flag], target: r1.flag },
 };
 
@@ -936,6 +938,33 @@ async function dashboardPrivacyChecks(admin: SupabaseClient) {
   }
 }
 
+/**
+ * S38 (D-76): reservations. A pupil reads only their own and writes none
+ * directly; anon can run neither function. P1 holds a reservation after this
+ * (the seed removes it with the test pupil's rows).
+ */
+async function offlineExamChecks() {
+  const anon = newClient();
+  const aRes = await anon.rpc('reserve_exam_paper', { p_topic_code: 'B7-MATERIALS' });
+  check('anon cannot call reserve_exam_paper', aRes.error !== null, JSON.stringify(aRes.data));
+  const aClaim = await anon.rpc('claim_offline_exam', { p_attempt_id: r1.examAttempt, p_reservation_id: r1.examAttempt, p_started_at: new Date().toISOString() });
+  check('anon cannot call claim_offline_exam', aClaim.error !== null, JSON.stringify(aClaim.data));
+  const p1 = await signIn(USERS.p1);
+  const p2 = await signIn(USERS.p2);
+  const made = await p1.rpc('reserve_exam_paper', { p_topic_code: 'B7-MATERIALS' });
+  const id = (made.data as { reservation_id?: string } | null)?.reservation_id;
+  check('P1 can reserve its next paper', !made.error && typeof id === 'string', JSON.stringify(made.error));
+  if (!id) return;
+  const mine = await p1.from('exam_reservations').select('id').eq('id', id);
+  check('P1 reads its own reservation', (mine.data ?? []).length === 1, JSON.stringify(mine.error ?? mine.data));
+  await seesNothing(p2, 'P2 reads no reservation of P1', 'exam_reservations', 'pupil_id', [P1]);
+  await insertRefused(p1, 'P1 cannot write a reservation directly', 'exam_reservations', { pupil_id: P1, topic_id: CONTENT.topicId, paper_id: CONTENT.paperId });
+  const upd = await p1.from('exam_reservations').update({ used_at: new Date().toISOString() }).eq('id', id).select('id');
+  check('P1 cannot mark its reservation used', refused(upd.error) || (upd.data ?? []).length === 0, JSON.stringify(upd.data));
+  const steal = await p2.rpc('claim_offline_exam', { p_attempt_id: crypto.randomUUID(), p_reservation_id: id, p_started_at: new Date().toISOString() });
+  check("P2 cannot open P1's reservation", (steal.data as { outcome?: string } | null)?.outcome === 'stale' || refused(steal.error), JSON.stringify(steal.data ?? steal.error));
+}
+
 async function main() {
   console.log(`RLS suite against atlas-dev, ${new Date().toISOString()}`);
   await anonChecks();
@@ -958,6 +987,9 @@ async function main() {
 
   section('Exam functions (S29)');
   await examFunctionChecks();
+
+  section('Offline exam start (S38)');
+  await offlineExamChecks();
 
   section('Theory marking functions (S30)');
   await theoryMarkingChecks('anon', newClient(), 'anon');
