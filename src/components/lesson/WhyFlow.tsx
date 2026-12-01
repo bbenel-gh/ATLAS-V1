@@ -11,6 +11,7 @@ import { TextField } from '@/components/common/TextField';
 import { spacing } from '@/components/common/theme';
 import { useReducedMotion } from '@/components/common/useReducedMotion';
 import { WHY_COPY } from '@/components/common/whyCopy';
+import { PhotoAnswer } from '@/components/lesson/PhotoAnswer';
 import { ChoicePill } from '@/components/onboarding/ChoicePill';
 import { requestCheck } from '@/data/aiCheck';
 import { queueCheckForRecord } from '@/data/checkQueue';
@@ -144,7 +145,7 @@ export function WhyFlow({
   // S27 (D-65): a tap-only question takes the reason by taps too, so no AI call is made.
   useEffect(() => {
     // reasonMode applies once the reason step is open, so this runs again on each step.
-    if (item.tapOnly && s.reason.mode === 'typing') send({ type: 'reasonMode', mode: 'tap' });
+    if (item.tapOnly && s.reason.mode !== 'tap') send({ type: 'reasonMode', mode: 'tap' });
   }, [item.tapOnly, s.reason.mode, s.step]);
 
   const reason = s.reason;
@@ -171,7 +172,7 @@ export function WhyFlow({
       {showReasonInput ? (
         <Animated.View entering={fade} style={styles.stack}>
           <Body accessibilityRole="header">{WHY_COPY.why}</Body>
-          {reason.mode === 'typing' ? (
+          {reason.mode !== 'tap' ? (
             <TextField
               accessibilityLabel={WHY_COPY.why}
               placeholder={WHY_COPY.typeHint}
@@ -196,13 +197,22 @@ export function WhyFlow({
           {item.tapOnly ? null : (
             <Pressable
               accessibilityRole="button"
-              onPress={() => send({ type: 'reasonMode', mode: reason.mode === 'typing' ? 'tap' : 'typing' })}
+              onPress={() => send({ type: 'reasonMode', mode: reason.mode === 'tap' ? 'typing' : 'tap' })}
               style={styles.quiet}
               hitSlop={8}
             >
-              <Body muted>{reason.mode === 'typing' ? WHY_COPY.chooseInstead : WHY_COPY.typeInstead}</Body>
+              <Body muted>{reason.mode === 'tap' ? WHY_COPY.typeInstead : WHY_COPY.chooseInstead}</Body>
             </Pressable>
           )}
+          {/* S40 (D-78): segment questions only, never the re-check. */}
+          {!recheck && reason.mode !== 'tap' ? (
+            <PhotoAnswer
+              target={{ segmentCode, questionId: item.id }}
+              field="reason"
+              tapOnly={item.tapOnly}
+              onConfirm={(text) => send({ type: 'reasonPhoto', text })}
+            />
+          ) : null}
           <PillButton label={WHY_COPY.check} onPress={() => send({ type: 'submit' })} disabled={!canSubmit(s)} />
         </Animated.View>
       ) : null}

@@ -44,6 +44,14 @@ export const ADMIN_COPY = {
     latency: 'Average time',
     pupilsAtCap: 'Pupils at their cap',
     none: 'No AI calls in the last 14 days.',
+    /** S40 (D-78). */
+    handwritingTitle: 'Photo of handwriting',
+    handwritingOn: 'On. Pupils can take a photo of their writing for segment answers and reasons.',
+    handwritingOff: 'Off. Pupils type or tap their answers.',
+    handwritingHint: 'Turn this on only after the check with 10 real answers on a pilot phone has passed. Each photo read counts as an AI call.',
+    turnOn: 'Turn on',
+    turnOff: 'Turn off',
+    switchSaved: 'Saved.',
   },
   progress: {
     title: 'Progress',

@@ -40,7 +40,15 @@
           "enableBackgroundRecording": false
         }
       ],
-      "@sentry/react-native"
+      "@sentry/react-native",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "ATLAS uses the camera only when you choose to take a photo of your writing. The photo is not kept.",
+          "photosPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

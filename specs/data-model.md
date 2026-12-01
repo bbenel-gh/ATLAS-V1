@@ -24,6 +24,8 @@ Amended 29 November 2026 by Bright with the team (D-71, S33): `recheck_items` ga
 
 Amended 1 December 2026 by Bright with the team (D-76, S38): added `exam_reservations` (the next paper a pupil will sit in a topic, reserved while online so the exam can start offline; pupils read their own, only the exam functions write). `exam_attempts` gained `started_offline` and `reservation_id`.
 
+Amended 1 December 2026 by Bright with the team (D-78, S40): `app_settings.handwriting_enabled` (the photo of handwriting switch, off by default); `check_results` modes include `photo`. Photos of handwriting are stored nowhere: not in Storage, not in a table, not in `ai_calls` (size and hash only).
+
 Amended 1 December 2026 by Bright with the team (D-77, S39): flag kind `exam_unsaved` and table `exam_unsaved_papers` (an offline exam paper the server refused, kept for the admin with every answer; admins read it, only `report_unsaved_exam` writes it).
 
 | Table | Holds |
@@ -34,7 +36,7 @@ Amended 1 December 2026 by Bright with the team (D-77, S39): flag kind `exam_uns
 | `class_topics` | Class, topic, set by (staff), date set. One row per class and topic. A pupil reads their own class's rows; a teacher reads and changes their own classes; an admin all |
 | `pupils` | Class (optional), display name, school as the pupil stated it, school (optional link to `schools`, set by an admin), class level, pupil code, hashed PIN, failed PIN count, locked until, signed up by (self or admin), status (active or suspended), AI notice seen date, date created |
 | `consents` | Pupil, method (paper or in-app), recorded by (staff, for paper), date given, form reference, withdrawn date |
-| `app_settings` | Public sign-up on or off, global daily AI call cap, sign-ups per phone per day. One row, admin only |
+| `app_settings` | Public sign-up on or off, global daily AI call cap, sign-ups per phone per day, photo of handwriting on or off (D-78, off by default; pupils read it only through `handwriting_enabled()`). One row, admin only |
 | `profiles` | Interests, playful-choice behaviour, overview keywords, interests and confusions (written only by ai-overview), onboarding times per screen (`onboarding` jsonb: name, class and interests ms, updated at), onboarding finished date (`onboarded_at` timestamptz) |
 | `topics` | Code (like B7-MATERIALS), title, class level, subject, prerequisites (topic codes), content version (import date and short hash of the content file) |
 | `segments` | Topic, code (OV for the overview, then 1A, 1B and on, D-33), title, order, objective, reference meaning, misconceptions (list of code and text) |
@@ -58,5 +60,5 @@ Amended 1 December 2026 by Bright with the team (D-77, S39): flag kind `exam_uns
 | `ai_calls` | Job, model, pupil ID, input, output, success, time taken, date. Job `cap_reached` is a call refused by a daily cap (rule 13), not a call. Rows are written only through `reserve_ai_call` and `finish_ai_call` (service role only, D-64) |
 | `safeguarding_alerts` | One per safeguarding flag (made by a trigger): status pending, sending, sent or failed, tries, next try, last error, failures (error codes only). No pupil text. Admin reads; written only by alert-admin through service role functions (D-65) |
 | `ai_usage_daily` (view) | Per UTC day and job: calls, failures, average latency, pupils at the daily cap. No input or output. Runs as the caller, so only an admin sees rows (D-64) |
-| `check_results` | What ai-check judged for an attempt id: pupil, check item, the texts and modes judged, result, safeguarding flag. Read by save-attempt and raise-flag. Service role only, no policies (D-54) |
+| `check_results` | What ai-check judged for an attempt id: pupil, check item, the texts and modes judged, result, safeguarding flag. Read by save-attempt and raise-flag. Modes typing, tap or photo (D-78); ai-read-handwriting also keeps here the words it read when they raised a safeguarding flag, so the admin sees them. Service role only, no policies (D-54) |
 | `signin_rate` | Sign-in calls per code per minute: keyed hash of the code (never the code), minute, count. Service role only, no policies (D-36) |

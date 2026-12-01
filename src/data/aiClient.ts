@@ -11,7 +11,7 @@ import { getEnv } from './env';
  * crash, never a throw. The app never calls the AI provider itself (rule 1):
  * only our Edge Functions.
  */
-export type AiFunction = 'ai-check' | 'ai-overview';
+export type AiFunction = 'ai-check' | 'ai-overview' | 'ai-read-handwriting';
 
 export type AiPost = { kind: 'reply'; status: number; body: unknown } | { kind: 'offline' };
 

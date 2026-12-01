@@ -8,7 +8,7 @@ import { PillButton } from '@/components/common/PillButton';
 import { Body, Heading } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
 import { borderWidth, colors, radius, spacing } from '@/components/common/theme';
-import { fetchAiUsage, saveGlobalCap } from '@/data/adminAiUsage';
+import { fetchAiUsage, saveGlobalCap, saveHandwritingEnabled } from '@/data/adminAiUsage';
 import { callsToday, parseGlobalCap, todayLine, usageLines, type UsageLine } from '@/domain/aiUsage';
 
 import { ADMIN_COPY } from './adminCopy';
@@ -43,8 +43,34 @@ export function AiUsagePage() {
       <Heading>{C.title}</Heading>
       <Body muted>{C.intro}</Body>
       <CapBox calls={callsToday(q.data.rows, now)} cap={q.data.globalCap} />
+      <HandwritingBox on={q.data.handwriting} />
       <Table columns={columns} rows={lines} rowKey={(l) => `${l.day}-${l.job}`} empty={C.none} />
     </>
+  );
+}
+
+/** S40 (D-78): the photo of handwriting switch. Off until the B12 check passes. */
+function HandwritingBox({ on }: { on: boolean }) {
+  const queryClient = useQueryClient();
+  const [message, setMessage] = useState<string | null>(null);
+  const flip = useMutation({
+    mutationFn: () => saveHandwritingEnabled(!on),
+    onSuccess: async () => {
+      setMessage(C.switchSaved);
+      await queryClient.invalidateQueries({ queryKey: ['adminAiUsage'] });
+    },
+    onError: () => setMessage(C.saveFailed),
+  });
+  return (
+    <View style={styles.box}>
+      <Heading size="heading">{C.handwritingTitle}</Heading>
+      <Body>{on ? C.handwritingOn : C.handwritingOff}</Body>
+      <Body muted>{C.handwritingHint}</Body>
+      {message ? <Body accessibilityLiveRegion="polite">{message}</Body> : null}
+      <View style={styles.actions}>
+        <PillButton variant="secondary" label={on ? C.turnOff : C.turnOn} onPress={() => flip.mutate()} disabled={flip.isPending} />
+      </View>
+    </View>
   );
 }
 

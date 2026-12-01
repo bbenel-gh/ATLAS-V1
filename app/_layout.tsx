@@ -16,6 +16,7 @@ import { keyboardLibrary } from '@/components/common/keyboardMode';
 import { colors } from '@/components/common/theme';
 import { getEnv } from '@/data/env';
 import { useLockStore } from '@/data/lockStore';
+import { sweepPhotoCache } from '@/data/handwriting';
 import { startOfflineQueues } from '@/data/offlineQueue';
 import { markSpeed } from '@/data/dataMeter';
 import { scrubEvent } from '@/data/scrub';
@@ -103,6 +104,8 @@ function RootLayout() {
   useEffect(() => {
     // S39: one scheduler for all five queues (src/data/offlineQueue.ts).
     startOfflineQueues();
+    // S40 (D-78): any handwriting photo left by an app killed mid-photo is deleted.
+    sweepPhotoCache();
   }, []);
 
   // Hold the splash screen while the fonts load. If they fail, carry on with

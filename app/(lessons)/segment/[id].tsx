@@ -280,6 +280,7 @@ function SegmentTry({
         question={item.question}
         tapOptions={item.tapOptions}
         tapOnly={item.tapOnly}
+        photo={{ segmentCode: code, questionId: item.id }}
         draft={draft}
         onDraft={onDraft}
         onNext={() => setAnswer(toAnswerRecord(draft, Date.now()))}
