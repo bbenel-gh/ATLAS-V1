@@ -1,8 +1,24 @@
 # ATLAS V1 status
 
-Last updated: 1 December 2026, team with Bright (S40). Sprint mode is on (D-30).
+Last updated: 1 December 2026, team with Bright (S41 prep). Sprint mode is on (D-30).
 
 ## Current session
+
+S41 prep, release 0.9 (8 Dec), on `chore/S41-release-prep` (cut from the S40 head `d179253`, worktree `../ATLAS-V1-S41`). D-79. Everything that does not touch production: `docs/release-runbook.md` (Bright's Part B and C, step by step, no values), `docs/release-0.9.md` (to fill on the day), `docs/pilot-install-checklist.md`; `content:import -- --prod` refuses DRAFT text and `content:check -- --release` fails on it; `check:taponly`; `version:bump -- 0.9.0`; `check:stripped` covers the dev screens' words. Part A rehearsal on atlas-dev: typecheck, lint, test (2225), test:rls 571 of 571, check:stripped, content:check all PASS. Not done, by rule 15: Part B on atlas-prod (Bright, BL-20). Next: Bright merges S34 to S40 into `main`; `release/0.9` from `main`; content freeze 5 Dec; gate 7 Dec (needs the Claude key, BL-19); Bright runs `docs/release-runbook.md` on 8 Dec.
+
+### Release gate: specs/prd.md section 12 (each ticked, or a reason and an owner)
+
+| Item | State on 1 Dec | Reason | Owner |
+| --- | --- | --- | --- |
+| Pilot pupils complete Materials on the pilot phones, onboarding to exam | Not yet | Happens 9 to 11 Dec. Needs the release build installed (8 Dec) | Pilot coordinator |
+| Every segment has 2 videos, 3 check questions with reason keys, and a worked-example card | Not yet | The shape is there (content:check valid: 5 parts, 11 videos, 15 questions), but 317 texts are DRAFT; content freeze 5 Dec | Content reviewer |
+| AI checks agree with the reviewer on at least 85% of the 100-response sample | Not yet | The gate needs the Claude key (BL-19) and the 100-row sample; 7 Dec | Bright (key), content reviewer (sample) |
+| A full run completes without a crash on the cheapest test phone | Not yet | No phone connected here (BL-8); `docs/test-script.md` B11 and B12 sections | QA tester |
+| Data protection registration submitted; every pilot pupil has a signed parent consent form | Not yet | Consent forms and registration are paper and office steps | Data protection consultant, pilot coordinator |
+| Pupils and parents told, in plain words, that ATLAS uses AI | Partly | The in-app AI notice is approved (D-43); the parent letter and the consultant's confirmation are open | Pilot coordinator, data protection consultant |
+| The admin dashboard shows flags, borderline marks and each pupil's progress | Built | S34 to S37 (and S39's unsaved exam papers); laptop steps in `docs/test-script.md` B10 not yet run | QA tester, Bright |
+
+## Earlier
 
 S40, photo of handwriting (B12 gate), on `feat/S40-handwriting` (cut from the S39 head `e2140f2`, worktree `../ATLAS-V1-S40`, its own `node_modules`). D-78. Tests first (`b3c60dd`): `src/domain/handwriting.ts` (input with no name, 400 KB and 1280 px, the amended prompt word for word, output with readable, confidence and safeguarding, the read-back line, when the option shows, quality steps, the cache clean-up list) and photo as a mode in check, attempt, tie-break, check queue and both drafts (`photoMode.test.ts`); all 100%. Server: migration `20261202090000` (`handwriting_enabled` switch, off; `handwriting_enabled()` for pupils; `check_results` takes photo), new Edge Function `ai-read-handwriting` (switch checked, question from the database, no photo kept or logged, safeguarding flag with the words for the admin); ai-check, raise-flag, ai-overview redeployed (shared wrapper sends images now). Phone: "Take a photo of my writing" under segment answers and reasons, "I read: <text>. Is that right?" with the text editable, "Use this" and "Take another photo"; the photo deleted on every exit and at app start; camera permission only. Dashboard: "Photo of handwriting" switch on AI usage. `specs/ai-prompts.md` and `specs/data-model.md` amended with Bright present. Proven: `try:handwriting` all PASS (switch, who may call, bad input, the log holds only size and hash, nothing in Storage), `try:check`, `try:attempt`, `try:why`, `test:overview`, `test:cap`, `try:safeguard` pass on the redeployed functions, `test:rls` 571 of 571 after re-seeding, typecheck, lint, test (2218), `check:stripped`, Android export with `--clear` (2510 modules). Not proven (the B12 gate): 10 real answers read or corrected on Phone A, and no photos on the phone (`docs/test-script.md` "B12 photo of handwriting"). They need a **new EAS build** (native camera modules) and the **Claude key**: the free stand-in cannot read images. The switch is off. Next: S41.
 
