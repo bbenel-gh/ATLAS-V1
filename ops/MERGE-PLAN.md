@@ -23,5 +23,5 @@ Updated 1 December 2026 by Team (Bright, owner). Only Bright merges into `main` 
    npm test
    ```
 3. Cut `release/0.9` from `main` (runbook S41).
-4. Any fix branch cut from the S41 head (for example `fix/BL-17-open-exam-sweep`) goes in as its own pull request after this one.
+4. Then merge `fix/BL-17-open-exam-sweep` (BL-17, D-80) as its own pull request. It holds the S41 prep, so merging it alone also brings everything in.
 5. After the merge, the worktrees `../ATLAS-V1-S22` to `../ATLAS-V1-S40` can be removed with `git worktree remove <folder>` to free disk. The branches stay.

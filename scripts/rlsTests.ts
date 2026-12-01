@@ -271,6 +271,9 @@ async function theoryMarkingChecks(who: string, client: SupabaseClient, role: 'a
     ['save_theory_mark', { p_answer_id: rowIds(1).examAnswer, p_marks: 0, p_borderline: false, p_safeguarding: false, p_notes: {} }],
     ['theory_marking_due', { p_limit: 1 }],
     ['kick_theory_marking', {}],
+    // BL-17 (D-80): the abandoned-paper sweep is for the server only too.
+    ['abandoned_exam_papers', { p_limit: 1 }],
+    ['kick_abandoned_exams', {}],
   ];
   for (const [fn, args] of calls) {
     const { data, error } = await client.rpc(fn, args);

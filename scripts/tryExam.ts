@@ -325,7 +325,7 @@ async function main() {
       if (goneFirst) await p2.db.rpc('save_exam_answer', { p_attempt_id: gone.attempt_id, p_item_id: goneFirst.id, p_answer: null, p_option: goneKey });
       const due = (days: number) => {
         write(`update public.exam_attempts set started_at = now() - make_interval(secs => duration_seconds) - make_interval(days => ${days}) where id = '${gone.attempt_id}';`);
-        return read(`select count(*)::int as n from public.abandoned_exam_papers(20) p where p.id = '${gone.attempt_id}';`)[0]?.n === 1;
+        return write(`select count(*)::int as n from public.abandoned_exam_papers(20) p where p.id = '${gone.attempt_id}';`)[0]?.n === 1;
       };
       check('6 days after its time: not picked, still open', !due(6), 'picked too early');
       const noKey = await fetch(`${supabaseUrl}/functions/v1/close-abandoned-exams`, {

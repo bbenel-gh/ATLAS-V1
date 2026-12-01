@@ -4,6 +4,10 @@ Last updated: 1 December 2026, team with Bright (S41 prep). Sprint mode is on (D
 
 ## Current session
 
+BL-17 fix, on `fix/BL-17-open-exam-sweep` (cut from the S41 prep head `01e50ba`). D-80. Tests first (`d49e906`): `src/domain/examAbandoned.ts` (7 days after the time ran out), 9 tests, 100%. Server: migration `20261202120000_close_abandoned_exams.sql` (`abandoned_exam_papers`, `kick_abandoned_exams`, pg_cron every 15 minutes), new Edge Function `close-abandoned-exams`, the marking after a hand-in moved unchanged into `_shared/markHandedIn.ts` and used by `submit-exam`; applied and deployed on atlas-dev with Bright's yes. Proven: `try:exam` all PASS twice (the 48 old checks on the new submit-exam, and 6 at 6 days not picked, 8 days picked, a pupil refused, handed in at the time it ran out and marked, the pupil can sit again), `try:theory` pass, `test:rls` 579 of 579 after re-seeding, typecheck, lint, test (2246). Found: `try:results` has a check that depends on the stand-in model (BUG-2, not changed). Cross-check of S00 to S41 the same day: all code built; `main` holds S00 to S33; S34 to S41 prep plus this fix wait for Bright's merge (`ops/MERGE-PLAN.md`).
+
+## Earlier (S41 prep)
+
 S41 prep, release 0.9 (8 Dec), on `chore/S41-release-prep` (cut from the S40 head `d179253`, worktree `../ATLAS-V1-S41`). D-79. Everything that does not touch production: `docs/release-runbook.md` (Bright's Part B and C, step by step, no values), `docs/release-0.9.md` (to fill on the day), `docs/pilot-install-checklist.md`; `content:import -- --prod` refuses DRAFT text and `content:check -- --release` fails on it; `check:taponly`; `version:bump -- 0.9.0`; `check:stripped` covers the dev screens' words. Part A rehearsal on atlas-dev: typecheck, lint, test (2225), test:rls 571 of 571, check:stripped, content:check all PASS. Not done, by rule 15: Part B on atlas-prod (Bright, BL-20). Next: Bright merges S34 to S40 into `main`; `release/0.9` from `main`; content freeze 5 Dec; gate 7 Dec (needs the Claude key, BL-19); Bright runs `docs/release-runbook.md` on 8 Dec.
 
 ### Release gate: specs/prd.md section 12 (each ticked, or a reason and an owner)
