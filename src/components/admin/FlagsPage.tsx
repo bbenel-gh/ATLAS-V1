@@ -35,6 +35,7 @@ export function useFlags() {
 
 const KINDS: { key: FlagFilter['kind']; label: string }[] = [
   { key: 'all', label: 'All kinds' },
+  { key: 'examUnsaved', label: 'Unsaved exam papers' },
   { key: 'stalled', label: 'Stalled' },
   { key: 'borderlineCheck', label: 'Borderline checks' },
   { key: 'borderlineTheory', label: 'Borderline theory marks' },
@@ -92,6 +93,7 @@ export function FlagsPage() {
         ))}
       </View>
 
+      <Group title="Unsaved exam papers" rows={shown.examUnsaved} empty="No unsaved exam papers here." />
       <Group title="Stalled" rows={shown.stalled} empty="No stalled flags here." />
       <Group title="Borderline checks" rows={shown.borderlineCheck} empty="No borderline checks here." />
       <Group title="Borderline theory marks" rows={shown.borderlineTheory} empty="No theory marks waiting here." />
@@ -152,6 +154,7 @@ function FlagCard({ flag }: { flag: AdminFlag }) {
         </>
       ) : null}
 
+      {section === 'examUnsaved' ? <UnsavedDetail flag={flag} /> : null}
       {section === 'borderlineCheck' ? <CheckDetail flag={flag} /> : null}
       {section === 'borderlineTheory' ? <TheoryReview flag={flag} /> : null}
 
@@ -160,6 +163,28 @@ function FlagCard({ flag }: { flag: AdminFlag }) {
         <Decide flagId={flag.id} section={section} decided={flag.admin_action} />
       ) : null}
     </View>
+  );
+}
+
+/**
+ * S39 (D-77): a paper started offline that the server could not open (its
+ * reservation was used elsewhere, or another paper was open). Every answer is
+ * here so a teacher can mark it by hand; "Mark as handled" with a note closes it.
+ */
+function UnsavedDetail({ flag }: { flag: AdminFlag }) {
+  const u = flag.unsaved;
+  if (!u) return <Body muted>The paper for this flag was not found.</Body>;
+  return (
+    <>
+      <Body muted>This exam was done offline and could not be saved as a normal paper. Every answer the pupil wrote is below.</Body>
+      <Line label="Paper" value={u.paper ?? 'Not known'} />
+      <Line label="Started" value={when(u.started_at)} />
+      <Line label="Handed in" value={u.handed_in_at ? when(u.handed_in_at) : 'Not handed in'} />
+      {u.answers.length === 0 ? <Body muted>No answers were written.</Body> : null}
+      {u.answers.map((a, i) => (
+        <Line key={i} label={`${i + 1}. ${a.question ?? 'Question not found'}`} value={a.answer ?? 'No answer'} />
+      ))}
+    </>
   );
 }
 

@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Sentry from '@sentry/react-native';
-import { AppState } from 'react-native';
 
+import { ownerMatches, type RunOutcome } from '@/domain/queueRules';
 import { interpretLessonReply, lessonQueueNext, type LessonSendOutcome } from '@/domain/segmentSync';
 
 import { meteredFetch } from './dataMeter';
@@ -42,7 +42,6 @@ export type NewLessonJob =
 export type QueuedRecheckAnswer = Omit<SaveRecheckInput, 'pupil_id'>;
 
 const SEND_TIMEOUT_MS = 30_000;
-const RETRY_MS = 15_000;
 
 const key = (userId: string) => `atlas.lessonQueue.${userId}`;
 
@@ -141,20 +140,23 @@ async function sendOne(job: LessonJob): Promise<LessonSendOutcome> {
   }
 }
 
-let inFlight: Promise<void> | null = null;
+let inFlight: Promise<RunOutcome> | null = null;
 
-/** Sends what is waiting, oldest first. Stops at the first job that has to wait. */
-export function syncLessons(): Promise<void> {
+/** Sends what is waiting, oldest first. Stops at the first job that has to wait. Timing: src/data/offlineQueue.ts (S39). */
+export function syncLessons(): Promise<RunOutcome> {
   inFlight ??= sendPending().finally(() => {
     inFlight = null;
   });
   return inFlight;
 }
 
-async function sendPending(): Promise<void> {
+async function sendPending(): Promise<RunOutcome> {
   const userId = await signedInUserId();
-  if (!userId) return;
-  for (const job of await readQueue(userId)) {
+  if (!userId) return { outcome: 'empty' };
+  const jobs = await readQueue(userId);
+  if (jobs.length === 0) return { outcome: 'empty' };
+  for (const job of jobs) {
+    if (!ownerMatches(userId, await signedInUserId())) return { outcome: 'blocked', error: 'session changed' };
     const outcome = await sendOne(job);
     const step = lessonQueueNext(job.serverErrors, outcome);
     if (step.action === 'drop') {
@@ -167,19 +169,7 @@ async function sendPending(): Promise<void> {
       userId,
       step.action === 'keep' ? now.map((j) => (sameJob(j, job) ? { ...j, serverErrors: step.serverErrors } : j)) : now.filter((j) => !sameJob(j, job)),
     );
-    if (step.action === 'keep') return;
+    if (step.action === 'keep') return { outcome: 'blocked', error: outcome };
   }
-}
-
-let started = false;
-
-/** Once per app run: retry every 15 seconds and whenever the app comes back. */
-export function startLessonSync(): void {
-  if (started) return;
-  started = true;
-  setInterval(() => void syncLessons(), RETRY_MS);
-  AppState.addEventListener('change', (state) => {
-    if (state === 'active') void syncLessons();
-  });
-  void syncLessons();
+  return { outcome: 'sent' };
 }

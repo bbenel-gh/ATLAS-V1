@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState } from 'react-native';
+import * as Sentry from '@sentry/react-native';
 import { z } from 'zod';
 
 import {
@@ -14,12 +14,15 @@ import {
   type ExamSendOutcome,
   type ExamStartJob,
 } from '@/domain/examSync';
+import { ownerMatches, type RunOutcome } from '@/domain/queueRules';
+import { unsavedPaperInput, type UnsavedPaper } from '@/domain/unsavedExam';
 import { reduceExam } from '@/domain/examFlow';
 import { phoneToServer, remaining, shouldAutoSubmit } from '@/domain/examTimer';
 
 import { loadSavedExam, saveExam } from './exam';
 
 import { meteredFetch } from './dataMeter';
+import type { Json } from './database.types';
 import { getEnv } from './env';
 import { signedInUserId, withTimeout } from './pupilAuth';
 import { supabase } from './supabase';
@@ -31,7 +34,6 @@ import { supabase } from './supabase';
  * returns; the server keeps the time it ran out.
  */
 
-const RETRY_MS = 10_000;
 const SUBMIT_WAIT_MS = 30_000;
 const key = (userId: string) => `atlas.examQueue.${userId}`;
 
@@ -88,17 +90,55 @@ const claimReply = z.object({ outcome: z.enum(['claimed', 'stale', 'not_open_yet
 
 /**
  * A refused offline paper (its reservation was used or replaced elsewhere, or
- * another paper is open) can never reach the server. Its answers are kept on
- * this phone under their own key, never silently thrown away (S39 decides
- * what the admin sees).
+ * another paper is open) can never become an attempt. S39 (D-77): the whole
+ * paper is kept on the phone under its own key and sent to
+ * report_unsaved_exam, which keeps it for the admin with an exam_unsaved
+ * flag. It leaves the phone only once the server has it.
  */
-async function keepRefusedPaper(userId: string, jobs: ExamJob[]): Promise<void> {
+const unsavedKey = (userId: string) => `atlas.examUnsaved.${userId}`;
+
+async function readUnsaved(userId: string): Promise<UnsavedPaper[]> {
   try {
-    const k = `atlas.examRefused.${userId}`;
-    const before = JSON.parse((await AsyncStorage.getItem(k)) ?? '[]') as unknown[];
-    await AsyncStorage.setItem(k, JSON.stringify([...before, { at: new Date().toISOString(), jobs }]));
+    const list = JSON.parse((await AsyncStorage.getItem(unsavedKey(userId))) ?? '[]') as unknown;
+    return Array.isArray(list) ? (list as UnsavedPaper[]) : [];
   } catch {
-    // Nothing more can be done on the phone.
+    return [];
+  }
+}
+
+async function writeUnsaved(userId: string, list: UnsavedPaper[]): Promise<void> {
+  if (list.length === 0) await AsyncStorage.removeItem(unsavedKey(userId));
+  else await AsyncStorage.setItem(unsavedKey(userId), JSON.stringify(list));
+}
+
+async function keepRefusedPaper(userId: string, start: ExamStartJob, jobs: ExamJob[]): Promise<void> {
+  const paper = unsavedPaperInput(start, jobs);
+  const list = await readUnsaved(userId);
+  if (!list.some((p) => p.client_id === paper.client_id)) await writeUnsaved(userId, [...list, paper]);
+}
+
+/** How many refused papers wait on this phone (the dev queue view). */
+export async function unsavedPapersWaiting(userId: string): Promise<number> {
+  return (await readUnsaved(userId)).length;
+}
+
+async function sendUnsaved(paper: UnsavedPaper): Promise<'ok' | 'offline' | 'refused'> {
+  try {
+    const r = await withTimeout((signal) =>
+      supabase
+        .rpc('report_unsaved_exam', {
+          p_client_id: paper.client_id,
+          p_reservation_id: paper.reservation_id,
+          p_started_at: paper.started_at,
+          p_handed_in_at: paper.handed_in_at as string,
+          p_answers: paper.answers as unknown as Json,
+        })
+        .abortSignal(signal),
+    );
+    if (!r.error) return 'ok';
+    return r.error.code === '42501' || r.error.code === '22023' ? 'refused' : 'offline';
+  } catch {
+    return 'offline';
   }
 }
 
@@ -170,10 +210,10 @@ async function sendOne(job: ExamJob): Promise<ExamSendOutcome> {
   }
 }
 
-let inFlight: Promise<void> | null = null;
+let inFlight: Promise<RunOutcome> | null = null;
 
-/** Sends what is waiting, oldest first. Stops at the first offline or server trouble. */
-export function syncExam(): Promise<void> {
+/** Sends what is waiting, oldest first. Stops at the first offline or server trouble. Timing: src/data/offlineQueue.ts (S39). */
+export function syncExam(): Promise<RunOutcome> {
   inFlight ??= sendPending().finally(() => {
     inFlight = null;
   });
@@ -194,30 +234,32 @@ export async function handInIfTimeIsUp(): Promise<void> {
   await queueExamSubmit(saved.attemptId, true, phoneToServer(Date.now(), saved.offsetMs));
 }
 
-async function sendPending(): Promise<void> {
+async function sendPending(): Promise<RunOutcome> {
   const userId = await signedInUserId();
-  if (!userId) return;
+  if (!userId) return { outcome: 'empty' };
   await handInIfTimeIsUp().catch(() => undefined);
+  const hadJobs = (await readQueue(userId)).length > 0 || (await readUnsaved(userId)).length > 0;
+  if (!hadJobs) return { outcome: 'empty' };
   for (;;) {
     const job = (await readQueue(userId))[0];
-    if (!job) return;
+    if (!job) break;
+    if (!ownerMatches(userId, await signedInUserId())) return { outcome: 'blocked', error: 'session changed' };
     const outcome = await sendOne(job);
     if (outcome === 'rejected') console.warn('exam job refused', job.kind);
-    if (outcome === 'rejected' && job.kind === 'start') await keepRefusedPaper(userId, droppedWithStart(await readQueue(userId), job));
+    if (outcome === 'rejected' && job.kind === 'start') await keepRefusedPaper(userId, job, droppedWithStart(await readQueue(userId), job));
     await locked(async () => writeQueue(userId, afterExamSend(await readQueue(userId), job, outcome)));
-    if (outcome === 'offline' || outcome === 'server') return;
+    if (outcome === 'offline' || outcome === 'server') return { outcome: 'blocked', error: outcome };
   }
-}
-
-let started = false;
-
-/** Once per app run: retry every 10 seconds and whenever the app comes back. */
-export function startExamSync(): void {
-  if (started) return;
-  started = true;
-  setInterval(() => void syncExam(), RETRY_MS);
-  AppState.addEventListener('change', (state) => {
-    if (state === 'active') void syncExam();
-  });
-  void syncExam();
+  for (const paper of await readUnsaved(userId)) {
+    if (!ownerMatches(userId, await signedInUserId())) return { outcome: 'blocked', error: 'session changed' };
+    const sent = await sendUnsaved(paper);
+    if (sent === 'ok') {
+      await writeUnsaved(userId, (await readUnsaved(userId)).filter((p) => p.client_id !== paper.client_id));
+      continue;
+    }
+    // Refused (no consent, or a shape the server will not take): kept on the phone, never dropped.
+    if (sent === 'refused') Sentry.captureMessage('Unsaved exam paper refused', { level: 'warning' });
+    return { outcome: 'blocked', error: sent };
+  }
+  return { outcome: 'sent' };
 }

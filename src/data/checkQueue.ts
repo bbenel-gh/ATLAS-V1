@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState } from 'react-native';
 
+import { ownerMatches, type RunOutcome } from '@/domain/queueRules';
 import type { PhoneMode } from '@/domain/check';
 import { CHECK_TEXT_MAX } from '@/domain/check';
 import { checkQueueNext, interpretRecordReply, isDue, shouldQueueCheck, type CheckSendOutcome } from '@/domain/checkQueue';
@@ -40,7 +40,6 @@ export type QueuedCheck = {
   notBefore: string | null;
 };
 
-const RETRY_MS = 15_000;
 const key = (userId: string) => `atlas.checkQueue.${userId}`;
 
 async function readQueue(userId: string): Promise<QueuedCheck[]> {
@@ -111,22 +110,25 @@ async function sendOne(item: QueuedCheck): Promise<CheckSendOutcome> {
   }
 }
 
-let inFlight: Promise<void> | null = null;
+let inFlight: Promise<RunOutcome> | null = null;
 
-/** Sends what is due, oldest first. Stops at the first offline or server trouble. */
-export function syncChecks(): Promise<void> {
+/** Sends what is due, oldest first. Stops at the first offline or server trouble. Timing: src/data/offlineQueue.ts (S39). */
+export function syncChecks(): Promise<RunOutcome> {
   inFlight ??= sendPending().finally(() => {
     inFlight = null;
   });
   return inFlight;
 }
 
-async function sendPending(): Promise<void> {
+async function sendPending(): Promise<RunOutcome> {
   const userId = await signedInUserId();
-  if (!userId) return;
-  for (const item of await readQueue(userId)) {
+  if (!userId) return { outcome: 'empty' };
+  const items = await readQueue(userId);
+  if (items.length === 0) return { outcome: 'empty' };
+  for (const item of items) {
     const now = new Date();
     if (!isDue(item, now)) continue;
+    if (!ownerMatches(userId, await signedInUserId())) return { outcome: 'blocked', error: 'session changed' };
     const outcome = await sendOne(item);
     const step = checkQueueNext(item, outcome, now);
     const latest = await readQueue(userId);
@@ -136,19 +138,7 @@ async function sendPending(): Promise<void> {
         ? latest.filter((i) => i.attemptId !== item.attemptId)
         : latest.map((i) => (i.attemptId === item.attemptId ? { ...i, sends: step.sends, notBefore: step.notBefore } : i)),
     );
-    if (outcome === 'offline' || outcome === 'server') return;
+    if (outcome === 'offline' || outcome === 'server') return { outcome: 'blocked', error: outcome };
   }
-}
-
-let started = false;
-
-/** Once per app run: retry every 15 seconds and whenever the app comes back. */
-export function startCheckSync(): void {
-  if (started) return;
-  started = true;
-  setInterval(() => void syncChecks(), RETRY_MS);
-  AppState.addEventListener('change', (state) => {
-    if (state === 'active') void syncChecks();
-  });
-  void syncChecks();
+  return { outcome: 'sent' };
 }

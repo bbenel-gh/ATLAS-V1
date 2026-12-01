@@ -15,11 +15,13 @@ export type MasteryCopy = {
   recheckDueAt: string | null;
 };
 
+const isDueBy = (at: number, now: number): boolean => Number.isFinite(at) && now >= at;
+
 export function localRecheckDue(mastery: readonly MasteryCopy[], now: number): RecheckDue | null {
   const due = mastery
     .filter((m) => m.status === 'achieved' && m.recheckResult === null && m.recheckDueAt !== null)
     .map((m) => ({ topicCode: m.topicCode, dueAt: m.recheckDueAt as string, at: Date.parse(m.recheckDueAt as string) }))
-    .filter((m) => !Number.isNaN(m.at) && m.at <= now)
+    .filter((m) => isDueBy(m.at, now))
     .sort((a, b) => a.at - b.at)[0];
   return due ? { topicCode: due.topicCode, dueAt: due.dueAt } : null;
 }

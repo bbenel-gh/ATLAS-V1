@@ -47,6 +47,8 @@ export function VersionBoard({
   const [uris, setUris] = useState<Uris | null>(null);
   const [missing, setMissing] = useState(false);
   const [ended, setEnded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [playerKey, setPlayerKey] = useState(0);
   const boardRef = useRef<BoardVideoHandle>(null);
 
   useEffect(() => {
@@ -75,6 +77,7 @@ export function VersionBoard({
       <View onLayout={onBoardLayout} style={styles.bleed}>
         {uris ? (
           <BoardVideo
+            key={playerKey}
             ref={boardRef}
             videoUri={uris.video}
             posterUri={uris.poster}
@@ -85,11 +88,24 @@ export function VersionBoard({
               setEnded(true);
               onEnded?.();
             }}
+            onFailed={() => setFailed(true)}
           />
         ) : missing ? (
           <CalmError message={COPY.topic.videoMissing} onRetry={() => onMissing?.()} />
         ) : null}
       </View>
+      {failed && !ended ? (
+        <View style={styles.after}>
+          <CalmError
+            message={COPY.board.videoFailed}
+            onRetry={() => {
+              setFailed(false);
+              setPlayerKey((k) => k + 1);
+            }}
+          />
+          {after}
+        </View>
+      ) : null}
       {ended ? (
         <View style={styles.after}>
           <PillButton

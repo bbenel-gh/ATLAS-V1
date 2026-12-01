@@ -5,11 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { HomeInput, SegmentState } from '@/domain/home';
 import { withPhoneProgress } from '@/domain/phoneProgress';
+import { localRecheckDue } from '@/domain/recheckDue';
 
 import { readHomeCache, writeHomeCache, type HomeSnapshot } from './homeCache';
 import { toHomeInput, type ClassTopicRow, type ExamWeakRow,
   type RecheckDueRow, type MasteryRow, type SegmentStatusRow, type TopicRow } from './homeData';
 import { OfflineError, signedInUserId, withTimeout } from './pupilAuth';
+import { fetchRecheckItems } from './recheck';
 import { supabase } from './supabase';
 
 /**
@@ -41,7 +43,7 @@ export async function fetchHome(userId: string): Promise<HomeSnapshot> {
     withTimeout((signal) =>
       supabase
         .from('mastery')
-        .select('status, recheck_result, missed_segment_ids, topics (code)')
+        .select('status, recheck_result, missed_segment_ids, recheck_due_at, topics (code)')
         .eq('pupil_id', pupilId)
         .abortSignal(signal),
     ),
@@ -64,6 +66,11 @@ export async function fetchHome(userId: string): Promise<HomeSnapshot> {
   });
   const snapshot: HomeSnapshot = { pupilId, input, savedAt: Date.now() };
   await writeHomeCache(userId, snapshot);
+  // S39: the re-check questions come to the phone as soon as the topic is mastered,
+  // so a re-check that falls due offline can still be done (they are kept by fetchRecheckItems).
+  for (const m of input.mastery) {
+    if (m.status === 'achieved' && m.recheckResult === null) void fetchRecheckItems(m.topicCode).catch(() => null);
+  }
   return snapshot;
 }
 
@@ -123,7 +130,13 @@ export function useHome(): HomeState {
   // S38: the phone's part status, read again each time the screen comes back
   // into view (Home and the topic screen stay mounted under a lesson).
   const [focusCount, setFocusCount] = useState(0);
-  useFocusEffect(useCallback(() => setFocusCount((n) => n + 1), []));
+  const [focusedAt, setFocusedAt] = useState(() => Date.now());
+  useFocusEffect(
+    useCallback(() => {
+      setFocusCount((n) => n + 1);
+      setFocusedAt(Date.now());
+    }, []),
+  );
   useEffect(() => {
     if (!userId) return undefined;
     let live = true;
@@ -146,8 +159,17 @@ export function useHome(): HomeState {
   const input = useMemo(() => {
     if (!snapshot) return null;
     const segments = snapshot.input.topics.flatMap((t) => t.segments);
-    return { ...snapshot.input, segmentStatus: withPhoneProgress(snapshot.input.segmentStatus, segments, phone) };
-  }, [snapshot, phone]);
+    const merged = { ...snapshot.input, segmentStatus: withPhoneProgress(snapshot.input.segmentStatus, segments, phone) };
+    // S39: from the phone copy (offline), a re-check whose date has passed is due by the kept date.
+    if (!query.data && !merged.recheckDue) {
+      const due = localRecheckDue(
+        merged.mastery.map((m) => ({ topicCode: m.topicCode, status: m.status, recheckResult: m.recheckResult, recheckDueAt: m.recheckDueAt ?? null })),
+        focusedAt,
+      );
+      if (due) return { ...merged, recheckDue: due };
+    }
+    return merged;
+  }, [snapshot, phone, query.data, focusedAt]);
   if (input) return { kind: 'ready', input, refreshing: query.isFetching };
   if (userId === undefined || cached === undefined || query.isPending) {
     return userId === null ? { kind: 'offline', retry: () => undefined } : { kind: 'loading' };

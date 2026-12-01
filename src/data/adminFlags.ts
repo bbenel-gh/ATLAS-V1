@@ -21,6 +21,13 @@ export type AdminFlag = FlagRow & {
   job: string;
   pupil_text: PupilText;
   stalled: { tries: number | null; round: number | null; versions_seen: string[]; last_reasons: (string | null)[] } | null;
+  /** S39 (D-77): an offline exam paper the server refused, with every answer. */
+  unsaved?: {
+    paper: string | null;
+    started_at: string;
+    handed_in_at: string | null;
+    answers: { question: string | null; kind: 'objective' | 'theory' | null; answer: string | null }[];
+  } | null;
   check: {
     question: string | null;
     answer: string | null;

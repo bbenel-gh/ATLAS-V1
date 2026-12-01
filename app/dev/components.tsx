@@ -26,6 +26,11 @@ const DataMeterPanel: ComponentType | null = __DEV__
   ? // eslint-disable-next-line @typescript-eslint/no-require-imports
     (require('@/components/dev/DataMeterPanel') as typeof import('@/components/dev/DataMeterPanel')).DataMeterPanel
   : null;
+// S39: the offline queue view, dev builds only.
+const QueuePanel: ComponentType | null = __DEV__
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require('@/components/dev/QueuePanel') as typeof import('@/components/dev/QueuePanel')).QueuePanel
+  : null;
 
 export default function DevComponentsRoute() {
   if (!__DEV__) {
@@ -60,6 +65,10 @@ function DevComponents() {
 
       <Section title="Data use and speed (S38)">
         {DataMeterPanel ? <DataMeterPanel /> : null}
+      </Section>
+
+      <Section title="Offline queues (S39)">
+        {QueuePanel ? <QueuePanel /> : null}
       </Section>
       <Section title="Board video test (S16)">
         <BoardVideoTest />

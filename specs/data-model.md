@@ -24,6 +24,8 @@ Amended 29 November 2026 by Bright with the team (D-71, S33): `recheck_items` ga
 
 Amended 1 December 2026 by Bright with the team (D-76, S38): added `exam_reservations` (the next paper a pupil will sit in a topic, reserved while online so the exam can start offline; pupils read their own, only the exam functions write). `exam_attempts` gained `started_offline` and `reservation_id`.
 
+Amended 1 December 2026 by Bright with the team (D-77, S39): flag kind `exam_unsaved` and table `exam_unsaved_papers` (an offline exam paper the server refused, kept for the admin with every answer; admins read it, only `report_unsaved_exam` writes it).
+
 | Table | Holds |
 | --- | --- |
 | `schools` | School name, district, region, added by (admin), date added. Managed by admins only |
@@ -49,6 +51,7 @@ Amended 1 December 2026 by Bright with the team (D-76, S38): added `exam_reserva
 | `recheck_answers` | One re-check answer: pupil, mastery row and its re-check due date (the sitting), item, segment, answer, reason, modes, sure, time taken, verdicts, misconception codes, read-back, taps. The first answer to an item stands. Written only by save-recheck (D-71) |
 | `overview_responses` | Pupil, topic, "tell a friend" text, "confusing" text, skipped, AI result, date |
 | `exam_attempts` | Pupil, paper, start and submit times, score, status, repeat paper and question order, whether it was started offline and from which reservation |
+| `exam_unsaved_papers` | An offline exam paper the server could not open: the phone's attempt id, pupil, reservation, topic, paper, start and hand-in times, every answer as typed, and its `exam_unsaved` flag. Admin read only; written only by `report_unsaved_exam` (D-77) |
 | `exam_reservations` | Pupil, topic, paper, repeat paper and question order, reserved, used and voided times. One open reservation per pupil and topic. Written only by `reserve_exam_paper`, `claim_offline_exam` and `start_exam` (D-76) |
 | `exam_answers` | Attempt, item, answer, marks awarded, borderline, AI notes |
 | `mastery` | Pupil, topic, status, exam score, re-check due date, re-check result |
