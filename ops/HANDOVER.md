@@ -7,53 +7,43 @@ Rewritten at the end of every shift. The next person reads this first, then
 
 ## Date and shift
 
-Tuesday 24 November 2026, shifts 1 and 2 (06:00 to about 13:45). One conversation.
+Tuesday 1 December 2026, sprint mode (D-30). Cross-check of runbook S00 to S41.
 
 ## Who
 
-Bright (owner), identified in chat on the shared account.
+Team (Bright, owner).
 
 ## Finished
 
-- **D-16** on `chore/decision-rights`, commit `fb6790f`. Any decision marked for Bright may be made by whoever is on shift, recorded in `ops/DECISIONS.md` with name, role and date. Changes to `CLAUDE.md`, `specs/`, the final `content/materials.json`, and merges into `main`, stay with Bright. Both copies of `CLAUDE.md` updated (repo and `Desktop\CLAUDE.md`, version 24 November 2026).
-- **S02** on `feat/S02-theme`, commit `fc978ff`. Theme at `src/components/common/theme.ts`, fonts cut to the runbook set, seven shared components, reduced motion hook, teal focus ring, dev gallery at `/dev/components` (button on the sign-in placeholder in dev builds), placeholders on Screen + Heading, copy and colour guard test.
-- **S03 code** on `feat/S03-supabase-sentry`, not yet committed (see below). zod env check, Supabase client, health check (D-17), Sentry with pupil-field scrubber (D-18), React Query, UI store, `supabase init`, two dev gallery buttons. Typecheck, lint, test (126 tests) and both exports pass. Secret search clean.
+- **All code for S00 to S41 is built and committed.** `main` holds S00 to S33; S34 to S40 and the S41 prep sit on one straight line ending at `chore/S41-release-prep`.
+- On the S41 head, 1 Dec: typecheck, lint, test (2233 of 2233) pass. A dry-run merge into `main` has no conflicts. `ops/MERGE-PLAN.md` rewritten for that merge.
+- Blockers BL-6, BL-11, BL-13 closed as settled in practice; BL-5 noted (no APK build recorded yet).
 
 ## Not proven (honest list)
 
-- Nobody has seen any screen render yet, in a browser or on a phone. This now covers S01, S02 and S03.
-- S02: components on Phone A, reduced motion on a phone (BL-8).
-- S03: "Connected to atlas-dev" and a scrubbed test event in Sentry.
+- Almost every phone and laptop step in `docs/test-script.md` from B2 to B12 (S21 segment screen and the S11, S12 device checks are the exceptions).
+- BUG-1 keyboard: third fix (D-62) waits for an iPhone and an Android check.
+- No APK has been built from EAS yet. S40 added native camera modules, so a new build is needed anyway.
+- All AI results so far come from the free stand-in (BL-19, no Claude key).
 
 ## In progress
 
-Branch `feat/S03-supabase-sentry`. Next exact steps:
-
-1. Commit S03 with the message proposed at the end of this shift, if not already done.
-2. Add two lines to `.env` by hand, never in chat: `EXPO_PUBLIC_SENTRY_DSN=<DSN>` and `EXPO_PUBLIC_APP_ENV=dev`. **Until then the app stops at startup** with a message naming the missing variables. This is deliberate (runbook S03 item 3).
-3. `npx expo start --clear`, sign-in, "Component gallery (dev only)": check the fonts, tap "Check connection" (project ref must match atlas-dev in the dashboard), tap "Send test error" (Sentry event must show `segment`, not `name` or `answer`).
-4. In your own terminal: `npx supabase login`, then `npx supabase link --project-ref <ref>`. Not done yet. The login stores an access token on this shared computer.
+- `fix/BL-17-open-exam-sweep` (cut from the S41 head): hand in on the server any exam paper whose phone never came back, so the pupil can sit again.
 
 ## Blockers
 
-- **BL-5** no Expo account or EAS project. S04 cannot start without it.
-- **BL-8** no phone connected. Every "on Phone A" line waits for it.
-- **BL-6** `.env` has the atlas-dev URL and key, so it may be cleared once "Check connection" passes. Not confirmed yet.
-- **BL-12** `specs/B2-ai-notice.md` and `specs/B3-playful.md` due 26 Nov.
-- **BL-11, BL-13** branch and merge questions. Under D-16 anyone on shift may now decide them. Merges stay with Bright.
-- Also open: BL-4 icon, BL-7 R2, BL-9 disk (7.9 GB free), BL-10 network.
+- **BL-19** Claude key on atlas-dev (Bright). Blocks the 7 Dec gate, real marking and handwriting.
+- **BL-4** no app icon or splash for the release build (Bright).
+- **BL-8** phones for the test script (QA tester).
+- **BL-18** exam packs need part codes and good answers before the 5 Dec freeze (content reviewer).
+- **BL-20** Part B on atlas-prod is Bright's to run (`docs/release-runbook.md`).
+- Disk: 1.8 GB free on C. Remove the S22 to S40 worktrees once Bright has merged.
 
 ## Do first next shift
 
-1. Steps 2 and 3 above: finish `.env`, then see the screen. This is the oldest unproven line in the project.
-2. Bright merges into `main` in this order: `chore/decision-rights`, `feat/S01-expo-skeleton`, `feat/S02-theme`, `feat/S03-supabase-sentry`. Expect a small conflict in `ops/DECISIONS.md`: keep D-16, D-17 and D-18.
-3. Before S04: `npm install-scripts approve @sentry/cli` (npm held back its install script; builds need it for source maps), then S04 once BL-5 is cleared.
-
-## Merge note (D-19)
-
-`feat/S02-theme` has three commits: two from outside the shift (`23017a8`, `ecbb9cd`, already pushed to `origin`) and the session's `fc978ff`. Do not rewrite or force push the branch. When merging S02 into `main` on GitHub, choose **Squash and merge** and use the message from `fc978ff` ("S02: theme, fonts and base components" and its bullet list). Then merge S03 with **Squash and merge** too, so its diff shows only S03 changes.
-
-Something on this computer committed and pushed at 11:38 and 11:59 during the shift (likely the VS Code Source Control button or another session). Find out who before the next build shift. Commits belong at "End shift".
+1. Bright: merge `chore/S41-release-prep` into `main` (`ops/MERGE-PLAN.md`), then the BL-17 fix branch.
+2. Bright: set `ANTHROPIC_API_KEY` on atlas-dev, then `eas build --platform android --profile preview` and install on Phone A and B.
+3. QA tester: run `docs/test-script.md` B2 to B12 and the BUG-1 check on that APK; log in `ops/BUGS.md`.
 
 ---
 
