@@ -4,6 +4,10 @@ Last updated: 1 December 2026, team with Bright (S41 prep). Sprint mode is on (D
 
 ## Current session
 
+Merged, 1 Dec: `main` holds S00 to S41 prep and BL-17 (pull request #8, `2b52f0d`); typecheck, lint, test (2246) pass on it. `release/0.9` cut from `main`. Worktrees removed, one folder `ATLAS-V1`, 4.1 GB free. Next: the Claude key on atlas-dev (BL-19), the first EAS preview build onto Phone A and B, the test script B2 to B12 and BUG-1, the app icon (BL-4), freeze 5 Dec, gate 7 Dec, release runbook 8 Dec.
+
+## Before the merge
+
 BL-17 fix, on `fix/BL-17-open-exam-sweep` (cut from the S41 prep head `01e50ba`). D-80. Tests first (`d49e906`): `src/domain/examAbandoned.ts` (7 days after the time ran out), 9 tests, 100%. Server: migration `20261202120000_close_abandoned_exams.sql` (`abandoned_exam_papers`, `kick_abandoned_exams`, pg_cron every 15 minutes), new Edge Function `close-abandoned-exams`, the marking after a hand-in moved unchanged into `_shared/markHandedIn.ts` and used by `submit-exam`; applied and deployed on atlas-dev with Bright's yes. Proven: `try:exam` all PASS twice (the 48 old checks on the new submit-exam, and 6 at 6 days not picked, 8 days picked, a pupil refused, handed in at the time it ran out and marked, the pupil can sit again), `try:theory` pass, `test:rls` 579 of 579 after re-seeding, typecheck, lint, test (2246). Found: `try:results` has a check that depends on the stand-in model (BUG-2, not changed). Cross-check of S00 to S41 the same day: all code built; `main` holds S00 to S33; S34 to S41 prep plus this fix wait for Bright's merge (`ops/MERGE-PLAN.md`).
 
 ## Earlier (S41 prep)
