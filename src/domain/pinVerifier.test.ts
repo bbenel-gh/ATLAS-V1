@@ -1,12 +1,14 @@
 /**
  * The PIN checked on the phone when there is no network (runbook S38 item 5,
  * D-38 flag, D-76). Written before src/domain/pinVerifier.ts. The real hash is
- * SHA-256 from expo-crypto; here a fake one keeps the tests pure.
+ * SHA-256 from expo-crypto; here Node's SHA-256 stands in.
  */
+import { createHash } from 'node:crypto';
+
 import { LOCK_MINUTES, MAX_WRONG_PINS } from './auth';
 import { checkPinOffline, makeVerifier, PIN_HASH_ROUNDS, parseVerifier, type PinVerifier } from './pinVerifier';
 
-const fakeHash = async (s: string) => `h(${s.length}:${s.slice(-12)})`;
+const fakeHash = async (s: string) => createHash('sha256').update(s).digest('hex');
 const NOW = new Date('2026-12-01T09:00:00Z');
 const minutes = (n: number) => new Date(NOW.getTime() + n * 60_000);
 
@@ -87,5 +89,13 @@ describe('parseVerifier', () => {
     expect(parseVerifier(null)).toBeNull();
     expect(parseVerifier('not json')).toBeNull();
     expect(parseVerifier(JSON.stringify({ userId: 'u1' }))).toBeNull();
+  });
+});
+
+describe('parseVerifier, a stored lock', () => {
+  it('reads a copy that is locked, refuses a lock of the wrong type', async () => {
+    const v = { ...(await verifier()), lockedUntil: '2026-12-01T09:15:00.000Z' };
+    expect(parseVerifier(JSON.stringify(v))).toEqual(v);
+    expect(parseVerifier(JSON.stringify({ ...v, lockedUntil: 5 }))).toBeNull();
   });
 });

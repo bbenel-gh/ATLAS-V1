@@ -136,3 +136,24 @@ describe('reservationUsable', () => {
     expect(reservationUsable(null, 'B7-MATERIALS')).toBe(false);
   });
 });
+
+describe('broken times from the server', () => {
+  it('a broken reservation time falls back to the claim time', () => {
+    expect(clampOfflineStart({ phoneStartedAt: '2026-12-01T09:00:00.000Z', reservedAt: 'x', claimedAt: '2026-12-01T10:00:00.000Z' })).toBe(
+      '2026-12-01T09:00:00.000Z',
+    );
+  });
+
+  it('a broken claim time falls back to now', () => {
+    const before = Date.now();
+    const at = Date.parse(clampOfflineStart({ phoneStartedAt: '2999-01-01T00:00:00.000Z', reservedAt: '2026-01-01T08:00:00.000Z', claimedAt: 'x' }));
+    expect(at).toBeGreaterThanOrEqual(before);
+    expect(at).toBeLessThanOrEqual(Date.now());
+  });
+
+  it('a broken start time counts as now for the hand-in', () => {
+    expect(offlineHandInAt({ phoneHandedInAt: null, startedAt: 'x', durationSeconds: 60, now: T('2026-12-01T09:00:00Z') })).toBe(
+      '2026-12-01T09:00:00.000Z',
+    );
+  });
+});
