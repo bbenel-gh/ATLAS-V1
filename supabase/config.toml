@@ -470,6 +470,12 @@ import_map = "./functions/submit-exam/deno.json"
 verify_jwt = false
 import_map = "./functions/ai-mark-theory/deno.json"
 
+# BL-17 (D-80): called by pg_cron with the alert secret and by scripts with the
+# service role key; the function checks both itself.
+[functions.close-abandoned-exams]
+verify_jwt = false
+import_map = "./functions/close-abandoned-exams/deno.json"
+
 # S33 (D-71): the function checks the pupil session token itself.
 [functions.save-recheck]
 verify_jwt = false

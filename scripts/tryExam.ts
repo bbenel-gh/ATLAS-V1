@@ -21,6 +21,10 @@
  * changes nothing; a used reservation is refused; the hand-in takes the
  * phone's time, clamped; an online start voids the open reservation and
  * ignores a phone hand-in time.
+ *
+ * BL-17 (D-80): an open paper 6 days past its time is not picked, at 8 days it
+ * is; close-abandoned-exams refuses a pupil; the pg_cron kick hands it in
+ * automatically at the time it ran out and marks it; the pupil can sit again.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { existsSync, readFileSync } from 'node:fs';
@@ -308,6 +312,49 @@ async function main() {
       const h5 = await submit(p2.token, P2, online.attempt_id, false, online.started_at);
       const onRow = read(`select extract(epoch from (submitted_at - started_at))::float as gap from public.exam_attempts where id = '${online.attempt_id}';`)[0];
       check('A paper started online ignores a phone hand-in time', h5.status === 200 && Number(onRow?.gap) > 0.5, JSON.stringify({ h5, onRow }));
+    }
+
+    console.log('\nA paper whose phone never came back (BL-17, D-80)');
+    const s5 = await p2.db.rpc('start_exam', { p_topic_code: TOPIC });
+    const gone = s5.data as Started | null;
+    check('A new paper opens', !!gone && gone.resumed === false, JSON.stringify(s5.data ?? s5.error));
+    if (gone) {
+      const goneItems = ((await p2.db.rpc('get_exam_items', { p_attempt_id: gone.attempt_id })).data ?? []) as { id: string; kind: string; marks: number }[];
+      const goneFirst = goneItems.find((i) => i.kind === 'objective');
+      const goneKey = goneFirst ? Number(read(`select correct_option from public.exam_item_keys where item_id = '${goneFirst.id}';`)[0]?.correct_option) : 0;
+      if (goneFirst) await p2.db.rpc('save_exam_answer', { p_attempt_id: gone.attempt_id, p_item_id: goneFirst.id, p_answer: null, p_option: goneKey });
+      const due = (days: number) => {
+        write(`update public.exam_attempts set started_at = now() - make_interval(secs => duration_seconds) - make_interval(days => ${days}) where id = '${gone.attempt_id}';`);
+        return read(`select count(*)::int as n from public.abandoned_exam_papers(20) p where p.id = '${gone.attempt_id}';`)[0]?.n === 1;
+      };
+      check('6 days after its time: not picked, still open', !due(6), 'picked too early');
+      const noKey = await fetch(`${supabaseUrl}/functions/v1/close-abandoned-exams`, {
+        method: 'POST',
+        headers: { apikey: anonKey, Authorization: `Bearer ${p2.token}`, 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      check('close-abandoned-exams refuses a pupil (401)', noKey.status === 401, String(noKey.status));
+      check('8 days after its time: picked', due(8), 'not picked');
+      write('select public.kick_abandoned_exams();');
+      let closedRow: Record<string, unknown> | undefined;
+      for (let waited = 0; waited < 90_000; waited += 3000) {
+        closedRow = read(`select submitted_at is not null as done, auto_submitted, status::text as status,
+          extract(epoch from (submitted_at - (started_at + make_interval(secs => duration_seconds))))::float as gap
+          from public.exam_attempts where id = '${gone.attempt_id}';`)[0];
+        if (closedRow?.done === true) break;
+        await new Promise((r) => setTimeout(r, 3000));
+      }
+      check(
+        'The sweep hands it in automatically, at the time it ran out',
+        closedRow?.done === true && closedRow.auto_submitted === true && closedRow.status !== 'in_progress' && Math.abs(Number(closedRow.gap)) < 1,
+        JSON.stringify(closedRow),
+      );
+      if (goneFirst) {
+        const m = read(`select marks_awarded from public.exam_answers where attempt_id = '${gone.attempt_id}' and item_id = '${goneFirst.id}';`)[0];
+        check('Its objective answer is marked as scoring.ts says', Number(m?.marks_awarded) === goneFirst.marks, JSON.stringify(m));
+      }
+      const again = await p2.db.rpc('start_exam', { p_topic_code: TOPIC });
+      check('The pupil can sit again: a new paper, not the old one', (again.data as Started | null)?.attempt_id !== gone.attempt_id && (again.data as Started | null)?.resumed === false, JSON.stringify(again.data ?? again.error));
     }
   } finally {
     write(`delete from public.safeguarding_alerts where flag_id in (select id from public.flags where pupil_id = '${P2}' and created_at >= '${startedAt}');

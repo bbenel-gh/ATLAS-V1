@@ -42,7 +42,7 @@ npx supabase secrets set --remote=<PROD_REF> RESEND_API_KEY=<key> SAFEGUARDING_E
 
 Deploy every function except the dev one:
 ```
-npx supabase functions deploy pupil-signin ai-overview ai-check ai-mark-theory ai-read-handwriting save-attempt save-recheck raise-flag submit-exam alert-admin --remote=<PROD_REF> --use-api
+npx supabase functions deploy pupil-signin ai-overview ai-check ai-mark-theory ai-read-handwriting save-attempt save-recheck raise-flag submit-exam close-abandoned-exams alert-admin --remote=<PROD_REF> --use-api
 ```
 You should see "Deployed Functions." Do not deploy `dev-recheck` to atlas-prod.
 

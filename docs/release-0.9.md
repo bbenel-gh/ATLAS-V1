@@ -22,7 +22,7 @@ to fill
 
 ## Edge Functions on atlas-prod
 
-pupil-signin, ai-overview, ai-check, ai-mark-theory, ai-read-handwriting, save-attempt, save-recheck, raise-flag, submit-exam, alert-admin. Not deployed: dev-recheck (dev only). Paste the version column of `npx supabase functions list --remote=<PROD_REF>`:
+pupil-signin, ai-overview, ai-check, ai-mark-theory, ai-read-handwriting, save-attempt, save-recheck, raise-flag, submit-exam, close-abandoned-exams, alert-admin. Not deployed: dev-recheck (dev only). Paste the version column of `npx supabase functions list --remote=<PROD_REF>`:
 
 ```
 to fill
