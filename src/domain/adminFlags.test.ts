@@ -224,3 +224,9 @@ describe('exam_unsaved flags (S39)', () => {
     expect(validateDecision('examUnsaved', 'agree', 'x').ok).toBe(false);
   });
 });
+
+describe('exam_unsaved flag handled with no date (S39)', () => {
+  it('still reads as handled', () => {
+    expect(flagStatus(flag({ kind: 'exam_unsaved', admin_action: 'handled', decided_at: null }))).toEqual({ done: true, label: 'Handled ' });
+  });
+});

@@ -6,9 +6,10 @@
  * (admin_decide_flag, admin_review_theory); this keeps the page honest.
  */
 
-export type FlagKind = 'stalled' | 'borderline' | 'safeguarding';
+export type FlagKind = 'stalled' | 'borderline' | 'safeguarding' | 'exam_unsaved';
 export type FlagAction = 'content_fix' | 'human_help' | 'handled' | 'agree' | 'disagree';
-export type Section = 'safeguarding' | 'stalled' | 'borderlineCheck' | 'borderlineTheory';
+/** examUnsaved (S39, D-77): an offline exam paper the server refused; its answers are kept for the admin. */
+export type Section = 'safeguarding' | 'examUnsaved' | 'stalled' | 'borderlineCheck' | 'borderlineTheory';
 
 export type FlagRow = {
   id: string;
@@ -24,6 +25,7 @@ export type FlagRow = {
 
 export function sectionOf(f: Pick<FlagRow, 'kind' | 'exam_answer_id'>): Section {
   if (f.kind === 'safeguarding') return 'safeguarding';
+  if (f.kind === 'exam_unsaved') return 'examUnsaved';
   if (f.kind === 'stalled') return 'stalled';
   return f.exam_answer_id ? 'borderlineTheory' : 'borderlineCheck';
 }
@@ -36,6 +38,10 @@ export function flagStatus(f: FlagRow): { done: boolean; label: string } {
       return f.admin_action === 'handled'
         ? { done: true, label: `Handled ${day(f.decided_at)}` }
         : { done: false, label: 'Not handled yet' };
+    case 'examUnsaved':
+      return f.admin_action === 'handled'
+        ? { done: true, label: `Handled ${day(f.decided_at)}` }
+        : { done: false, label: 'Waiting for a decision' };
     case 'stalled':
       // FR-26: the flag clears only when the pupil gets the segment.
       if (f.cleared_at) return { done: true, label: `Cleared by pupil ${day(f.cleared_at)}` };
@@ -72,6 +78,7 @@ export function arrangeFlags<T extends FlagRow>(flags: readonly T[], filter: Fla
     s !== 'safeguarding' && filter.kind !== 'all' && filter.kind !== s ? [] : newestFirst(kept.filter((f) => sectionOf(f) === s));
   return {
     safeguarding: of('safeguarding'),
+    examUnsaved: of('examUnsaved'),
     stalled: of('stalled'),
     borderlineCheck: of('borderlineCheck'),
     borderlineTheory: of('borderlineTheory'),
@@ -84,6 +91,7 @@ export function unhandledSafeguarding(flags: readonly FlagRow[]): number {
 
 const DECISIONS: Record<Section, { action: FlagAction; label: string }[]> = {
   safeguarding: [{ action: 'handled', label: 'Mark as handled' }],
+  examUnsaved: [{ action: 'handled', label: 'Mark as handled' }],
   stalled: [
     { action: 'content_fix', label: 'Content fix needed' },
     { action: 'human_help', label: 'Human help suggested' },

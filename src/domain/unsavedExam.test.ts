@@ -44,3 +44,10 @@ describe('unsavedPaperInput', () => {
     expect(unsavedPaperSchema.safeParse(long).success).toBe(false);
   });
 });
+
+describe('unsavedPaperInput, a hand-in queued before S38', () => {
+  it('a hand-in with no phone time gives no hand-in time', () => {
+    const old: ExamJob = { kind: 'submit', attemptId: start.attemptId, auto: true };
+    expect(unsavedPaperInput(start, [old]).handed_in_at).toBeNull();
+  });
+});
