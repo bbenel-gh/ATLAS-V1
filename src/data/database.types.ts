@@ -130,6 +130,7 @@ export type Database = {
       app_settings: {
         Row: {
           global_daily_ai_cap: number
+          handwriting_enabled: boolean
           id: boolean
           public_signup_enabled: boolean
           signups_per_device_per_day: number
@@ -139,6 +140,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           global_daily_ai_cap?: number
+          handwriting_enabled?: boolean
           id?: boolean
           public_signup_enabled?: boolean
           signups_per_device_per_day?: number
@@ -147,6 +149,7 @@ export type Database = {
         }
         Update: {
           global_daily_ai_cap?: number
+          handwriting_enabled?: boolean
           id?: boolean
           public_signup_enabled?: boolean
           signups_per_device_per_day?: number
@@ -2415,6 +2418,10 @@ export type Database = {
           tap_correct: boolean[]
           tap_options: Json
         }[]
+      }
+      handwriting_enabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       has_consent: { Args: { p_pupil_id: string }; Returns: boolean }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }

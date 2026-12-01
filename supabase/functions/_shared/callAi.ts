@@ -40,6 +40,8 @@ export type CallAiOptions<T> = {
   effort: 'low' | 'medium' | 'high';
   maxTokens: number;
   jsonSchema?: Record<string, unknown>;
+  /** S40: a photo for the model (ai-read-handwriting). Sent, never logged: loggedInput holds its size and hash only. */
+  image?: { mediaType: 'image/jpeg' | 'image/png'; base64: string };
   parse: AiJob<T>['parse'];
   clean?: AiJob<T>['clean'];
 };
@@ -102,6 +104,7 @@ export async function callAi<T>(o: CallAiOptions<T>): Promise<JobResult<T>> {
         maxTokens: o.maxTokens,
         timeoutMs: remainingMs,
         jsonSchema: o.jsonSchema,
+        image: o.image,
       }),
   });
   for (const a of result.attempts) {

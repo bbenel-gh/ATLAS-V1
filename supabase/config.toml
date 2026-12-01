@@ -479,3 +479,8 @@ import_map = "./functions/save-recheck/deno.json"
 [functions.dev-recheck]
 verify_jwt = false
 import_map = "./functions/dev-recheck/deno.json"
+
+# S40 (D-78): the pupil's session is checked in the function (as ai-check).
+[functions.ai-read-handwriting]
+verify_jwt = false
+import_map = "./functions/ai-read-handwriting/deno.json"

@@ -945,6 +945,28 @@ async function dashboardPrivacyChecks(admin: SupabaseClient) {
  * directly; anon can run neither function. P1 holds a reservation after this
  * (the seed removes it with the test pupil's rows).
  */
+/**
+ * S40 (D-78): a pupil's phone may ask whether the photo option is on, never
+ * change it; app_settings stays admin only; nobody signed out asks at all.
+ */
+async function handwritingSwitchChecks(admin: SupabaseClient) {
+  const anon = newClient();
+  const aAsk = await anon.rpc('handwriting_enabled');
+  check('anon cannot call handwriting_enabled', aAsk.error !== null, JSON.stringify(aAsk.data));
+  const p1 = await signIn(USERS.p1);
+  const ask = await p1.rpc('handwriting_enabled');
+  check('P1 can ask whether the photo option is on', !ask.error && typeof ask.data === 'boolean', JSON.stringify(ask.error ?? ask.data));
+  const read = await p1.from('app_settings').select('handwriting_enabled');
+  check('P1 cannot read app_settings', (read.data ?? []).length === 0, JSON.stringify(read.data));
+  const flip = await p1.from('app_settings').update({ handwriting_enabled: true }).eq('id', true).select('id');
+  check('P1 cannot turn the photo option on', refused(flip.error) || (flip.data ?? []).length === 0, JSON.stringify(flip.data));
+  const t7a = await signIn(USERS.teacher7A);
+  const tflip = await t7a.from('app_settings').update({ handwriting_enabled: true }).eq('id', true).select('id');
+  check('Teacher 7A cannot turn the photo option on', refused(tflip.error) || (tflip.data ?? []).length === 0, JSON.stringify(tflip.data));
+  const still = await admin.from('app_settings').select('handwriting_enabled').single();
+  check('The switch is still off (admin reads it)', !still.error && still.data?.handwriting_enabled === false, JSON.stringify(still.data ?? still.error));
+}
+
 async function offlineExamChecks() {
   const anon = newClient();
   const aRes = await anon.rpc('reserve_exam_paper', { p_topic_code: 'B7-MATERIALS' });
@@ -1009,6 +1031,9 @@ async function main() {
 
   section('Offline exam start (S38)');
   await offlineExamChecks();
+
+  section('Photo of handwriting switch (S40)');
+  await handwritingSwitchChecks(admin);
 
   section('Theory marking functions (S30)');
   await theoryMarkingChecks('anon', newClient(), 'anon');
