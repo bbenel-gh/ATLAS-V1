@@ -40,3 +40,9 @@ describe('compareTapOnly', () => {
     expect(compareTapOnly(content, ['1A-2', '1B-3', '1E-1'])).toEqual({ ok: false, notMarked: [], notInList: [], unknown: ['1E-1'] });
   });
 });
+
+describe('parseTapOnlyList, the same question twice', () => {
+  it('is listed once', () => {
+    expect(parseTapOnlyList('1B-2\n1b-2').keys).toEqual(['1B-2']);
+  });
+});

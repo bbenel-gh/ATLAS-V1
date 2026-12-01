@@ -11,9 +11,13 @@ import { readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 import { validateContent } from '../src/data/contentSchema.ts';
+import { draftPaths } from './lib/draftCheck.ts';
 
 const root = join(import.meta.dirname, '..');
-const file = process.argv[2] ? resolve(process.argv[2]) : join(root, 'content', 'materials.json');
+// S41 (D-79): --release fails while any text still starts with "DRAFT:".
+const release = process.argv.includes('--release');
+const fileArg = process.argv.slice(2).find((a) => a !== '--release');
+const file = fileArg ? resolve(fileArg) : join(root, 'content', 'materials.json');
 const name = relative(process.cwd(), file) || file;
 
 let raw: string;
@@ -43,6 +47,15 @@ if (result.ok) {
   console.log(`  ${c.segments.length} segments (${c.segments.map((s) => s.code).join(', ')}), ${videos} videos including the overview`);
   console.log(`  ${c.segments.length * 3} check questions, Paper A and Paper B, ${c.recheck.length} re-check items`);
   if (drafts > 0) console.log(`  Note: ${drafts} texts still start with "DRAFT:". Not ready for pupils.`);
+  if (release) {
+    const found = draftPaths(c);
+    if (found.length > 0) {
+      console.error(`
+Not ready for release: ${found.length} texts start with "DRAFT:". The first: ${found.slice(0, 5).join(', ')}.`);
+      process.exit(1);
+    }
+    console.log('  Release check: no DRAFT text.');
+  }
   process.exit(0);
 }
 
