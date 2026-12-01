@@ -451,3 +451,19 @@ A laptop with Chrome or Edge. Needs the S36 and S37 migrations on atlas-dev (app
 8. Type a new number, for example 1999, and "Save cap". Pass: "Cap saved." and the line at the top shows the new cap. Put the old number back the same way.
 9. Audit (on the computer): `npx supabase db query --linked --read-only "select action, changed, at from admin_audit where action = 'app_settings.update' order by at desc limit 5;"`. Pass: one line per save, `{global_daily_ai_cap}` only.
 10. Give `docs/dashboard-guide.md` to the class teacher. Pass: they sign in and read their class's table without help.
+
+## B11 offline and data use (S38)
+
+Phone B (fresh install, preview or dev build) for the offline run, and Phone A (dev build) for the numbers. Needs the S38 migrations on atlas-dev (applied 1 Dec 2026) and `npm run seed:dev` run once. Fill in `docs/data-use.md` as you go.
+
+1. Phone B, Wi-Fi on: install, sign in as TEST-P1 with the code and PIN. Open Materials. Pass: "This topic needs <n> MB of data" with one decimal (for example 48.3).
+2. Tap "Download" and wait for it to finish. Pass: the overview board plays.
+3. Turn on airplane mode. Close the app fully (swipe it away) and open it again. Pass: the PIN screen. Type the PIN. Pass: it opens (no "No connection" message). Lock it again (close the app fully), type a wrong PIN once. Pass: "That code and PIN did not match. Try again.", and the right PIN then opens it.
+4. Still in airplane mode, do the whole topic: the overview questions, then parts 1A to 1E. Pass: every video plays, every question and the "Why do you think so?" step shows; the AI check gives up and offers tap options; a worked-example card (if you reach one) shows its photo.
+5. After the last part. Pass: Home shows every part done, and the topic screen offers "Take the topic exam".
+6. Open the exam. Pass: the rules card with the number of questions and the minutes. Tap "Start exam". Pass: the first question and the timer. Answer a few questions and hand in. Pass: "Your paper is saved. Results will show when you are back online." Nothing else stopped you between steps 3 and 6.
+7. Turn airplane mode off and wait 30 seconds with the app open. On the computer: `npx supabase db query --linked --read-only "select started_offline, started_at, submitted_at, status from exam_attempts order by created_at desc limit 1;"`. Pass: `started_offline` true, `submitted` with a hand-in time a few minutes after the start, not the time the network came back.
+8. Space check, Phone A or Phone B: fill the phone until less than the topic size plus 50 MB is free (or ask the build team for a dev build with a fake free space). Open a topic not yet downloaded. Pass: "This phone needs <n> MB more space. Ask your teacher for help." and no "Download" button. No crash.
+9. Phone A, dev build, for the numbers: Dev tools, "Data use and speed (S38)", "Reset the counters". Do the whole topic once with the network on, overview to exam hand-in, noting the totals after each part as in `docs/data-use.md` section 2. Then fill in sections 1 to 4, including the speed lines (cold start with `adb shell am start -W`, three times).
+10. Anything over 4 seconds in section 4: tell the build team, who fix it or write the reason in `ops/BLOCKERS.md`.
+11. On the computer: `npm run check:stripped`. Pass: "All PASS", the data meter marker included.

@@ -5,7 +5,7 @@ import { Inter_400Regular, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import * as Sentry from '@sentry/react-native';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { Stack, usePathname } from 'expo-router';
+import { Stack, useNavigationContainerRef, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { Fragment, useEffect } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
@@ -19,9 +19,13 @@ import { startLessonSync } from '@/data/lessonQueue';
 import { useLockStore } from '@/data/lockStore';
 import { startOnboardingSync } from '@/data/onboarding';
 import { startCheckSync } from '@/data/checkQueue';
+import { markSpeed } from '@/data/dataMeter';
 import { startExamSync } from '@/data/examQueue';
 import { startOverviewSync } from '@/data/overviewQueue';
 import { scrubEvent } from '@/data/scrub';
+
+// S38 (dev only): JS start, for the cold start number in docs/data-use.md.
+const JS_STARTED_AT = Date.now();
 
 SplashScreen.preventAutoHideAsync();
 
@@ -83,8 +87,19 @@ function RootLayout() {
   useEffect(() => {
     if (loaded || error) {
       SplashScreen.hideAsync();
+      if (__DEV__) requestAnimationFrame(() => markSpeed('coldStart', Date.now() - JS_STARTED_AT));
     }
   }, [loaded, error]);
+
+  // S38 (dev only): from a navigation change to two frames later (the new screen painted).
+  const navRef = useNavigationContainerRef();
+  useEffect(() => {
+    if (!__DEV__) return undefined;
+    return navRef.addListener('state', () => {
+      const from = Date.now();
+      requestAnimationFrame(() => requestAnimationFrame(() => markSpeed('screenChange', Date.now() - from)));
+    });
+  }, [navRef]);
 
   // S14: onboarding answers saved offline are sent when the network returns.
   // S17: overview answers saved offline are sent the same way.

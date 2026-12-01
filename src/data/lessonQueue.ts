@@ -4,6 +4,7 @@ import { AppState } from 'react-native';
 
 import { interpretLessonReply, lessonQueueNext, type LessonSendOutcome } from '@/domain/segmentSync';
 
+import { meteredFetch } from './dataMeter';
 import { getEnv } from './env';
 import { signedInUserId, withTimeout } from './pupilAuth';
 import type { SaveRecheckInput } from '@/domain/recheck';
@@ -82,7 +83,7 @@ async function post(fn: string, token: string, body: unknown): Promise<LessonSen
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
   try {
-    const res = await fetch(`${supabaseUrl}/functions/v1/${fn}`, {
+    const res = await meteredFetch(`${supabaseUrl}/functions/v1/${fn}`, {
       method: 'POST',
       headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

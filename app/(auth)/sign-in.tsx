@@ -13,7 +13,8 @@ import { Screen } from '@/components/common/Screen';
 import { Body, Heading, Label } from '@/components/common/Text';
 import { spacing } from '@/components/common/theme';
 import { useLockStore } from '@/data/lockStore';
-import { callPupilSignin, fetchPupilGate, OfflineError, startSession, type SigninResult } from '@/data/pupilAuth';
+import { rememberPin } from '@/data/pinStore';
+import { callPupilSignin, fetchPupilGate, OfflineError, signedInUserId, startSession, type SigninResult } from '@/data/pupilAuth';
 import { CODE_LENGTH, type SigninSession } from '@/domain/auth';
 import { nextScreen, ROUTES } from '@/domain/nextScreen';
 
@@ -67,12 +68,17 @@ export default function SignIn() {
   );
 
   /** After a session: save it, then go where nextScreen says. */
-  const finish = async (session: SigninSession | null) => {
+  const finish = async (session: SigninSession | null, acceptedPin?: string) => {
     setBusy(true);
     setMessage(null);
     setRetry(null);
     try {
       if (session) await startSession(session);
+      // S38 (D-76): so the PIN lock works later with no network.
+      if (session && acceptedPin) {
+        const userId = await signedInUserId();
+        if (userId) void rememberPin(userId, acceptedPin);
+      }
       unlock();
       const gate = await fetchPupilGate();
       if (!gate) {
@@ -146,7 +152,7 @@ export default function SignIn() {
     }
     const result = await call({ code, pin: value, setPin: true }, () => void confirm(value));
     if (!result) return;
-    if (result.kind === 'session') return void finish(result.session);
+    if (result.kind === 'session') return void finish(result.session, value);
     // Someone set a PIN on another phone first: sign in with it instead.
     setFirstPin('');
     setPin('');
@@ -160,7 +166,7 @@ export default function SignIn() {
       setPin('');
       return;
     }
-    if (result.kind === 'session') return void finish(result.session);
+    if (result.kind === 'session') return void finish(result.session, value);
     if (result.kind === 'needsPin') {
       setPin('');
       setStep('choosePin');

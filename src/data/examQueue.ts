@@ -1,20 +1,25 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
+import { z } from 'zod';
 
 import {
   afterExamSend,
+  droppedWithStart,
   enqueueExamAnswer,
+  enqueueExamStart,
   enqueueExamSubmit,
   interpretExamReply,
   type ExamAnswerJob,
   type ExamJob,
   type ExamSendOutcome,
+  type ExamStartJob,
 } from '@/domain/examSync';
 import { reduceExam } from '@/domain/examFlow';
 import { phoneToServer, remaining, shouldAutoSubmit } from '@/domain/examTimer';
 
 import { loadSavedExam, saveExam } from './exam';
 
+import { meteredFetch } from './dataMeter';
 import { getEnv } from './env';
 import { signedInUserId, withTimeout } from './pupilAuth';
 import { supabase } from './supabase';
@@ -60,11 +65,41 @@ export function queueExamAnswer(job: Omit<ExamAnswerJob, 'kind'>): Promise<void>
   });
 }
 
-export function queueExamSubmit(attemptId: string, auto: boolean): Promise<void> {
+/**
+ * handedInAt is the phone's time as server time. The server takes it only for
+ * a paper started offline, clamped (S38, D-76); otherwise it keeps its own.
+ */
+export function queueExamSubmit(attemptId: string, auto: boolean, handedInAt?: string): Promise<void> {
   return locked(async () => {
     const userId = await signedInUserId();
-    if (userId) await writeQueue(userId, enqueueExamSubmit(await readQueue(userId), attemptId, auto));
+    if (userId) await writeQueue(userId, enqueueExamSubmit(await readQueue(userId), attemptId, auto, handedInAt));
   });
+}
+
+/** S38 (D-76): a paper opened offline. Its claim goes before its answers and hand-in. */
+export function queueExamStart(job: Omit<ExamStartJob, 'kind'>): Promise<void> {
+  return locked(async () => {
+    const userId = await signedInUserId();
+    if (userId) await writeQueue(userId, enqueueExamStart(await readQueue(userId), { kind: 'start', ...job }));
+  });
+}
+
+const claimReply = z.object({ outcome: z.enum(['claimed', 'stale', 'not_open_yet', 'another_open']) });
+
+/**
+ * A refused offline paper (its reservation was used or replaced elsewhere, or
+ * another paper is open) can never reach the server. Its answers are kept on
+ * this phone under their own key, never silently thrown away (S39 decides
+ * what the admin sees).
+ */
+async function keepRefusedPaper(userId: string, jobs: ExamJob[]): Promise<void> {
+  try {
+    const k = `atlas.examRefused.${userId}`;
+    const before = JSON.parse((await AsyncStorage.getItem(k)) ?? '[]') as unknown[];
+    await AsyncStorage.setItem(k, JSON.stringify([...before, { at: new Date().toISOString(), jobs }]));
+  } catch {
+    // Nothing more can be done on the phone.
+  }
 }
 
 /** True while the paper's hand-in still waits on this phone. */
@@ -76,6 +111,19 @@ export async function submitPending(attemptId: string): Promise<boolean> {
 
 async function sendOne(job: ExamJob): Promise<ExamSendOutcome> {
   try {
+    if (job.kind === 'start') {
+      const r = await withTimeout((signal) =>
+        supabase
+          .rpc('claim_offline_exam', { p_attempt_id: job.attemptId, p_reservation_id: job.reservationId, p_started_at: job.startedAt })
+          .abortSignal(signal),
+      );
+      if (r.error) return r.error.code === '42501' ? 'rejected' : 'offline';
+      const outcome = claimReply.safeParse(r.data);
+      if (!outcome.success) return 'server';
+      // not_open_yet: the parts finished offline are still on their way; try again later.
+      if (outcome.data.outcome === 'not_open_yet') return 'server';
+      return outcome.data.outcome === 'claimed' ? 'ok' : 'rejected';
+    }
     if (job.kind === 'answer') {
       const r = await withTimeout((signal) =>
         supabase
@@ -102,10 +150,15 @@ async function sendOne(job: ExamJob): Promise<ExamSendOutcome> {
     const timer = setTimeout(() => controller.abort(), SUBMIT_WAIT_MS);
     try {
       const { supabaseUrl, supabaseAnonKey } = getEnv();
-      const res = await fetch(`${supabaseUrl}/functions/v1/submit-exam`, {
+      const res = await meteredFetch(`${supabaseUrl}/functions/v1/submit-exam`, {
         method: 'POST',
         headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pupil_id: pupil.data.id, attempt_id: job.attemptId, auto: job.auto }),
+        body: JSON.stringify({
+          pupil_id: pupil.data.id,
+          attempt_id: job.attemptId,
+          auto: job.auto,
+          ...(job.handedInAt ? { handed_in_at: job.handedInAt } : {}),
+        }),
         signal: controller.signal,
       });
       return interpretExamReply({ kind: 'reply', status: res.status });
@@ -138,7 +191,7 @@ export async function handInIfTimeIsUp(): Promise<void> {
   const left = remaining(saved.startedAt, saved.durationSeconds, phoneToServer(Date.now(), saved.offsetMs));
   if (!shouldAutoSubmit(left)) return;
   await saveExam({ ...saved, state: reduceExam(saved.state, { type: 'timeUp' }, saved.items) });
-  await queueExamSubmit(saved.attemptId, true);
+  await queueExamSubmit(saved.attemptId, true, phoneToServer(Date.now(), saved.offsetMs));
 }
 
 async function sendPending(): Promise<void> {
@@ -150,6 +203,7 @@ async function sendPending(): Promise<void> {
     if (!job) return;
     const outcome = await sendOne(job);
     if (outcome === 'rejected') console.warn('exam job refused', job.kind);
+    if (outcome === 'rejected' && job.kind === 'start') await keepRefusedPaper(userId, droppedWithStart(await readQueue(userId), job));
     await locked(async () => writeQueue(userId, afterExamSend(await readQueue(userId), job, outcome)));
     if (outcome === 'offline' || outcome === 'server') return;
   }

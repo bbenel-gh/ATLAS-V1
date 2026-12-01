@@ -1,9 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Directory, DownloadTask, File, Paths, type DownloadPauseState } from 'expo-file-system';
 
+import { sumBytes } from '@/domain/dataSize';
 import {
   estimateBytes,
   filesForTopic,
+  photoFileKey,
   planDownload,
   toByteCount,
   type FileKind,
@@ -12,6 +14,8 @@ import {
   type Quality,
   type TopicMedia,
 } from '@/domain/videoPlan';
+
+import { countBytes } from './dataMeter';
 
 /**
  * Topic downloads (runbook S16 item 1, specs/prd.md section 11). Every video,
@@ -96,6 +100,7 @@ async function headSize(url: string, timeoutMs = 20_000): Promise<number | null>
 function guessBytes(file: MediaFile, media: TopicMedia): number {
   if (file.kind === 'poster') return 60_000;
   if (file.kind === 'captions') return 5_000;
+  if (file.kind === 'photo') return 150_000;
   const v = media.versions.find((x) => x.id === file.versionId);
   return estimateBytes(v?.durationSeconds ?? 120);
 }
@@ -112,7 +117,26 @@ export async function getTopicDownloadSize(media: TopicMedia, quality: Quality =
     for (let f = queue.shift(); f; f = queue.shift()) sizes.push((await headSize(f.url, 8_000)) ?? guessBytes(f, media));
   };
   await Promise.all(Array.from({ length: 6 }, worker));
-  return sizes.reduce((a, b) => a + b, 0);
+  return sumBytes(sizes);
+}
+
+/** Free space on the phone in bytes, or null when the phone does not say (S38 item 3). */
+export function freeSpaceBytes(): number | null {
+  try {
+    const n = toByteCount(Paths.availableDiskSpace);
+    return n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The worked-example photo of a part, when it is on the phone (S38 item 1). */
+export async function localPhotoFor(topicCode: string, segmentCode: string): Promise<string | null> {
+  const manifest = await readManifest(topicCode);
+  const entry = manifest?.entries[photoFileKey(segmentCode)];
+  if (!entry) return null;
+  const file = fileFor(entry.fileName);
+  return file.exists ? file.uri : null;
 }
 
 /**
@@ -221,6 +245,7 @@ export async function downloadTopic(
       if (oldFile.exists) oldFile.delete();
     }
     manifest.entries[f.key] = { key: f.key, url: f.url, fileName: f.fileName, bytes: size };
+    countBytes(f.kind === 'video' ? 'video' : 'content', size, media.topicCode);
     manifest.paused = null;
     if (f.kind === 'video') videosDone += 1;
     await writeManifest(manifest);

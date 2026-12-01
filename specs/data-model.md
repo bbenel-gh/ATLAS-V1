@@ -22,6 +22,8 @@ Amended 29 November 2026 by Bright with the team (D-69, S31): `exam_items` gaine
 
 Amended 29 November 2026 by Bright with the team (D-71, S33): `recheck_items` gained reason options and the sound reasoning, and pupils read re-check items only through `get_recheck_items` (no answer key). Added `recheck_answers`. `check_results` can hold a re-check item instead of a check item.
 
+Amended 1 December 2026 by Bright with the team (D-76, S38): added `exam_reservations` (the next paper a pupil will sit in a topic, reserved while online so the exam can start offline; pupils read their own, only the exam functions write). `exam_attempts` gained `started_offline` and `reservation_id`.
+
 | Table | Holds |
 | --- | --- |
 | `schools` | School name, district, region, added by (admin), date added. Managed by admins only |
@@ -46,7 +48,8 @@ Amended 29 November 2026 by Bright with the team (D-71, S33): `recheck_items` ga
 | `recheck_items` | Topic, segment, order, question, accepted answers, tap options, reason options, reference reasoning. Staff read; pupils use `get_recheck_items` (tap options with one correct flag each, no accepted answers) (D-71) |
 | `recheck_answers` | One re-check answer: pupil, mastery row and its re-check due date (the sitting), item, segment, answer, reason, modes, sure, time taken, verdicts, misconception codes, read-back, taps. The first answer to an item stands. Written only by save-recheck (D-71) |
 | `overview_responses` | Pupil, topic, "tell a friend" text, "confusing" text, skipped, AI result, date |
-| `exam_attempts` | Pupil, paper, start and submit times, score, status, repeat paper and question order |
+| `exam_attempts` | Pupil, paper, start and submit times, score, status, repeat paper and question order, whether it was started offline and from which reservation |
+| `exam_reservations` | Pupil, topic, paper, repeat paper and question order, reserved, used and voided times. One open reservation per pupil and topic. Written only by `reserve_exam_paper`, `claim_offline_exam` and `start_exam` (D-76) |
 | `exam_answers` | Attempt, item, answer, marks awarded, borderline, AI notes |
 | `mastery` | Pupil, topic, status, exam score, re-check due date, re-check result |
 | `ai_calls` | Job, model, pupil ID, input, output, success, time taken, date. Job `cap_reached` is a call refused by a daily cap (rule 13), not a call. Rows are written only through `reserve_ai_call` and `finish_ai_call` (service role only, D-64) |

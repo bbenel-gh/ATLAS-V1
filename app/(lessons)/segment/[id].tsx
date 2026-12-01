@@ -17,6 +17,7 @@ import { spacing } from '@/components/common/theme';
 import { OutcomeCard } from '@/components/lesson/OutcomeCard';
 import { WhyFlow } from '@/components/lesson/WhyFlow';
 import { WorkedExampleCard } from '@/components/lesson/WorkedExampleCard';
+import { setMeterTopic } from '@/data/dataMeter';
 import { YourTurn } from '@/components/lesson/YourTurn';
 import { loadLessonContent, type LessonContent, type SegmentContent } from '@/data/segmentContent';
 import type { EngineEvent } from '@/data/segmentEngine';
@@ -58,6 +59,7 @@ export default function Segment() {
   const params = useLocalSearchParams<{ id: string; topic?: string; from?: string }>();
   const code = String(params.id ?? '');
   const topicCode = String(params.topic ?? MATERIALS_TOPIC);
+  useEffect(() => setMeterTopic(topicCode), [topicCode]);
   const fromRecommended = params.from === 'recommended';
 
   const mediaQuery = useQuery({
@@ -293,7 +295,7 @@ function SegmentTry({
       <Screen>
         <BoardHeader breadcrumb={breadcrumb} title={seg.title} journey={journeyLabel} />
         {anotherWay}
-        <WorkedExampleCard example={seg.workedExample} />
+        <WorkedExampleCard example={seg.workedExample} topicCode={topic.topicCode} segmentCode={code} />
         {turn}
         {ForceVerdictPanel ? <ForceVerdictPanel /> : null}
         <DevSignOut />

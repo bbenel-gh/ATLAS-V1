@@ -1,5 +1,6 @@
 import { AI_CLIENT_WAIT_MS } from '@/domain/aiCall';
 
+import { meteredFetch } from './dataMeter';
 import { getEnv } from './env';
 
 /**
@@ -24,7 +25,7 @@ export async function postAiFunction(
   const timer = setTimeout(() => controller.abort(), waitMs);
   try {
     const { supabaseUrl, supabaseAnonKey } = getEnv();
-    const res = await fetch(`${supabaseUrl}/functions/v1/${name}`, {
+    const res = await meteredFetch(`${supabaseUrl}/functions/v1/${name}`, {
       method: 'POST',
       headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

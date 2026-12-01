@@ -11,6 +11,7 @@ import {
   interpretExamReply,
   type ExamAnswerJob,
   type ExamJob,
+  type ExamStartJob,
 } from './examSync';
 
 const ans = (itemId: string, option: number | null, text: string | null = null, attemptId = 'A1'): ExamAnswerJob => ({
@@ -82,7 +83,7 @@ describe('interpretExamReply', () => {
 // S38 (D-76): a paper started with no network. The server first hears of it
 // through the start job, which goes before every answer of that paper.
 describe('enqueueExamStart', () => {
-  const start = (attemptId = 'A1'): ExamJob => ({
+  const start = (attemptId = 'A1'): ExamStartJob => ({
     kind: 'start',
     attemptId,
     reservationId: 'R1',
@@ -113,7 +114,7 @@ describe('enqueueExamStart', () => {
 });
 
 describe('afterExamSend for a start job', () => {
-  const start: ExamJob = { kind: 'start', attemptId: 'A1', reservationId: 'R1', startedAt: '2026-12-01T09:00:00.000Z' };
+  const start: ExamStartJob = { kind: 'start', attemptId: 'A1', reservationId: 'R1', startedAt: '2026-12-01T09:00:00.000Z' };
 
   it('a start the server refused takes the rest of its paper with it, and is reported', () => {
     const q = [start, ans('o1', 1), { kind: 'submit', attemptId: 'A1', auto: false } as ExamJob, ans('x', 1, null, 'A2')];

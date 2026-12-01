@@ -1,7 +1,9 @@
 import { interpretSigninReply, type SigninOutcome, type SigninSession } from '@/domain/auth';
 import type { PupilGate } from '@/domain/nextScreen';
 
+import { meteredFetch } from './dataMeter';
 import { getEnv } from './env';
+import { forgetPin } from './pinStore';
 import { readLocalGate, writeLocalGate } from './gateStore';
 import { readLocalOnboarding } from './onboardingStore';
 import { supabase } from './supabase';
@@ -25,7 +27,7 @@ export async function callPupilSignin(input: { code: string; pin?: string; setPi
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   let response: Response;
   try {
-    response = await fetch(`${supabaseUrl}/functions/v1/pupil-signin`, {
+    response = await meteredFetch(`${supabaseUrl}/functions/v1/pupil-signin`, {
       method: 'POST',
       headers: { apikey: supabaseAnonKey, 'Content-Type': 'application/json' },
       body: JSON.stringify(input),
@@ -150,4 +152,6 @@ export async function fetchOwnCode(): Promise<string | null> {
 /** Signs out on this phone only. Other phones stay signed in. */
 export async function signOutHere(): Promise<void> {
   await supabase.auth.signOut({ scope: 'local' });
+  // S38: the offline PIN copy belongs to the pupil who just left this phone.
+  await forgetPin();
 }

@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { DevSignOut } from '@/components/auth/DevSignOut';
 import { TopicDownload } from '@/components/board/TopicDownload';
@@ -16,7 +16,9 @@ import { Body, Heading } from '@/components/common/Text';
 import { OverviewQuestions, type OverviewAnswers } from '@/components/lesson/OverviewQuestions';
 import { PartsList } from '@/components/lesson/PartsList';
 import { useHome } from '@/data/home';
+import { setMeterTopic } from '@/data/dataMeter';
 import { queueOverview } from '@/data/overviewQueue';
+import { prepareTopicOffline } from '@/data/topicPack';
 import { fetchLatestAttempt } from '@/data/results';
 import { examUnlocked } from '@/domain/examUnlock';
 import { topicParts } from '@/domain/outcome';
@@ -36,6 +38,12 @@ export default function Topic() {
   const [downloaded, setDownloaded] = useState(false);
   const state = query.data ?? { kind: 'loading' as const };
   const load = () => void query.refetch();
+  const onPhone = state.kind === 'ok' && (state.ready || downloaded);
+  useEffect(() => setMeterTopic(code), [code]);
+  // S38: on each visit, bring the phone copy of the content and the next exam paper up to date (quietly; offline it keeps what it has).
+  useEffect(() => {
+    if (onPhone) void prepareTopicOffline(code);
+  }, [onPhone, code]);
   const missing = () => {
     setDownloaded(false);
     load();

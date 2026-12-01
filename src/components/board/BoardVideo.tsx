@@ -1,4 +1,6 @@
 import { useEvent, useEventListener } from 'expo';
+
+import { markSpeed } from '@/data/dataMeter';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
@@ -78,6 +80,8 @@ export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVide
   const { status } = useEvent(player, 'statusChange', { status: player.status });
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const [firstFrame, setFirstFrame] = useState(false);
+  // S38 (dev only): board shown to first frame, for docs/data-use.md.
+  const [shownAt] = useState(() => Date.now());
   const [userPaused, setUserPaused] = useState(false);
   const [ended, setEnded] = useState(false);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
@@ -315,7 +319,10 @@ export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVide
           startsPictureInPictureAutomatically={false}
           fullscreenOptions={{ enable: false }}
           contentFit="contain"
-          onFirstFrameRender={() => setFirstFrame(true)}
+          onFirstFrameRender={() => {
+            if (!firstFrame) markSpeed('videoStart', Date.now() - shownAt, videoUri);
+            setFirstFrame(true);
+          }}
           pointerEvents="none"
         />
         {!firstFrame && posterUri ? (

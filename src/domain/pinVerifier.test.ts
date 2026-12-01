@@ -43,20 +43,20 @@ describe('checkPinOffline', () => {
     const v = { ...(await verifier()), failed: 3 };
     const r = await checkPinOffline({ verifier: v, userId: 'u1', pin: '4821', now: NOW, hash: fakeHash });
     expect(r.kind).toBe('ok');
-    expect(r.verifier.failed).toBe(0);
+    expect(r.verifier?.failed).toBe(0);
   });
 
   it('counts a wrong PIN', async () => {
     const r = await checkPinOffline({ verifier: await verifier(), userId: 'u1', pin: '0000', now: NOW, hash: fakeHash });
     expect(r).toMatchObject({ kind: 'noMatch' });
-    expect(r.verifier.failed).toBe(1);
+    expect(r.verifier?.failed).toBe(1);
   });
 
   it(`locks for ${LOCK_MINUTES} minutes on the ${MAX_WRONG_PINS}th wrong PIN, then gives new tries`, async () => {
     let v = await verifier();
     let r = await checkPinOffline({ verifier: v, userId: 'u1', pin: '0000', now: NOW, hash: fakeHash });
     for (let i = 1; i < MAX_WRONG_PINS; i += 1) {
-      v = r.verifier;
+      v = r.verifier as PinVerifier;
       r = await checkPinOffline({ verifier: v, userId: 'u1', pin: '0000', now: NOW, hash: fakeHash });
     }
     expect(r).toEqual({ kind: 'locked', minutes: LOCK_MINUTES, verifier: { ...r.verifier, failed: 0, lockedUntil: minutes(LOCK_MINUTES).toISOString() } });
@@ -65,7 +65,7 @@ describe('checkPinOffline', () => {
     expect(during).toMatchObject({ kind: 'locked', minutes: 10 });
     const after = await checkPinOffline({ verifier: r.verifier, userId: 'u1', pin: '4821', now: minutes(LOCK_MINUTES), hash: fakeHash });
     expect(after.kind).toBe('ok');
-    expect(after.verifier.lockedUntil).toBeNull();
+    expect(after.verifier?.lockedUntil).toBeNull();
   });
 
   it('cannot unlock another pupil with this phone copy', async () => {

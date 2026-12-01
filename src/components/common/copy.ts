@@ -142,6 +142,8 @@ export const COPY = {
     ready: 'This topic is on your phone. It works without data now.',
     loadFailed: 'This topic did not open. Try again.',
     needsDataUnknown: 'This topic needs some data. Download it now, on Wi-Fi if you can.',
+    /** S38 item 3, word for word from the runbook. */
+    needsSpace: (mb: number) => `This phone needs ${mb} MB more space. Ask your teacher for help.`,
     videoMissing: 'This video is not on your phone yet. Download the topic again.',
     /** The parts list under the overview (runbook S23 item 6). Quiet words, no ticks. */
     parts: 'Parts',

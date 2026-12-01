@@ -50,3 +50,23 @@ describe('toTopicMedia', () => {
     expect(toTopicMedia({ code: 'X1', content_version: null, segments: null }).versions).toEqual([]);
   });
 });
+
+describe('toTopicMedia photos (S38)', () => {
+  it('lists each part with a worked-example photo link, in lesson order', () => {
+    const media = toTopicMedia({
+      code: 'B7-MATERIALS',
+      content_version: null,
+      segments: [
+        { code: '1B', sort_order: 2, video_versions: [], worked_examples: [{ image_url: 'https://media.test/1B.png' }] },
+        { code: '1A', sort_order: 1, video_versions: [], worked_examples: { image_url: 'https://media.test/1A.jpg' } },
+        { code: '1C', sort_order: 3, video_versions: [], worked_examples: { image_url: 'TODO photo' } },
+        { code: '1D', sort_order: 4, video_versions: [], worked_examples: null },
+        { code: 'OV', sort_order: 0, video_versions: [] },
+      ],
+    });
+    expect(media.photos).toEqual([
+      { segmentCode: '1A', url: 'https://media.test/1A.jpg' },
+      { segmentCode: '1B', url: 'https://media.test/1B.png' },
+    ]);
+  });
+});

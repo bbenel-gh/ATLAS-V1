@@ -7,9 +7,11 @@ import { PillButton } from '@/components/common/PillButton';
 import { Body, Label } from '@/components/common/Text';
 import { colors, spacing } from '@/components/common/theme';
 import { ChoicePill } from '@/components/onboarding/ChoicePill';
-import { downloadTopic, getTopicDownloadSize, readManifest, type DownloadProgress } from '@/data/videoCache';
+import { prepareTopicOffline } from '@/data/topicPack';
+import { downloadTopic, freeSpaceBytes, getTopicDownloadSize, readManifest, type DownloadProgress } from '@/data/videoCache';
 import { useVideoQuality } from '@/data/videoQuality';
-import { formatMegabytes, QUALITIES, toByteCount, type TopicMedia } from '@/domain/videoPlan';
+import { formatMb, spaceShortMb } from '@/domain/dataSize';
+import { QUALITIES, toByteCount, type TopicMedia } from '@/domain/videoPlan';
 
 type Phase = 'sizing' | 'idle' | 'downloading' | 'paused' | 'failed';
 
@@ -17,10 +19,16 @@ type Phase = 'sizing' | 'idle' | 'downloading' | 'paused' | 'failed';
  * "Download this topic" (runbook S16 item 2). Shown before the overview when
  * the topic is not on the phone yet. Cancel pauses; the next tap continues
  * from where it stopped. Progress is "<n> of <total> videos", never a percentage.
+ *
+ * S38: the size counts videos, posters, captions and worked-example photos,
+ * in MB with one decimal. A phone without room for the topic plus 50 MB is
+ * told how much more it needs and is not offered the download. The lesson
+ * content and the exam paper are kept on the phone with the download.
  */
 export function TopicDownload({ media, onReady }: { media: TopicMedia; onReady: () => void }) {
   const [phase, setPhase] = useState<Phase>('sizing');
   const [bytes, setBytes] = useState<number | null>(0);
+  const [shortMb, setShortMb] = useState<number | null>(null);
   const [progress, setProgress] = useState<DownloadProgress | null>(null);
   const controller = useRef<AbortController | null>(null);
   const quality = useVideoQuality((q) => q.quality);
@@ -39,6 +47,7 @@ export function TopicDownload({ media, onReady }: { media: TopicMedia; onReady: 
       const manifest = await readManifest(media.topicCode);
       if (!live) return;
       setBytes(size);
+      setShortMb(spaceShortMb({ needBytes: size ?? 0, freeBytes: freeSpaceBytes() }));
       setPhase(manifest?.paused ? 'paused' : 'idle');
     })();
     return () => {
@@ -51,7 +60,10 @@ export function TopicDownload({ media, onReady }: { media: TopicMedia; onReady: 
     const c = new AbortController();
     controller.current = c;
     setPhase('downloading');
+    // The text and the exam paper are small; they come while the first video downloads.
+    const pack = prepareTopicOffline(media.topicCode);
     const result = await downloadTopic(media, { quality, onProgress: setProgress, signal: c.signal });
+    await pack;
     controller.current = null;
     if (result === 'done') onReady();
     else setPhase(result === 'cancelled' ? 'paused' : 'failed');
@@ -61,7 +73,8 @@ export function TopicDownload({ media, onReady }: { media: TopicMedia; onReady: 
 
   return (
     <View style={styles.wrap}>
-      <Body>{bytes === null ? COPY.topic.needsDataUnknown : COPY.topic.needsData(formatMegabytes(bytes))}</Body>
+      <Body>{bytes === null ? COPY.topic.needsDataUnknown : COPY.topic.needsData(formatMb(bytes))}</Body>
+      {shortMb !== null && phase !== 'downloading' ? <Body>{COPY.topic.needsSpace(shortMb)}</Body> : null}
       {phase === 'downloading' ? (
         <>
           <LoadingCalm />
@@ -80,10 +93,12 @@ export function TopicDownload({ media, onReady }: { media: TopicMedia; onReady: 
           <Body muted>{COPY.topic.qualityHint}</Body>
           {phase === 'paused' ? <Body muted>{COPY.topic.paused}</Body> : null}
           {phase === 'failed' ? <Body muted>{COPY.topic.failed}</Body> : null}
-          <PillButton
-            label={phase === 'idle' ? COPY.topic.download : COPY.topic.startLesson}
-            onPress={() => void start()}
-          />
+          {shortMb === null ? (
+            <PillButton
+              label={phase === 'idle' ? COPY.topic.download : COPY.topic.startLesson}
+              onPress={() => void start()}
+            />
+          ) : null}
         </>
       )}
     </View>

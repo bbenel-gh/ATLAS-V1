@@ -1,7 +1,10 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { HomeInput } from '@/domain/home';
+import type { HomeInput, SegmentState } from '@/domain/home';
+import { withPhoneProgress } from '@/domain/phoneProgress';
 
 import { readHomeCache, writeHomeCache, type HomeSnapshot } from './homeCache';
 import { toHomeInput, type ClassTopicRow, type ExamWeakRow,
@@ -64,6 +67,30 @@ export async function fetchHome(userId: string): Promise<HomeSnapshot> {
   return snapshot;
 }
 
+/**
+ * S38: the status of every part this pupil has on this phone (kept by
+ * src/data/segmentRepo.ts), by segment code. Merged into Home on every
+ * render (src/domain/phoneProgress.ts), so a part finished in airplane mode
+ * counts at once and the exam opens.
+ */
+async function readPhoneProgress(userId: string): Promise<Record<string, SegmentState>> {
+  const prefix = `atlas.segment.${userId}.`;
+  try {
+    const keys = (await AsyncStorage.getAllKeys()).filter((k) => k.startsWith(prefix));
+    const rows = await AsyncStorage.multiGet(keys);
+    const out: Record<string, SegmentState> = {};
+    for (const [k, text] of rows) {
+      const status = text ? (JSON.parse(text) as { status?: unknown }).status : undefined;
+      if (status === 'not_started' || status === 'in_progress' || status === 'complete' || status === 'moved_on') {
+        out[k.slice(prefix.length)] = status;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 export type HomeState =
   | { kind: 'loading' }
   | { kind: 'offline'; retry: () => void }
@@ -77,6 +104,7 @@ export type HomeState =
 export function useHome(): HomeState {
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
   const [cached, setCached] = useState<HomeSnapshot | null | undefined>(undefined);
+  const [phone, setPhone] = useState<Record<string, SegmentState>>({});
 
   useEffect(() => {
     let live = true;
@@ -92,6 +120,21 @@ export function useHome(): HomeState {
     };
   }, []);
 
+  // S38: the phone's part status, read again each time the screen comes back
+  // into view (Home and the topic screen stay mounted under a lesson).
+  const [focusCount, setFocusCount] = useState(0);
+  useFocusEffect(useCallback(() => setFocusCount((n) => n + 1), []));
+  useEffect(() => {
+    if (!userId) return undefined;
+    let live = true;
+    void readPhoneProgress(userId).then((mine) => {
+      if (live) setPhone(mine);
+    });
+    return () => {
+      live = false;
+    };
+  }, [userId, focusCount]);
+
   const query = useQuery({
     queryKey: ['home', userId],
     queryFn: () => fetchHome(userId ?? ''),
@@ -100,7 +143,12 @@ export function useHome(): HomeState {
   });
 
   const snapshot = query.data ?? cached ?? null;
-  if (snapshot) return { kind: 'ready', input: snapshot.input, refreshing: query.isFetching };
+  const input = useMemo(() => {
+    if (!snapshot) return null;
+    const segments = snapshot.input.topics.flatMap((t) => t.segments);
+    return { ...snapshot.input, segmentStatus: withPhoneProgress(snapshot.input.segmentStatus, segments, phone) };
+  }, [snapshot, phone]);
+  if (input) return { kind: 'ready', input, refreshing: query.isFetching };
   if (userId === undefined || cached === undefined || query.isPending) {
     return userId === null ? { kind: 'offline', retry: () => undefined } : { kind: 'loading' };
   }
