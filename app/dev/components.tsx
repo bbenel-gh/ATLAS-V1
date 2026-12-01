@@ -1,6 +1,6 @@
 import * as Sentry from '@sentry/react-native';
 import { Redirect, useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { CalmError } from '@/components/common/CalmError';
@@ -21,6 +21,17 @@ import { checkSupabaseHealth, type HealthResult } from '@/data/health';
  * Dev-only gallery of every shared component. In a release build __DEV__ is
  * false and this route sends the person back to the start.
  */
+// S38: the data and speed meter, loaded only in dev builds so release bundles leave it out (check:stripped).
+const DataMeterPanel: ComponentType | null = __DEV__
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require('@/components/dev/DataMeterPanel') as typeof import('@/components/dev/DataMeterPanel')).DataMeterPanel
+  : null;
+// S39: the offline queue view, dev builds only.
+const QueuePanel: ComponentType | null = __DEV__
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports
+    (require('@/components/dev/QueuePanel') as typeof import('@/components/dev/QueuePanel')).QueuePanel
+  : null;
+
 export default function DevComponentsRoute() {
   if (!__DEV__) {
     return <Redirect href="/" />;
@@ -50,6 +61,14 @@ function DevComponents() {
 
       <Section title="Re-check (S33)">
         <RecheckDue />
+      </Section>
+
+      <Section title="Data use and speed (S38)">
+        {DataMeterPanel ? <DataMeterPanel /> : null}
+      </Section>
+
+      <Section title="Offline queues (S39)">
+        {QueuePanel ? <QueuePanel /> : null}
       </Section>
       <Section title="Board video test (S16)">
         <BoardVideoTest />

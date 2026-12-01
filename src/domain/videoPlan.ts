@@ -31,13 +31,15 @@ export type TopicMedia = {
   topicCode: string;
   contentVersion: string | null;
   versions: VideoVersionMedia[];
+  /** Worked-example photos, one per part at most (S38 item 1). Optional so old manifests still read. */
+  photos?: { segmentCode: string; url: string }[];
   /** For the board header (P10). Optional so tests and old manifests need not carry them. */
   title?: string;
   subject?: string;
   classLevel?: string;
 };
 
-export type FileKind = 'video' | 'poster' | 'captions';
+export type FileKind = 'video' | 'poster' | 'captions' | 'photo';
 
 /** One file to have on the phone. `fileName` is relative to the app's media folder. */
 export type MediaFile = { key: string; versionId: string; kind: FileKind; url: string; fileName: string };
@@ -59,7 +61,21 @@ export function pickVideo(v: VideoVersionMedia, quality: Quality): { quality: Qu
   return { quality: '360', url: v.url360 };
 }
 
-/** Every file a topic needs: each version's video, then its poster and captions when it has them. */
+/** The manifest key of a part's worked-example photo. */
+export const photoFileKey = (segmentCode: string): string => `photo:${segmentCode}`;
+
+const PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
+
+function photoExtension(url: string): string {
+  const ext = /\.([a-z0-9]+)(?:[?#].*)?$/i.exec(url)?.[1]?.toLowerCase();
+  return ext && PHOTO_EXTENSIONS.includes(ext) ? ext : 'jpg';
+}
+
+/**
+ * Every file a topic needs: each version's video, then its poster and
+ * captions when it has them, then the worked-example photos (no version, so
+ * versionId is empty; a quality change keeps them).
+ */
 export function filesForTopic(media: TopicMedia, quality: Quality = '360'): MediaFile[] {
   const files: MediaFile[] = [];
   for (const v of media.versions) {
@@ -70,6 +86,10 @@ export function filesForTopic(media: TopicMedia, quality: Quality = '360'): Medi
     if (v.captionsUrl) {
       files.push({ key: `${v.id}:captions`, versionId: v.id, kind: 'captions', url: v.captionsUrl, fileName: `${base}.vtt` });
     }
+  }
+  for (const p of media.photos ?? []) {
+    const fileName = `${media.topicCode}/${p.segmentCode}-worked.${photoExtension(p.url)}`;
+    files.push({ key: photoFileKey(p.segmentCode), versionId: '', kind: 'photo', url: p.url, fileName });
   }
   return files;
 }

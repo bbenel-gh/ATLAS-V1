@@ -12,11 +12,13 @@
  * in atlas-dev never makes a check pass or fail. Write attempts that are
  * supposed to be refused are re-read as the admin to prove nothing changed.
  */
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
+import { generatePupilCode } from '../src/domain/pupilCode.ts';
 import { assertAtlasDev, parseEnvFile } from './lib/devTarget.ts';
 import {
   CLASS_7A_PUPIL_IDS,
@@ -78,11 +80,25 @@ async function signIn(u: TestUser): Promise<SupabaseClient> {
 
 // Read helpers ---------------------------------------------------------------------
 
-type Rows = { rows: Record<string, unknown>[]; error: string | null };
+type Rows = { rows: Record<string, unknown>[]; error: string | null; network: boolean };
+
+/**
+ * S37 (D-75): a dropped connection is not a refusal. supabase-js reports it as
+ * an error with no code and "fetch failed", which a "cannot" check would
+ * otherwise count as a PASS.
+ */
+function isNetworkError(error: { code?: string; message?: string } | null | undefined): boolean {
+  return !!error && !error.code && /fetch failed|network|timeout/i.test(error.message ?? '');
+}
+
+/** Refused by the database (an error with a code), not lost on the way. */
+function refused(error: { code?: string; message?: string } | null | undefined): boolean {
+  return !!error && !isNetworkError(error);
+}
 
 async function read(client: SupabaseClient, table: string, columns: string, column: string, ids: string[]): Promise<Rows> {
   const { data, error } = await client.from(table).select(columns).in(column, ids);
-  return { rows: (data ?? []) as unknown as Record<string, unknown>[], error: error?.message ?? null };
+  return { rows: (data ?? []) as unknown as Record<string, unknown>[], error: error?.message ?? null, network: isNetworkError(error) };
 }
 
 const sorted = (values: unknown[]) => values.map(String).sort();
@@ -107,8 +123,8 @@ async function seesOnly(
 
 /** Reads nothing: either refused outright or an empty result. */
 async function seesNothing(client: SupabaseClient, name: string, table: string, column: string, ids: string[]) {
-  const { rows, error } = await read(client, table, column, column, ids);
-  check(name, rows.length === 0, error ? undefined : `got ${rows.length} rows`);
+  const { rows, error, network } = await read(client, table, column, column, ids);
+  check(name, rows.length === 0 && !network, network ? `network error: ${error}` : error ? undefined : `got ${rows.length} rows`);
 }
 
 /** A column read that must be refused, even on the user's own row. */
@@ -131,12 +147,12 @@ async function updateRefused(
 ) {
   const { data, error } = await client.from(table).update(values).eq(column, idValue).select(column);
   const changed = (data ?? []).length;
-  check(name, error !== null || changed === 0, `no error and ${changed} row(s) updated`);
+  check(name, !isNetworkError(error) && (error !== null || changed === 0), isNetworkError(error) ? `network error: ${error?.message}` : `no error and ${changed} row(s) updated`);
 }
 
 async function insertRefused(client: SupabaseClient, name: string, table: string, values: Record<string, unknown>) {
   const { error } = await client.from(table).insert(values);
-  check(name, error !== null, 'insert was accepted');
+  check(name, refused(error), error ? `network error: ${error.message}` : 'insert was accepted');
 }
 
 // The suite ------------------------------------------------------------------------
@@ -165,6 +181,7 @@ const ALL_TABLES = [
   'video_versions', 'check_items', 'worked_examples', 'exam_papers', 'exam_items', 'exam_item_keys',
   'recheck_items', 'overview_responses', 'attempts', 'segment_status', 'flags', 'exam_attempts',
   'exam_answers', 'mastery', 'ai_calls', 'signin_rate', 'class_topics', 'check_results', 'recheck_answers',
+  'admin_audit', 'exam_reservations', 'exam_unsaved_papers',
 ] as const;
 
 /**
@@ -254,6 +271,9 @@ async function theoryMarkingChecks(who: string, client: SupabaseClient, role: 'a
     ['save_theory_mark', { p_answer_id: rowIds(1).examAnswer, p_marks: 0, p_borderline: false, p_safeguarding: false, p_notes: {} }],
     ['theory_marking_due', { p_limit: 1 }],
     ['kick_theory_marking', {}],
+    // BL-17 (D-80): the abandoned-paper sweep is for the server only too.
+    ['abandoned_exam_papers', { p_limit: 1 }],
+    ['kick_abandoned_exams', {}],
   ];
   for (const [fn, args] of calls) {
     const { data, error } = await client.rpc(fn, args);
@@ -513,9 +533,18 @@ async function teacherChecks(admin: SupabaseClient) {
   for (const table of PUPIL_TABLES) {
     await seesOnly(t7a, 'Teacher 7A', table, 'pupil_id', PUPIL_IDS, OWNERS[table].filter((p) => CLASS_7A_PUPIL_IDS.includes(p)), table);
   }
-  await seesOnly(t7a, 'Teacher 7A', 'flags', 'pupil_id', PUPIL_IDS, [P1, P2], 'flags');
+  // S35 (D-73): a teacher reads flags only when an admin allows it, and then only their own class's.
+  await seesNothing(t7a, 'Teacher 7A reads no flags until an admin allows it', 'flags', 'pupil_id', PUPIL_IDS);
+  const selfAllow = await t7a.from('staff').update({ can_read_flags: true }).eq('id', STAFF.teacher7A.id).select('id');
+  check('Teacher 7A cannot allow themselves to read flags', !!selfAllow.error || (selfAllow.data ?? []).length === 0, JSON.stringify(selfAllow.data));
+  const allow = await admin.from('staff').update({ can_read_flags: true }).eq('id', STAFF.teacher7A.id).select('id');
+  check('Admin allows Teacher 7A to read flags', !allow.error && (allow.data ?? []).length === 1, allow.error?.message);
+  await seesOnly(t7a, 'Teacher 7A (allowed)', 'flags', 'pupil_id', PUPIL_IDS, [P1, P2], 'flags');
+  await seesNothing(t7a, "Teacher 7A (allowed) still cannot read P4's flags", 'flags', 'pupil_id', [P4]);
+  const disallow = await admin.from('staff').update({ can_read_flags: false }).eq('id', STAFF.teacher7A.id).select('id');
+  check('Admin switches it off again', !disallow.error && (disallow.data ?? []).length === 1, disallow.error?.message);
+  await seesNothing(t7a, 'Teacher 7A reads no flags once it is switched off', 'flags', 'pupil_id', PUPIL_IDS);
   await seesNothing(t7a, 'Teacher 7A cannot read P4 at all', 'pupils', 'id', [P4]);
-  await seesNothing(t7a, "Teacher 7A cannot read P4's flags", 'flags', 'pupil_id', [P4]);
   await seesOnly(t7a, 'Teacher 7A', 'classes', 'id', [CLASSES.A.id, CLASSES.B.id], [CLASSES.A.id], 'class');
   await seesOnly(t7a, 'Teacher 7A', 'staff', 'id', Object.values(STAFF).map((s) => s.id), [STAFF.teacher7A.id], 'staff');
   await seesNothing(t7a, 'Teacher 7A cannot read ai_calls', 'ai_calls', 'pupil_id', PUPIL_IDS);
@@ -549,7 +578,7 @@ async function teacherChecks(admin: SupabaseClient) {
   const t7b = await signIn(USERS.teacher7B);
   await seesOnly(t7b, 'Teacher 7B', 'pupils', 'id', PUPIL_IDS, [P4], 'pupil (P4 only)');
   await seesOnly(t7b, 'Teacher 7B', 'attempts', 'pupil_id', PUPIL_IDS, [P4], 'attempts');
-  await seesOnly(t7b, 'Teacher 7B', 'flags', 'pupil_id', PUPIL_IDS, [P4], 'flags');
+  await seesNothing(t7b, 'Teacher 7B reads no flags (not allowed)', 'flags', 'pupil_id', PUPIL_IDS);
   await seesOnly(t7b, 'Teacher 7B', 'class_topics', 'class_id', [CLASSES.A.id, CLASSES.B.id], [CLASSES.B.id], 'class_topics');
 }
 
@@ -589,6 +618,397 @@ async function adminChecks(admin: SupabaseClient) {
   await columnRefused(admin, 'Admin cannot read pin_hash either (service role only)', 'pupils', 'pin_hash', 'id', PUPIL_IDS);
 }
 
+/**
+ * S34 (D-72): the admin audit and the admin PIN functions. Only an admin reads
+ * the audit or runs the functions; the audit holds column names, never values,
+ * so no pupil name reaches it.
+ */
+async function adminShellChecks(who: string, client: SupabaseClient, isAdmin: boolean) {
+  const audit = await client.from('admin_audit').select('id').limit(1);
+  if (!isAdmin) check(`${who} reads nothing from admin_audit`, (audit.data ?? []).length === 0);
+  const write = await client.from('admin_audit').insert({ action: 'classes.update', changed: [] });
+  check(`${who} cannot write admin_audit`, write.error !== null, 'insert was accepted');
+  if (!isAdmin) {
+    const states = await client.rpc('admin_pin_states', { p_class_id: CLASSES.A.id });
+    check(`${who} cannot call admin_pin_states`, states.error !== null, 'call was accepted');
+    const reset = await client.rpc('admin_reset_pin', { p_pupil_id: P1 });
+    check(`${who} cannot call admin_reset_pin`, reset.error !== null, 'call was accepted');
+    const unlock = await client.rpc('admin_unlock_code', { p_pupil_id: P1 });
+    check(`${who} cannot call admin_unlock_code`, unlock.error !== null, 'call was accepted');
+    return;
+  }
+
+  // Admin: the dashboard's own reads (src/data/admin.ts), as written there.
+  const classList = await client.from('classes').select('id, name, level, teacher_id, join_code, pupils(id)').in('id', [CLASSES.A.id, CLASSES.B.id]);
+  check('Admin reads the Classes page list with pupil ids', !classList.error && (classList.data ?? []).length === 2, classList.error?.message);
+  const pupilList = await client.from('pupils')
+    .select('id, display_name, code, status, created_at, consents(id, method, given_at, form_ref, withdrawn_at)')
+    .eq('class_id', CLASSES.A.id);
+  check('Admin reads the Pupils page list with consents',
+    !pupilList.error && sameSet((pupilList.data ?? []).map((r) => r.id), CLASS_7A_PUPIL_IDS), pupilList.error?.message);
+
+  // Admin: PIN states for class 7A, without the hash.
+  const states = await client.rpc('admin_pin_states', { p_class_id: CLASSES.A.id });
+  const rows = (states.data ?? []) as Record<string, unknown>[];
+  check('Admin reads PIN states for Test Basic 7A, no hash',
+    !states.error && sameSet(rows.map((r) => r.pupil_id), CLASS_7A_PUPIL_IDS) && rows.every((r) => typeof r.has_pin === 'boolean' && !('pin_hash' in r)),
+    states.error?.message ?? JSON.stringify(rows));
+
+  const since = new Date(Date.now() - 60_000).toISOString();
+  const unlock = await client.rpc('admin_unlock_code', { p_pupil_id: P1 });
+  check('Admin unlocks a code', !unlock.error && unlock.data === true, unlock.error?.message);
+
+  // A throwaway pupil for reset and the audit, deleted again at the end.
+  const code = generatePupilCode((n) => new Uint8Array(randomBytes(n)));
+  const made = await client.from('pupils')
+    .insert({ class_id: CLASSES.A.id, display_name: 'Auditcheck Name', code, signed_up_by: 'admin' })
+    .select('id').single();
+  check('Admin adds a pupil', !made.error && !!made.data, made.error?.message);
+  const tempId = (made.data as { id: string } | null)?.id;
+  if (tempId) {
+    const reset = await client.rpc('admin_reset_pin', { p_pupil_id: tempId });
+    check('Admin resets a PIN', !reset.error && reset.data === true, reset.error?.message);
+    const renamed = await client.from('pupils').update({ display_name: 'Auditcheck Other' }).eq('id', tempId);
+    check('Admin renames the pupil', !renamed.error, renamed.error?.message);
+    const consent = await client.from('consents')
+      .insert({ pupil_id: tempId, method: 'paper', recorded_by: STAFF.admin.id, given_at: new Date().toISOString(), form_ref: 'AUDIT-FORM' });
+    check('Admin records a paper consent', !consent.error, consent.error?.message);
+    const withdrawn = await client.from('consents').update({ withdrawn_at: new Date().toISOString() }).eq('pupil_id', tempId).is('withdrawn_at', null);
+    check('Admin withdraws the consent', !withdrawn.error, withdrawn.error?.message);
+
+    const log = await client.from('admin_audit').select('staff_id, action, target_id, changed, at').gte('at', since);
+    const lines = (log.data ?? []) as { staff_id: string; action: string; target_id: string; changed: string[] }[];
+    const has = (action: string, target: string) => lines.some((l) => l.action === action && l.target_id === target && l.staff_id === STAFF.admin.id);
+    check('Audit has the unlock, by the admin', has('pupils.unlock_code', P1), JSON.stringify(lines));
+    check('Audit has the new pupil, the reset, the rename, the consent and the withdrawal',
+      has('pupils.insert', tempId) && has('pupils.reset_pin', tempId) && has('pupils.update', tempId)
+        && lines.some((l) => l.action === 'consents.insert') && lines.some((l) => l.action === 'consents.update'),
+      JSON.stringify(lines.map((l) => l.action)));
+    const rename = lines.find((l) => l.action === 'pupils.update' && l.target_id === tempId);
+    check('The rename names the column only', JSON.stringify(rename?.changed) === JSON.stringify(['display_name']), JSON.stringify(rename));
+    const text = JSON.stringify(lines);
+    check('No pupil text in the audit (no names, no form reference)', !/Auditcheck|AUDIT-FORM/.test(text));
+    const reread = await client.from('pupils').select('id').eq('id', tempId);
+    check('The reset pupil is still there', (reread.data ?? []).length === 1);
+    const gone = await client.from('pupils').delete().eq('id', tempId);
+    check('Admin deletes the throwaway pupil', !gone.error, gone.error?.message);
+  }
+}
+
+/**
+ * S35 (D-73): the flags page functions are for admins only. The admin checks
+ * use throwaway flags (no safeguarding flag, which would send a real alert
+ * email), and delete them again.
+ */
+async function adminFlagsChecks(who: string, client: SupabaseClient, isAdmin: boolean) {
+  const list = await client.rpc('admin_flag_list');
+  const decide = await client.rpc('admin_decide_flag', { p_flag_id: rowIds(1).flag, p_action: 'agree', p_note: 'RLS check' });
+  const review = await client.rpc('admin_review_theory', { p_answer_id: rowIds(1).examAnswer, p_points: [0] });
+  if (!isAdmin) {
+    check(`${who} cannot call admin_flag_list`, list.error !== null, 'call was accepted');
+    check(`${who} cannot call admin_decide_flag`, decide.error !== null, 'call was accepted');
+    check(`${who} cannot call admin_review_theory`, review.error !== null, 'call was accepted');
+    return;
+  }
+  const rows = (list.data ?? []) as { id: string; pupil_name: string; class_name: string | null }[];
+  const seeded = rows.filter((r) => [1, 2, 4].some((n) => r.id === rowIds(n).flag));
+  check('Admin lists every seeded flag with the pupil name and class', !list.error && seeded.length === 3 && seeded.every((r) => r.pupil_name && r.class_name),
+    list.error?.message ?? JSON.stringify(seeded));
+  check('Admin cannot approve marks on an objective answer', review.error?.code === '22023', review.error?.message ?? 'accepted');
+
+  // Throwaway flags for P1, deleted at the end.
+  const made = await client.from('flags').insert([
+    { pupil_id: P1, kind: 'stalled', segment_id: CONTENT.segmentId, note: 'RLS throwaway' },
+    { pupil_id: P1, kind: 'borderline', segment_id: CONTENT.segmentId, note: 'RLS throwaway' },
+  ]).select('id, kind');
+  const made2 = (made.data ?? []) as { id: string; kind: string }[];
+  const stalled = made2.find((f) => f.kind === 'stalled')?.id;
+  const borderline = made2.find((f) => f.kind === 'borderline')?.id;
+  check('Admin makes two throwaway flags', !made.error && !!stalled && !!borderline, made.error?.message);
+  if (stalled && borderline) {
+    const wrong = await client.rpc('admin_decide_flag', { p_flag_id: stalled, p_action: 'agree', p_note: 'x' });
+    check('A stalled flag refuses "agree"', wrong.error?.code === '22023', wrong.error?.message ?? 'accepted');
+    const empty = await client.rpc('admin_decide_flag', { p_flag_id: borderline, p_action: 'agree', p_note: '   ' });
+    check('A decision with no note is refused', empty.error?.code === '22023', empty.error?.message ?? 'accepted');
+    const fix = await client.rpc('admin_decide_flag', { p_flag_id: stalled, p_action: 'content_fix', p_note: 'Version B confuses melting and dissolving.' });
+    const agree = await client.rpc('admin_decide_flag', { p_flag_id: borderline, p_action: 'disagree', p_note: 'The reason was sound.' });
+    check('Admin decides both', !fix.error && !agree.error, fix.error?.message ?? agree.error?.message);
+    const after = await client.from('flags').select('id, admin_action, admin_note, decided_by, cleared_at').in('id', [stalled, borderline]);
+    const byId = new Map(((after.data ?? []) as { id: string; admin_action: string; admin_note: string; decided_by: string; cleared_at: string | null }[]).map((r) => [r.id, r]));
+    check('The stalled flag keeps its decision and stays open until the pupil completes the segment (FR-26)',
+      byId.get(stalled)?.admin_action === 'content_fix' && byId.get(stalled)?.cleared_at === null && byId.get(stalled)?.decided_by === STAFF.admin.id,
+      JSON.stringify(byId.get(stalled)));
+    check('The borderline check is closed as "disagree"', byId.get(borderline)?.admin_action === 'disagree' && byId.get(borderline)?.cleared_at !== null,
+      JSON.stringify(byId.get(borderline)));
+    const audit = await client.from('admin_audit').select('action, target_id, changed').in('target_id', [stalled, borderline]);
+    const lines = (audit.data ?? []) as { action: string; changed: string[] }[];
+    check('The decisions are in the audit, column names only',
+      lines.filter((l) => l.action === 'flags.update').length === 2 && !JSON.stringify(lines).includes('melting'),
+      JSON.stringify(lines));
+    const gone = await client.from('flags').delete().in('id', [stalled, borderline]);
+    check('Admin deletes the throwaway flags', !gone.error, gone.error?.message);
+  }
+}
+
+/**
+ * S36 (D-74): the progress views read through RLS (security_invoker) and need
+ * a staff row. An admin reads every test pupil, a teacher only their class,
+ * a pupil and anon nothing (not even their own row).
+ */
+async function progressViewChecks(who: string, client: SupabaseClient, expected: string[]) {
+  const classIds = [CLASSES.A.id, CLASSES.B.id];
+  const expectedClasses = [...new Set(PUPILS_LIST_CLASS(expected))];
+  if (expected.length === 0) {
+    // D-75: anon is refused outright (no grant), a pupil gets no rows. Either is "nothing".
+    await seesNothing(client, `${who} reads no progress rows`, 'admin_progress', 'pupil_id', PUPIL_IDS);
+    await seesNothing(client, `${who} reads no exam sittings`, 'admin_exam_sittings', 'pupil_id', PUPIL_IDS);
+    await seesNothing(client, `${who} reads no stall counts`, 'admin_stall_counts', 'class_id', classIds);
+    await seesNothing(client, `${who} reads no pilot measures`, 'admin_pilot_measures', 'class_id', classIds);
+    return;
+  }
+  await seesOnly(client, who, 'admin_progress', 'pupil_id', PUPIL_IDS, expected, 'progress');
+  // The seeded exam attempts are not handed in, so no role sees a sitting; npm run try:progress covers a handed-in one.
+  if (expected.length === 0) await seesNothing(client, `${who} reads no exam sittings`, 'admin_exam_sittings', 'pupil_id', PUPIL_IDS);
+  await seesOnly(client, who, 'admin_stall_counts', 'class_id', classIds, expectedClasses, 'stall count');
+  await seesOnly(client, who, 'admin_pilot_measures', 'class_id', classIds, expectedClasses, 'pilot measure');
+}
+const PUPILS_LIST_CLASS = (ids: string[]) => Object.values(PUPILS).filter((p) => ids.includes(p.id)).map((p) => p.classId);
+
+/**
+ * S37 (D-75): dashboard privacy. For every table, the column that holds the
+ * test rows, all test ids in scope, and one row the 7A teacher can usually see
+ * (so a refused update or delete is refused for a row in reach, not one that
+ * was invisible anyway). class_topics is left out: D-44 lets a teacher set
+ * topics for their own class, proven in the S15 lines above.
+ */
+const TEACHER_WRITE_SCOPE: Record<string, { column: string; ids: (string | boolean)[]; target: string | boolean; serviceOnly?: true }> = {
+  schools: { column: 'id', ids: [SCHOOL.id], target: SCHOOL.id },
+  staff: { column: 'id', ids: Object.values(STAFF).map((s) => s.id), target: STAFF.teacher7A.id },
+  classes: { column: 'id', ids: [CLASSES.A.id, CLASSES.B.id], target: CLASSES.A.id },
+  pupils: { column: 'id', ids: PUPIL_IDS, target: P1 },
+  consents: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  app_settings: { column: 'id', ids: [true], target: true },
+  profiles: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  topics: { column: 'id', ids: [CONTENT.topicId], target: CONTENT.topicId },
+  segments: { column: 'id', ids: [CONTENT.segmentId], target: CONTENT.segmentId },
+  video_versions: { column: 'id', ids: [CONTENT.videoVersionId], target: CONTENT.videoVersionId },
+  check_items: { column: 'id', ids: [CONTENT.checkItemId], target: CONTENT.checkItemId },
+  worked_examples: { column: 'segment_id', ids: [CONTENT.segmentId], target: CONTENT.segmentId },
+  exam_papers: { column: 'id', ids: [CONTENT.paperId], target: CONTENT.paperId },
+  exam_items: { column: 'paper_id', ids: [CONTENT.paperId], target: CONTENT.paperId },
+  exam_item_keys: { column: 'item_id', ids: [CONTENT.objectiveItemId, CONTENT.theoryItemId], target: CONTENT.objectiveItemId },
+  recheck_items: { column: 'segment_id', ids: [CONTENT.segmentId], target: CONTENT.segmentId },
+  overview_responses: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  attempts: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  segment_status: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  flags: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  exam_attempts: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  exam_answers: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  mastery: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  ai_calls: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  // No signed-in role has any grant on these two, the admin included.
+  signin_rate: { column: 'key', ids: ['0'.repeat(64)], target: '0'.repeat(64), serviceOnly: true },
+  check_results: { column: 'pupil_id', ids: PUPIL_IDS, target: P1, serviceOnly: true },
+  recheck_answers: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  admin_audit: { column: 'staff_id', ids: Object.values(STAFF).map((s) => s.id), target: STAFF.admin.id },
+  // S38 (D-76): only the exam functions write reservations.
+  exam_reservations: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  // S39 (D-77): only report_unsaved_exam writes these.
+  exam_unsaved_papers: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  safeguarding_alerts: { column: 'flag_id', ids: [r1.flag, r2.flag, r4.flag], target: r1.flag },
+};
+
+/** Every admin-only function the dashboard uses, with harmless arguments. */
+const ADMIN_FUNCTIONS: [string, Record<string, unknown>][] = [
+  ['admin_flag_list', {}],
+  ['admin_decide_flag', { p_flag_id: r1.flag, p_action: 'agree', p_note: 'S37 privacy check' }],
+  ['admin_review_theory', { p_answer_id: r1.examAnswer, p_points: [0] }],
+  ['approve_exam_mark', { p_answer_id: r1.examAnswer, p_marks: 0 }],
+  ['admin_pin_states', { p_class_id: CLASSES.B.id }],
+  ['admin_reset_pin', { p_pupil_id: P4 }],
+  ['admin_unlock_code', { p_pupil_id: P4 }],
+];
+
+/** The dashboard's views: counts per pupil, class and day. */
+const ADMIN_VIEWS: [string, string, (string | boolean)[]][] = [
+  ['admin_progress', 'pupil_id', PUPIL_IDS],
+  ['admin_exam_sittings', 'pupil_id', PUPIL_IDS],
+  ['admin_stall_counts', 'class_id', [CLASSES.A.id, CLASSES.B.id]],
+  ['admin_pilot_measures', 'class_id', [CLASSES.A.id, CLASSES.B.id]],
+];
+
+async function testRowCounts(admin: SupabaseClient): Promise<Record<string, number>> {
+  const counts: Record<string, number> = {};
+  for (const [table, s] of Object.entries(TEACHER_WRITE_SCOPE)) {
+    const { count, error } = await admin.from(table).select(s.column, { count: 'exact', head: true }).in(s.column, s.ids);
+    // -1 refused by the database, -2 lost on the network (never a pass).
+    counts[table] = isNetworkError(error) ? -2 : error ? -1 : (count ?? 0);
+  }
+  return counts;
+}
+
+/** Nothing came back, and not because the connection dropped. */
+function readsNone(name: string, res: { data: unknown[] | null; error: { code?: string; message?: string } | null }) {
+  const n = (res.data ?? []).length;
+  check(name, n === 0 && !isNetworkError(res.error), isNetworkError(res.error) ? `network error: ${res.error?.message}` : `got ${n} rows`);
+}
+
+async function dashboardPrivacyChecks(admin: SupabaseClient) {
+  const t7a = await signIn(USERS.teacher7A);
+
+  // 1. Teacher of 7A: no 7B progress, no flags, no AI log, no usage, no audit, no settings.
+  await seesNothing(t7a, 'Teacher 7A reads no 7B progress row', 'admin_progress', 'pupil_id', [P4]);
+  await seesNothing(t7a, 'Teacher 7A reads no 7B stall counts', 'admin_stall_counts', 'class_id', [CLASSES.B.id]);
+  await seesNothing(t7a, 'Teacher 7A reads no 7B pilot measures', 'admin_pilot_measures', 'class_id', [CLASSES.B.id]);
+  await seesNothing(t7a, 'Teacher 7A reads no 7B exam sittings', 'admin_exam_sittings', 'pupil_id', [P4]);
+  await seesNothing(t7a, 'Teacher 7A reads no flags', 'flags', 'pupil_id', PUPIL_IDS);
+  await seesNothing(t7a, 'Teacher 7A reads no ai_calls', 'ai_calls', 'pupil_id', PUPIL_IDS);
+  readsNone('Teacher 7A reads no AI usage', await t7a.from('ai_usage_daily').select('day').limit(5));
+  readsNone('Teacher 7A reads no audit rows', await t7a.from('admin_audit').select('id').limit(5));
+  readsNone('Teacher 7A reads no app settings', await t7a.from('app_settings').select('global_daily_ai_cap'));
+
+  // 2. Teacher of 7A writes nothing, anywhere (except class_topics, D-44).
+  const before = await testRowCounts(admin);
+  for (const [table, s] of Object.entries(TEACHER_WRITE_SCOPE)) {
+    const ins = await t7a.from(table).insert({});
+    check(`Teacher 7A cannot insert into ${table} (permission denied)`, ins.error?.code === '42501',
+      ins.error ? `${ins.error.code}: ${ins.error.message}` : 'insert was accepted');
+    // Sets the key to the value it already has: harmless if it were allowed, and seen.
+    const upd = await t7a.from(table).update({ [s.column]: s.target }).eq(s.column, s.target).select(s.column);
+    const del = await t7a.from(table).delete().eq(s.column, s.target).select(s.column);
+    if (s.serviceOnly) {
+      check(`Teacher 7A cannot update ${table} (no privilege)`, refused(upd.error), `${(upd.data ?? []).length} row(s) updated`);
+      check(`Teacher 7A cannot delete from ${table} (no privilege)`, refused(del.error), `${(del.data ?? []).length} row(s) deleted`);
+    } else {
+      check(`Teacher 7A cannot update ${table}`, refused(upd.error) || (!upd.error && (upd.data ?? []).length === 0), `${(upd.data ?? []).length} row(s) updated`);
+      check(`Teacher 7A cannot delete from ${table}`, refused(del.error) || (!del.error && (del.data ?? []).length === 0), `${(del.data ?? []).length} row(s) deleted`);
+    }
+  }
+  const after = await testRowCounts(admin);
+  const serviceOnly = Object.keys(TEACHER_WRITE_SCOPE).filter((t) => TEACHER_WRITE_SCOPE[t]?.serviceOnly);
+  check(`The admin cannot read ${serviceOnly.join(' or ')} either (service role only)`, serviceOnly.every((t) => before[t] === -1 && after[t] === -1),
+    serviceOnly.map((t) => `${t}: ${before[t]}`).join(', '));
+  const changed = Object.keys(before).filter((t) => !serviceOnly.includes(t) && (before[t] !== after[t] || before[t] === -1));
+  check('Admin re-reads every table: the test rows are all still there', changed.length === 0,
+    changed.map((t) => `${t}: ${before[t]} then ${after[t]}`).join(', '));
+
+  // 3. No admin function runs for a teacher, a pupil or anyone signed out.
+  const p1 = await signIn(USERS.p1);
+  for (const [who, client] of [['Teacher 7A', t7a], ['P1', p1], ['anon', newClient()]] as const) {
+    for (const [fn, args] of ADMIN_FUNCTIONS) {
+      const { data, error } = await client.rpc(fn, args);
+      check(`${who} cannot run ${fn}`, refused(error), error ? `network error: ${error.message}` : `returned ${JSON.stringify(data)}`);
+    }
+  }
+
+  // 4. A pupil token (and anon) calling the dashboard's views gets nothing.
+  for (const [who, client] of [['P1', p1], ['anon', newClient()]] as const) {
+    for (const [view, column, ids] of ADMIN_VIEWS) {
+      readsNone(`${who} reads nothing from ${view}`, await client.from(view).select(column).in(column, ids));
+    }
+    for (const view of ['ai_usage_daily', 'admin_audit', 'app_settings']) {
+      readsNone(`${who} reads nothing from ${view}`, await client.from(view).select('*').limit(5));
+    }
+  }
+
+  // 5. The admin reads every view and sets the global cap, which is audited by column name only.
+  for (const [view, column, ids] of ADMIN_VIEWS.filter(([v]) => v !== 'admin_exam_sittings')) {
+    const { data, error } = await admin.from(view).select(column).in(column, ids);
+    check(`Admin reads ${view}`, !error && (data ?? []).length > 0, error?.message ?? 'no rows');
+  }
+  const sittings = await admin.from('admin_exam_sittings').select('pupil_id').limit(1);
+  check('Admin may read admin_exam_sittings', !sittings.error, sittings.error?.message);
+  const usageAdmin = await admin.from('ai_usage_daily').select('day').limit(1);
+  check('Admin reads AI usage', !usageAdmin.error && (usageAdmin.data ?? []).length > 0, usageAdmin.error?.message ?? 'no rows');
+
+  const cap = await admin.from('app_settings').select('global_daily_ai_cap').single();
+  const original = cap.data?.global_daily_ai_cap;
+  check('Admin reads the global daily cap', !cap.error && typeof original === 'number', cap.error?.message);
+  if (typeof original === 'number') {
+    const since = new Date(Date.now() - 60_000).toISOString();
+    const testCap = original === 1999 ? 1998 : 1999;
+    const set = await admin.from('app_settings').update({ global_daily_ai_cap: testCap }).eq('id', true).select('global_daily_ai_cap, updated_by');
+    check('Admin sets the global cap, stamped with their staff id on the server',
+      !set.error && set.data?.[0]?.global_daily_ai_cap === testCap && set.data?.[0]?.updated_by === STAFF.admin.id,
+      set.error?.message ?? JSON.stringify(set.data));
+    const tooHigh = await admin.from('app_settings').update({ global_daily_ai_cap: 20001 }).eq('id', true);
+    check('A cap above 20000 is refused (23514)', tooHigh.error?.code === '23514', tooHigh.error?.message ?? 'accepted');
+    const back = await admin.from('app_settings').update({ global_daily_ai_cap: original }).eq('id', true).select('global_daily_ai_cap');
+    check('Admin puts the cap back', !back.error && back.data?.[0]?.global_daily_ai_cap === original, back.error?.message);
+    const lines = await admin.from('admin_audit').select('staff_id, action, target_id, changed').eq('action', 'app_settings.update').gte('at', since);
+    const rows = (lines.data ?? []) as { staff_id: string; changed: string[]; target_id: string | null }[];
+    check('Both cap changes are in the audit, by the admin, column name only',
+      rows.length === 2 && rows.every((r) => r.staff_id === STAFF.admin.id && JSON.stringify(r.changed) === '["global_daily_ai_cap"]' && r.target_id === null),
+      JSON.stringify(rows));
+  }
+}
+
+/**
+ * S38 (D-76): reservations. A pupil reads only their own and writes none
+ * directly; anon can run neither function. P1 holds a reservation after this
+ * (the seed removes it with the test pupil's rows).
+ */
+/**
+ * S40 (D-78): a pupil's phone may ask whether the photo option is on, never
+ * change it; app_settings stays admin only; nobody signed out asks at all.
+ */
+async function handwritingSwitchChecks(admin: SupabaseClient) {
+  const anon = newClient();
+  const aAsk = await anon.rpc('handwriting_enabled');
+  check('anon cannot call handwriting_enabled', aAsk.error !== null, JSON.stringify(aAsk.data));
+  const p1 = await signIn(USERS.p1);
+  const ask = await p1.rpc('handwriting_enabled');
+  check('P1 can ask whether the photo option is on', !ask.error && typeof ask.data === 'boolean', JSON.stringify(ask.error ?? ask.data));
+  const read = await p1.from('app_settings').select('handwriting_enabled');
+  check('P1 cannot read app_settings', (read.data ?? []).length === 0, JSON.stringify(read.data));
+  const flip = await p1.from('app_settings').update({ handwriting_enabled: true }).eq('id', true).select('id');
+  check('P1 cannot turn the photo option on', refused(flip.error) || (flip.data ?? []).length === 0, JSON.stringify(flip.data));
+  const t7a = await signIn(USERS.teacher7A);
+  const tflip = await t7a.from('app_settings').update({ handwriting_enabled: true }).eq('id', true).select('id');
+  check('Teacher 7A cannot turn the photo option on', refused(tflip.error) || (tflip.data ?? []).length === 0, JSON.stringify(tflip.data));
+  const still = await admin.from('app_settings').select('handwriting_enabled').single();
+  check('The switch is still off (admin reads it)', !still.error && still.data?.handwriting_enabled === false, JSON.stringify(still.data ?? still.error));
+}
+
+async function offlineExamChecks() {
+  const anon = newClient();
+  const aRes = await anon.rpc('reserve_exam_paper', { p_topic_code: 'B7-MATERIALS' });
+  check('anon cannot call reserve_exam_paper', aRes.error !== null, JSON.stringify(aRes.data));
+  const aClaim = await anon.rpc('claim_offline_exam', { p_attempt_id: r1.examAttempt, p_reservation_id: r1.examAttempt, p_started_at: new Date().toISOString() });
+  check('anon cannot call claim_offline_exam', aClaim.error !== null, JSON.stringify(aClaim.data));
+  const p1 = await signIn(USERS.p1);
+  const p2 = await signIn(USERS.p2);
+  const made = await p1.rpc('reserve_exam_paper', { p_topic_code: 'B7-MATERIALS' });
+  const id = (made.data as { reservation_id?: string } | null)?.reservation_id;
+  check('P1 can reserve its next paper', !made.error && typeof id === 'string', JSON.stringify(made.error));
+  if (!id) return;
+  const mine = await p1.from('exam_reservations').select('id').eq('id', id);
+  check('P1 reads its own reservation', (mine.data ?? []).length === 1, JSON.stringify(mine.error ?? mine.data));
+  await seesNothing(p2, 'P2 reads no reservation of P1', 'exam_reservations', 'pupil_id', [P1]);
+  await insertRefused(p1, 'P1 cannot write a reservation directly', 'exam_reservations', { pupil_id: P1, topic_id: CONTENT.topicId, paper_id: CONTENT.paperId });
+  const upd = await p1.from('exam_reservations').update({ used_at: new Date().toISOString() }).eq('id', id).select('id');
+  check('P1 cannot mark its reservation used', refused(upd.error) || (upd.data ?? []).length === 0, JSON.stringify(upd.data));
+  const steal = await p2.rpc('claim_offline_exam', { p_attempt_id: crypto.randomUUID(), p_reservation_id: id, p_started_at: new Date().toISOString() });
+  check("P2 cannot open P1's reservation", (steal.data as { outcome?: string } | null)?.outcome === 'stale' || refused(steal.error), JSON.stringify(steal.data ?? steal.error));
+
+  // S39 (D-77): unsaved papers. Nobody signed out reports one; a pupil reads none, not even their own.
+  const aReport = await anon.rpc('report_unsaved_exam', {
+    p_client_id: r1.examAttempt,
+    p_reservation_id: id,
+    p_started_at: new Date().toISOString(),
+    p_handed_in_at: null as unknown as string,
+    p_answers: [],
+  });
+  check('anon cannot call report_unsaved_exam', aReport.error !== null, JSON.stringify(aReport.data));
+  await seesNothing(p1, 'P1 reads no unsaved exam paper', 'exam_unsaved_papers', 'pupil_id', PUPIL_IDS);
+  await insertRefused(p1, 'P1 cannot write an unsaved exam paper directly', 'exam_unsaved_papers', {
+    id: r1.examAttempt,
+    pupil_id: P1,
+    started_at: new Date().toISOString(),
+    answers: [],
+  });
+}
+
 async function main() {
   console.log(`RLS suite against atlas-dev, ${new Date().toISOString()}`);
   await anonChecks();
@@ -612,6 +1032,12 @@ async function main() {
   section('Exam functions (S29)');
   await examFunctionChecks();
 
+  section('Offline exam start (S38)');
+  await offlineExamChecks();
+
+  section('Photo of handwriting switch (S40)');
+  await handwritingSwitchChecks(admin);
+
   section('Theory marking functions (S30)');
   await theoryMarkingChecks('anon', newClient(), 'anon');
   await theoryMarkingChecks('P1', await signIn(USERS.p1), 'pupil');
@@ -629,6 +1055,28 @@ async function main() {
   await alertChecks('P1', await signIn(USERS.p1), false);
   await alertChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
   await alertChecks('Admin', admin, true);
+
+  section('Admin audit and PIN functions (S34)');
+  await adminShellChecks('anon', newClient(), false);
+  await adminShellChecks('P1', await signIn(USERS.p1), false);
+  await adminShellChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
+  await adminShellChecks('Admin', admin, true);
+
+  section('Flags page functions (S35)');
+  await adminFlagsChecks('anon', newClient(), false);
+  await adminFlagsChecks('P1', await signIn(USERS.p1), false);
+  await adminFlagsChecks('Teacher 7A', await signIn(USERS.teacher7A), false);
+  await adminFlagsChecks('Admin', admin, true);
+
+  section('Progress views (S36)');
+  await progressViewChecks('anon', newClient(), []);
+  await progressViewChecks('P1', await signIn(USERS.p1), []);
+  await progressViewChecks('Teacher 7A', await signIn(USERS.teacher7A), CLASS_7A_PUPIL_IDS);
+  await progressViewChecks('Teacher 7B', await signIn(USERS.teacher7B), [PUPILS.p4.id]);
+  await progressViewChecks('Admin', admin, PUPIL_IDS);
+
+  section('Dashboard privacy (S37)');
+  await dashboardPrivacyChecks(admin);
 
   console.log(`\n${passed} passed, ${failed} failed`);
   process.exit(failed > 0 ? 1 : 0);

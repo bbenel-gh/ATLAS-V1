@@ -26,6 +26,7 @@
     "sound:stop": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/makeStopSound.ts",
     "exam:dev": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/examDev.ts",
     "try:exam": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryExam.ts",
+    "try:handwriting": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryHandwriting.ts",
     "gate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/qualityGate.ts",
     "alert:setup": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/alertSetup.ts",
     "try:safeguard": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/trySafeguard.ts",
@@ -35,6 +36,7 @@
     "try:segment": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/trySegment.ts",
     "try:why": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryWhy.ts",
     "try:force": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryForce.ts",
+    "check:taponly": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/checkTapOnly.ts",
     "check:stripped": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/checkStripped.ts",
     "eas-build-post-install": "npm run check:stripped && npm run sound:stop",
     "postinstall": "npm run sound:stop",
@@ -45,7 +47,8 @@
     "exam:print": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/printPaper.ts",
     "try:mastery": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryMastery.ts",
     "mastery:dev": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/masteryDev.ts",
-    "try:recheck": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryRecheck.ts"
+    "try:recheck": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryRecheck.ts",
+    "try:progress": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryProgress.ts"
   },
   "dependencies": {
     "@expo-google-fonts/caveat": "^0.4.2",
@@ -62,8 +65,11 @@
     "expo-crypto": "~58.0.8",
     "expo-file-system": "~58.0.14",
     "expo-font": "~58.0.12",
+    "expo-image-manipulator": "~58.0.16",
+    "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.17",
     "expo-router": "~58.0.32",
+    "expo-secure-store": "~58.0.3",
     "expo-splash-screen": "~58.0.14",
     "expo-status-bar": "~58.0.5",
     "expo-system-ui": "~58.0.7",

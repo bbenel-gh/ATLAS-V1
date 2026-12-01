@@ -8,6 +8,7 @@ import { Body } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
 import { colors, fonts, spacing } from '@/components/common/theme';
 import { useReducedMotion } from '@/components/common/useReducedMotion';
+import { PhotoAnswer, type PhotoTarget } from '@/components/lesson/PhotoAnswer';
 import { ChoicePill } from '@/components/onboarding/ChoicePill';
 import { CHECK_TEXT_MAX } from '@/domain/check';
 import { canGoNext, type AnswerDraft, type DraftEvent } from '@/domain/segmentScreen';
@@ -17,6 +18,8 @@ import { canGoNext, type AnswerDraft, type DraftEvent } from '@/domain/segmentSc
  * "Choose an answer instead" shows the 3 tap options. Controlled by the
  * segment screen, so "Watch again" keeps the draft. No right or wrong here.
  * S27 (D-65): a tap-only question shows the options only, with no typing.
+ * S40 (D-78): with `photo` (segment questions only), "Take a photo of my
+ * writing" under the box; the confirmed text fills it in photo mode.
  */
 export function YourTurn({
   question,
@@ -25,6 +28,7 @@ export function YourTurn({
   onDraft,
   onNext,
   tapOnly = false,
+  photo,
 }: {
   question: string;
   tapOptions: string[];
@@ -32,6 +36,8 @@ export function YourTurn({
   draft: AnswerDraft;
   onDraft: (e: DraftEvent) => void;
   onNext: () => void;
+  /** S40: the question a photo of writing answers. Left out on the re-check. */
+  photo?: PhotoTarget;
 }) {
   const reduceMotion = useReducedMotion();
   const fade = reduceMotion ? undefined : FadeIn.duration(400);
@@ -42,7 +48,7 @@ export function YourTurn({
   }, [onDraft]);
 
   useEffect(() => {
-    if (tapOnly && draft.mode === 'typing') onDraft({ type: 'showTaps' });
+    if (tapOnly && draft.mode !== 'tap') onDraft({ type: 'showTaps' });
   }, [tapOnly, draft.mode, onDraft]);
 
   return (
@@ -51,7 +57,7 @@ export function YourTurn({
         {COPY.segment.yourTurn}
       </Text>
       <Body>{question}</Body>
-      {draft.mode === 'typing' ? (
+      {draft.mode !== 'tap' ? (
         <TextField
           accessibilityLabel={question}
           placeholder={COPY.segment.typeHint}
@@ -77,13 +83,16 @@ export function YourTurn({
       {tapOnly ? null : (
         <Pressable
           accessibilityRole="button"
-          onPress={() => onDraft({ type: draft.mode === 'typing' ? 'showTaps' : 'showTyping' })}
+          onPress={() => onDraft({ type: draft.mode === 'tap' ? 'showTyping' : 'showTaps' })}
           style={styles.quiet}
           hitSlop={8}
         >
-          <Body muted>{draft.mode === 'typing' ? COPY.segment.chooseInstead : COPY.segment.typeInstead}</Body>
+          <Body muted>{draft.mode === 'tap' ? COPY.segment.typeInstead : COPY.segment.chooseInstead}</Body>
         </Pressable>
       )}
+      {photo && draft.mode !== 'tap' ? (
+        <PhotoAnswer target={photo} field="answer" tapOnly={tapOnly} onConfirm={(text) => onDraft({ type: 'photoText', text })} />
+      ) : null}
       <PillButton label={COPY.segment.next} onPress={onNext} disabled={!canGoNext(draft)} />
     </Animated.View>
   );

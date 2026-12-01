@@ -8,7 +8,7 @@
  * ai-check with record_only: the call is logged and a safeguarding result
  * still raises the flag and the alert, but nothing the pupil saw changes.
  */
-import type { PhoneMode } from './check.ts';
+import { isTypedMode, type PhoneMode } from './check.ts';
 
 export const CHECK_QUEUE_MAX_SENDS = 3;
 export const CHECK_QUEUE_MAX_AGE_DAYS = 7;
@@ -19,7 +19,7 @@ export type CheckQueueStep = { action: 'done' } | { action: 'keep'; sends: numbe
 
 /** Two taps hold no words to check. */
 export function shouldQueueCheck(answerMode: PhoneMode, reasonMode: PhoneMode): boolean {
-  return answerMode === 'typing' || reasonMode === 'typing';
+  return isTypedMode(answerMode) || isTypedMode(reasonMode);
 }
 
 const nextUtcDay = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toISOString();

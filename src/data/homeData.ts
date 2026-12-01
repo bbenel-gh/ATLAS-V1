@@ -18,6 +18,8 @@ export type SegmentStatusRow = { segment_id: string; status: SegmentState };
 export type MasteryRow = {
   status: HomeMastery['status'];
   recheck_result: 'pass' | 'miss' | null;
+  /** S39: so a re-check that falls due offline still shows (src/domain/recheckDue.ts). */
+  recheck_due_at?: string | null;
   missed_segment_ids: string[] | null;
   topics: { code: string } | null;
 };
@@ -52,7 +54,7 @@ export function toHomeInput(rows: {
   for (const r of rows.segmentStatus) segmentStatus[r.segment_id] = r.status;
   const mastery: HomeMastery[] = rows.mastery.flatMap((m) =>
     m.topics
-      ? [{ topicCode: m.topics.code, status: m.status, recheckResult: m.recheck_result, missedSegmentIds: m.missed_segment_ids ?? [] }]
+      ? [{ topicCode: m.topics.code, status: m.status, recheckResult: m.recheck_result, missedSegmentIds: m.missed_segment_ids ?? [], ...(m.recheck_due_at !== undefined ? { recheckDueAt: m.recheck_due_at } : {}) }]
       : [],
   );
   // S33 (D-71): the first due re-check, by the server's clock (recheck_due).

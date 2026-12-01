@@ -1,8 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { randomUUID } from 'expo-crypto';
 import { z } from 'zod';
 
-import type { ExamItem, ExamState } from '@/domain/examFlow';
-import { clockOffset } from '@/domain/examTimer';
+import { initialExam, type ExamItem, type ExamState } from '@/domain/examFlow';
+import { parseReservation, reservationUsable, type ExamReservation } from '@/domain/examOffline';
+import { clockOffset, phoneToServer } from '@/domain/examTimer';
 import { parseMarkingStatus, type MarkingStatus } from '@/domain/markingStatus';
 
 import { signedInUserId, withTimeout } from './pupilAuth';
@@ -28,7 +30,8 @@ export type StartedExam = {
   offsetMs: number;
 };
 
-export type SavedExam = StartedExam & { items: ExamItem[]; state: ExamState };
+/** startedOffline (S38, D-76): opened on the phone from a reservation; the server hears of it through the queue. */
+export type SavedExam = StartedExam & { items: ExamItem[]; state: ExamState; startedOffline?: boolean };
 
 export type StartOutcome =
   | { kind: 'ok'; exam: StartedExam }
@@ -167,4 +170,98 @@ export async function fetchExamOutline(topicCode: string): Promise<ExamOutline |
   } catch {
     return null;
   }
+}
+
+// S38 (D-76): the exam with no network. -----------------------------------------
+
+/** A reservation kept on the phone, with the clock offset measured when it came. */
+export type KeptReservation = ExamReservation & { offsetMs: number };
+
+const reservationKey = (userId: string, topicCode: string) => `atlas.examReservation.${userId}.${topicCode}`;
+
+/**
+ * Asks the server to reserve the pupil's next paper in this topic and keeps
+ * it on the phone (questions only, never the key). Called while online: when
+ * the topic is downloaded and on each topic visit. False when it could not.
+ */
+export async function reserveExamPaper(topicCode: string): Promise<boolean> {
+  const userId = await signedInUserId();
+  if (!userId) return false;
+  try {
+    const sent = Date.now();
+    const r = await withTimeout((signal) => supabase.rpc('reserve_exam_paper', { p_topic_code: topicCode }).abortSignal(signal));
+    const received = Date.now();
+    if (r.error) return false;
+    const reservation = parseReservation(r.data);
+    if (!reservation || reservation.topicCode !== topicCode) return false;
+    const kept: KeptReservation = {
+      ...reservation,
+      offsetMs: clockOffset({ phoneSentAt: sent, serverAt: Date.parse(reservation.serverNow), phoneReceivedAt: received }),
+    };
+    await AsyncStorage.setItem(reservationKey(userId, topicCode), JSON.stringify(kept));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadReservation(topicCode: string): Promise<KeptReservation | null> {
+  const userId = await signedInUserId();
+  if (!userId) return null;
+  try {
+    const text = await AsyncStorage.getItem(reservationKey(userId, topicCode));
+    const kept = text ? (JSON.parse(text) as KeptReservation) : null;
+    return kept && reservationUsable(kept, topicCode) && typeof kept.reservationId === 'string' ? kept : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Used once: a reservation is never opened twice on this phone. Also after an online start, which voids it on the server. */
+export async function dropReservation(topicCode: string): Promise<void> {
+  const userId = await signedInUserId();
+  if (userId) await AsyncStorage.removeItem(reservationKey(userId, topicCode)).catch(() => undefined);
+}
+
+/** The rules card from the reserved paper, for when exam_outline cannot be asked. */
+export function outlineFromReservation(r: ExamReservation): ExamOutline {
+  return {
+    paper: r.paper,
+    minutes: Math.round(r.durationSeconds / 60),
+    objective: r.items.filter((i) => i.kind === 'objective').length,
+    theory: r.items.filter((i) => i.kind === 'theory').length,
+  };
+}
+
+/** The rules card: the server's when online, else the reserved paper's. Null when neither. */
+export async function loadExamOutline(topicCode: string): Promise<ExamOutline | null> {
+  const online = await fetchExamOutline(topicCode);
+  if (online) return online;
+  const kept = await loadReservation(topicCode);
+  return kept ? outlineFromReservation(kept) : null;
+}
+
+/**
+ * Opens the reserved paper on the phone: a new attempt id, the start time on
+ * the phone clock turned into server time with the offset measured at the
+ * reservation, and the questions kept with it. Saved before the first
+ * question shows. The caller queues the start job (examQueue.queueExamStart).
+ */
+export async function startExamOffline(topicCode: string): Promise<{ exam: SavedExam; reservationId: string } | null> {
+  const kept = await loadReservation(topicCode);
+  if (!kept) return null;
+  const exam: SavedExam = {
+    attemptId: randomUUID(),
+    topicCode,
+    paper: kept.paper,
+    startedAt: phoneToServer(Date.now(), kept.offsetMs),
+    durationSeconds: kept.durationSeconds,
+    offsetMs: kept.offsetMs,
+    items: kept.items,
+    state: initialExam(kept.items),
+    startedOffline: true,
+  };
+  await saveExam(exam);
+  await dropReservation(topicCode);
+  return { exam, reservationId: kept.reservationId };
 }

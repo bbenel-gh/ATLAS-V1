@@ -29,6 +29,8 @@ export type AskOptions = {
   timeoutMs: number;
   /** JSON schema of the model's answer, for Claude structured outputs. zod still parses it (rule 3). */
   jsonSchema?: Record<string, unknown>;
+  /** S40: one photo sent with the message (ai-read-handwriting). Never logged. */
+  image?: { mediaType: 'image/jpeg' | 'image/png'; base64: string };
 };
 
 export function askModel(o: AskOptions): Promise<RawReply> {
@@ -50,7 +52,17 @@ async function askClaude(o: AskOptions): Promise<RawReply> {
           ...(o.jsonSchema ? { format: { type: 'json_schema', schema: o.jsonSchema } } : {}),
         },
         system: o.system,
-        messages: [{ role: 'user', content: o.userMessage }],
+        messages: [
+          {
+            role: 'user',
+            content: o.image
+              ? [
+                  { type: 'image', source: { type: 'base64', media_type: o.image.mediaType, data: o.image.base64 } },
+                  { type: 'text', text: o.userMessage },
+                ]
+              : o.userMessage,
+          },
+        ],
       } as unknown as Anthropic.Beta.MessageCreateParamsNonStreaming,
       { timeout: Math.max(1, Math.round(o.timeoutMs)) },
     );
@@ -84,7 +96,15 @@ async function askOpenRouter(o: AskOptions, models: string[]): Promise<RawReply>
         max_tokens: o.maxTokens,
         messages: [
           { role: 'system', content: o.system },
-          { role: 'user', content: o.userMessage },
+          {
+            role: 'user',
+            content: o.image
+              ? [
+                  { type: 'image_url', image_url: { url: `data:${o.image.mediaType};base64,${o.image.base64}` } },
+                  { type: 'text', text: o.userMessage },
+                ]
+              : o.userMessage,
+          },
         ],
       }),
       signal: AbortSignal.timeout(Math.max(1, Math.round(o.timeoutMs))),

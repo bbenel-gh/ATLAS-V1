@@ -12,8 +12,69 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.18"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
+      admin_audit: {
+        Row: {
+          action: string
+          at: string
+          changed: string[]
+          id: number
+          staff_id: string | null
+          target_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          at?: string
+          changed?: string[]
+          id?: never
+          staff_id?: string | null
+          target_id?: string | null
+        }
+        Update: {
+          action?: string
+          at?: string
+          changed?: string[]
+          id?: never
+          staff_id?: string | null
+          target_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "admin_audit_staff_id_fkey"
+            columns: ["staff_id"]
+            isOneToOne: false
+            referencedRelation: "staff"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_calls: {
         Row: {
           created_at: string
@@ -26,6 +87,7 @@ export type Database = {
           output: Json | null
           pupil_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: never
@@ -53,6 +115,13 @@ export type Database = {
             foreignKeyName: "ai_calls_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "ai_calls_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
           },
@@ -61,14 +130,17 @@ export type Database = {
       app_settings: {
         Row: {
           global_daily_ai_cap: number
+          handwriting_enabled: boolean
           id: boolean
           public_signup_enabled: boolean
           signups_per_device_per_day: number
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           global_daily_ai_cap?: number
+          handwriting_enabled?: boolean
           id?: boolean
           public_signup_enabled?: boolean
           signups_per_device_per_day?: number
@@ -77,6 +149,7 @@ export type Database = {
         }
         Update: {
           global_daily_ai_cap?: number
+          handwriting_enabled?: boolean
           id?: boolean
           public_signup_enabled?: boolean
           signups_per_device_per_day?: number
@@ -120,6 +193,7 @@ export type Database = {
           try_number: number
           video_version_id: string | null
         }
+        ComputedFields: never
         Insert: {
           ai_fallback?: boolean
           answer?: string | null
@@ -184,8 +258,22 @@ export type Database = {
             foreignKeyName: "attempts_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "attempts_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "attempts_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
           },
           {
             foreignKeyName: "attempts_segment_id_fkey"
@@ -210,24 +298,26 @@ export type Database = {
           id: string
           misconception_codes: string[]
           question: string
-          reason_options: Json
+          reason_options: NonNullable<Json>
           reference_reasoning: string
           segment_id: string
           tap_only: boolean
-          tap_options: Json
+          tap_options: NonNullable<Json>
           try_number: number
+          tap_correct: boolean[] | null
         }
+        ComputedFields: "tap_correct"
         Insert: {
           accepted_answers?: string[]
           created_at?: string
           id?: string
           misconception_codes?: string[]
           question: string
-          reason_options?: Json
+          reason_options?: NonNullable<Json>
           reference_reasoning?: string
           segment_id: string
           tap_only?: boolean
-          tap_options?: Json
+          tap_options?: NonNullable<Json>
           try_number: number
         }
         Update: {
@@ -236,14 +326,21 @@ export type Database = {
           id?: string
           misconception_codes?: string[]
           question?: string
-          reason_options?: Json
+          reason_options?: NonNullable<Json>
           reference_reasoning?: string
           segment_id?: string
           tap_only?: boolean
-          tap_options?: Json
+          tap_options?: NonNullable<Json>
           try_number?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "check_items_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
+          },
           {
             foreignKeyName: "check_items_segment_id_fkey"
             columns: ["segment_id"]
@@ -266,8 +363,9 @@ export type Database = {
           reason_mode: string
           reason_text: string
           recheck_item_id: string | null
-          result: Json
+          result: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           answer_mode: string
           answer_text: string
@@ -280,7 +378,7 @@ export type Database = {
           reason_mode: string
           reason_text: string
           recheck_item_id?: string | null
-          result: Json
+          result: NonNullable<Json>
         }
         Update: {
           answer_mode?: string
@@ -294,7 +392,7 @@ export type Database = {
           reason_mode?: string
           reason_text?: string
           recheck_item_id?: string | null
-          result?: Json
+          result?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -310,6 +408,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "flags"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "check_results_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
           },
           {
             foreignKeyName: "check_results_pupil_id_fkey"
@@ -334,6 +439,7 @@ export type Database = {
           set_by: string | null
           topic_id: string
         }
+        ComputedFields: never
         Insert: {
           class_id: string
           set_at?: string
@@ -365,6 +471,20 @@ export type Database = {
             foreignKeyName: "class_topics_topic_id_fkey"
             columns: ["topic_id"]
             isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "class_topics_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "class_topics_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
             referencedRelation: "topics"
             referencedColumns: ["id"]
           },
@@ -380,6 +500,7 @@ export type Database = {
           school_id: string | null
           teacher_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -425,6 +546,7 @@ export type Database = {
           recorded_by: string | null
           withdrawn_at: string | null
         }
+        ComputedFields: never
         Insert: {
           form_ref?: string | null
           given_at?: string
@@ -448,6 +570,13 @@ export type Database = {
             foreignKeyName: "consents_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "consents_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
           },
@@ -467,6 +596,7 @@ export type Database = {
           answer_option: number | null
           approved_at: string | null
           approved_by: string | null
+          approved_points: number[] | null
           attempt_id: string
           borderline: boolean
           created_at: string
@@ -477,12 +607,14 @@ export type Database = {
           pupil_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ai_notes?: Json | null
           answer?: string | null
           answer_option?: number | null
           approved_at?: string | null
           approved_by?: string | null
+          approved_points?: number[] | null
           attempt_id: string
           borderline?: boolean
           created_at?: string
@@ -499,6 +631,7 @@ export type Database = {
           answer_option?: number | null
           approved_at?: string | null
           approved_by?: string | null
+          approved_points?: number[] | null
           attempt_id?: string
           borderline?: boolean
           created_at?: string
@@ -521,6 +654,13 @@ export type Database = {
             foreignKeyName: "exam_answers_attempt_id_fkey"
             columns: ["attempt_id"]
             isOneToOne: false
+            referencedRelation: "admin_exam_sittings"
+            referencedColumns: ["exam_attempt_id"]
+          },
+          {
+            foreignKeyName: "exam_answers_attempt_id_fkey"
+            columns: ["attempt_id"]
+            isOneToOne: false
             referencedRelation: "exam_attempts"
             referencedColumns: ["id"]
           },
@@ -530,6 +670,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "exam_items"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_answers_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
           },
           {
             foreignKeyName: "exam_answers_pupil_id_fkey"
@@ -551,11 +698,14 @@ export type Database = {
           paper_id: string
           pupil_id: string
           repeat_paper: boolean
+          reservation_id: string | null
           score: number | null
           started_at: string
+          started_offline: boolean
           status: Database["public"]["Enums"]["exam_attempt_status"]
           submitted_at: string | null
         }
+        ComputedFields: never
         Insert: {
           auto_submitted?: boolean
           created_at?: string
@@ -566,8 +716,10 @@ export type Database = {
           paper_id: string
           pupil_id: string
           repeat_paper?: boolean
+          reservation_id?: string | null
           score?: number | null
           started_at?: string
+          started_offline?: boolean
           status?: Database["public"]["Enums"]["exam_attempt_status"]
           submitted_at?: string | null
         }
@@ -581,8 +733,10 @@ export type Database = {
           paper_id?: string
           pupil_id?: string
           repeat_paper?: boolean
+          reservation_id?: string | null
           score?: number | null
           started_at?: string
+          started_offline?: boolean
           status?: Database["public"]["Enums"]["exam_attempt_status"]
           submitted_at?: string | null
         }
@@ -598,7 +752,21 @@ export type Database = {
             foreignKeyName: "exam_attempts_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "exam_attempts_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_attempts_reservation_fk"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "exam_reservations"
             referencedColumns: ["id"]
           },
         ]
@@ -610,6 +778,7 @@ export type Database = {
           scheme_points: Json | null
           suggested_answer: string
         }
+        ComputedFields: never
         Insert: {
           correct_option?: number | null
           item_id: string
@@ -644,6 +813,7 @@ export type Database = {
           segment_id: string | null
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -678,6 +848,13 @@ export type Database = {
             foreignKeyName: "exam_items_segment_id_fkey"
             columns: ["segment_id"]
             isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
+          },
+          {
+            foreignKeyName: "exam_items_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
             referencedRelation: "segments"
             referencedColumns: ["id"]
           },
@@ -691,6 +868,7 @@ export type Database = {
           label: string
           topic_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           duration_minutes: number
@@ -710,6 +888,197 @@ export type Database = {
             foreignKeyName: "exam_papers_topic_id_fkey"
             columns: ["topic_id"]
             isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "exam_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "exam_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_reservations: {
+        Row: {
+          id: string
+          item_order: string[] | null
+          paper_id: string
+          pupil_id: string
+          repeat_paper: boolean
+          reserved_at: string
+          topic_id: string
+          used_at: string | null
+          voided_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          item_order?: string[] | null
+          paper_id: string
+          pupil_id: string
+          repeat_paper?: boolean
+          reserved_at?: string
+          topic_id: string
+          used_at?: string | null
+          voided_at?: string | null
+        }
+        Update: {
+          id?: string
+          item_order?: string[] | null
+          paper_id?: string
+          pupil_id?: string
+          repeat_paper?: boolean
+          reserved_at?: string
+          topic_id?: string
+          used_at?: string | null
+          voided_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_reservations_paper_id_fkey"
+            columns: ["paper_id"]
+            isOneToOne: false
+            referencedRelation: "exam_papers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_reservations_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "exam_reservations_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "pupils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_reservations_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "exam_reservations_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "exam_reservations_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      exam_unsaved_papers: {
+        Row: {
+          answers: NonNullable<Json>
+          created_at: string
+          flag_id: string | null
+          handed_in_at: string | null
+          id: string
+          paper_id: string | null
+          pupil_id: string
+          reservation_id: string | null
+          started_at: string
+          topic_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          answers: NonNullable<Json>
+          created_at?: string
+          flag_id?: string | null
+          handed_in_at?: string | null
+          id: string
+          paper_id?: string | null
+          pupil_id: string
+          reservation_id?: string | null
+          started_at: string
+          topic_id?: string | null
+        }
+        Update: {
+          answers?: NonNullable<Json>
+          created_at?: string
+          flag_id?: string | null
+          handed_in_at?: string | null
+          id?: string
+          paper_id?: string | null
+          pupil_id?: string
+          reservation_id?: string | null
+          started_at?: string
+          topic_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "exam_unsaved_papers_flag_id_fkey"
+            columns: ["flag_id"]
+            isOneToOne: false
+            referencedRelation: "flags"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_unsaved_papers_paper_id_fkey"
+            columns: ["paper_id"]
+            isOneToOne: false
+            referencedRelation: "exam_papers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_unsaved_papers_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "exam_unsaved_papers_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "pupils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_unsaved_papers_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "exam_reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_unsaved_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "exam_unsaved_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "exam_unsaved_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
             referencedRelation: "topics"
             referencedColumns: ["id"]
           },
@@ -718,6 +1087,7 @@ export type Database = {
       flags: {
         Row: {
           admin_action: Database["public"]["Enums"]["flag_action"] | null
+          admin_note: string | null
           attempt_id: string | null
           cleared_at: string | null
           created_at: string
@@ -730,8 +1100,10 @@ export type Database = {
           pupil_id: string
           segment_id: string | null
         }
+        ComputedFields: never
         Insert: {
           admin_action?: Database["public"]["Enums"]["flag_action"] | null
+          admin_note?: string | null
           attempt_id?: string | null
           cleared_at?: string | null
           created_at?: string
@@ -746,6 +1118,7 @@ export type Database = {
         }
         Update: {
           admin_action?: Database["public"]["Enums"]["flag_action"] | null
+          admin_note?: string | null
           attempt_id?: string | null
           cleared_at?: string | null
           created_at?: string
@@ -784,8 +1157,22 @@ export type Database = {
             foreignKeyName: "flags_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "flags_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "flags_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
           },
           {
             foreignKeyName: "flags_segment_id_fkey"
@@ -811,6 +1198,7 @@ export type Database = {
           topic_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           achieved_at?: string | null
           exam_attempt_id?: string | null
@@ -844,6 +1232,13 @@ export type Database = {
             foreignKeyName: "mastery_exam_attempt_id_fkey"
             columns: ["exam_attempt_id"]
             isOneToOne: false
+            referencedRelation: "admin_exam_sittings"
+            referencedColumns: ["exam_attempt_id"]
+          },
+          {
+            foreignKeyName: "mastery_exam_attempt_id_fkey"
+            columns: ["exam_attempt_id"]
+            isOneToOne: false
             referencedRelation: "exam_attempts"
             referencedColumns: ["id"]
           },
@@ -851,8 +1246,29 @@ export type Database = {
             foreignKeyName: "mastery_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "mastery_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mastery_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "mastery_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
           },
           {
             foreignKeyName: "mastery_topic_id_fkey"
@@ -875,6 +1291,7 @@ export type Database = {
           summary_text: string | null
           topic_id: string
         }
+        ComputedFields: never
         Insert: {
           ai_result?: Json | null
           client_created_at?: string | null
@@ -902,8 +1319,29 @@ export type Database = {
             foreignKeyName: "overview_responses_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "overview_responses_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "overview_responses_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "overview_responses_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
           },
           {
             foreignKeyName: "overview_responses_topic_id_fkey"
@@ -918,37 +1356,45 @@ export type Database = {
         Row: {
           interests: string[]
           onboarded_at: string | null
-          onboarding: Json
+          onboarding: NonNullable<Json>
           overview_confusions: string[]
           overview_interests: string[]
           overview_keywords: string[]
-          playful_choices: Json
+          playful_choices: NonNullable<Json>
           pupil_id: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           interests?: string[]
           onboarded_at?: string | null
-          onboarding?: Json
+          onboarding?: NonNullable<Json>
           overview_confusions?: string[]
           overview_interests?: string[]
           overview_keywords?: string[]
-          playful_choices?: Json
+          playful_choices?: NonNullable<Json>
           pupil_id: string
           updated_at?: string
         }
         Update: {
           interests?: string[]
           onboarded_at?: string | null
-          onboarding?: Json
+          onboarding?: NonNullable<Json>
           overview_confusions?: string[]
           overview_interests?: string[]
           overview_keywords?: string[]
-          playful_choices?: Json
+          playful_choices?: NonNullable<Json>
           pupil_id?: string
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "profiles_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: true
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
           {
             foreignKeyName: "profiles_pupil_id_fkey"
             columns: ["pupil_id"]
@@ -976,6 +1422,7 @@ export type Database = {
           status: Database["public"]["Enums"]["pupil_status"]
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           ai_notice_seen_at?: string | null
           class_id?: string | null
@@ -1052,6 +1499,7 @@ export type Database = {
           tap_reason: string | null
           time_taken_ms: number
         }
+        ComputedFields: never
         Insert: {
           ai_fallback?: boolean
           answer: string
@@ -1112,6 +1560,13 @@ export type Database = {
             foreignKeyName: "recheck_answers_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "recheck_answers_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
           },
@@ -1121,6 +1576,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "recheck_items"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recheck_answers_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
           },
           {
             foreignKeyName: "recheck_answers_segment_id_fkey"
@@ -1137,23 +1599,24 @@ export type Database = {
           created_at: string
           id: string
           question: string
-          reason_options: Json
+          reason_options: NonNullable<Json>
           reference_reasoning: string
           segment_id: string
           sort_order: number
-          tap_options: Json
+          tap_options: NonNullable<Json>
           topic_id: string
         }
+        ComputedFields: never
         Insert: {
           accepted_answers?: string[]
           created_at?: string
           id?: string
           question: string
-          reason_options?: Json
+          reason_options?: NonNullable<Json>
           reference_reasoning?: string
           segment_id: string
           sort_order: number
-          tap_options?: Json
+          tap_options?: NonNullable<Json>
           topic_id: string
         }
         Update: {
@@ -1161,11 +1624,11 @@ export type Database = {
           created_at?: string
           id?: string
           question?: string
-          reason_options?: Json
+          reason_options?: NonNullable<Json>
           reference_reasoning?: string
           segment_id?: string
           sort_order?: number
-          tap_options?: Json
+          tap_options?: NonNullable<Json>
           topic_id?: string
         }
         Relationships: [
@@ -1173,8 +1636,29 @@ export type Database = {
             foreignKeyName: "recheck_items_segment_id_fkey"
             columns: ["segment_id"]
             isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
+          },
+          {
+            foreignKeyName: "recheck_items_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
             referencedRelation: "segments"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recheck_items_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "recheck_items_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
           },
           {
             foreignKeyName: "recheck_items_topic_id_fkey"
@@ -1189,7 +1673,7 @@ export type Database = {
         Row: {
           claimed_at: string | null
           created_at: string
-          failures: Json
+          failures: NonNullable<Json>
           flag_id: string
           id: string
           last_error: string | null
@@ -1198,10 +1682,11 @@ export type Database = {
           status: string
           tries: number
         }
+        ComputedFields: never
         Insert: {
           claimed_at?: string | null
           created_at?: string
-          failures?: Json
+          failures?: NonNullable<Json>
           flag_id: string
           id?: string
           last_error?: string | null
@@ -1213,7 +1698,7 @@ export type Database = {
         Update: {
           claimed_at?: string | null
           created_at?: string
-          failures?: Json
+          failures?: NonNullable<Json>
           flag_id?: string
           id?: string
           last_error?: string | null
@@ -1241,6 +1726,7 @@ export type Database = {
           name: string
           region: string | null
         }
+        ComputedFields: never
         Insert: {
           added_by?: string | null
           created_at?: string
@@ -1278,6 +1764,7 @@ export type Database = {
           updated_at: string
           versions_seen: string[]
         }
+        ComputedFields: never
         Insert: {
           pupil_id: string
           round?: number
@@ -1303,8 +1790,22 @@ export type Database = {
             foreignKeyName: "segment_status_pupil_id_fkey"
             columns: ["pupil_id"]
             isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "segment_status_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
             referencedRelation: "pupils"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "segment_status_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
           },
           {
             foreignKeyName: "segment_status_segment_id_fkey"
@@ -1320,18 +1821,19 @@ export type Database = {
           code: string
           created_at: string
           id: string
-          misconceptions: Json
+          misconceptions: NonNullable<Json>
           objective: string
           reference_meaning: string
           sort_order: number
           title: string
           topic_id: string
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
           id?: string
-          misconceptions?: Json
+          misconceptions?: NonNullable<Json>
           objective?: string
           reference_meaning?: string
           sort_order: number
@@ -1342,7 +1844,7 @@ export type Database = {
           code?: string
           created_at?: string
           id?: string
-          misconceptions?: Json
+          misconceptions?: NonNullable<Json>
           objective?: string
           reference_meaning?: string
           sort_order?: number
@@ -1350,6 +1852,20 @@ export type Database = {
           topic_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "segments_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "segments_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
+          },
           {
             foreignKeyName: "segments_topic_id_fkey"
             columns: ["topic_id"]
@@ -1365,6 +1881,7 @@ export type Database = {
           key: string
           minute: string
         }
+        ComputedFields: never
         Insert: {
           hits?: number
           key: string
@@ -1379,13 +1896,16 @@ export type Database = {
       }
       staff: {
         Row: {
+          can_read_flags: boolean
           created_at: string
           display_name: string
           id: string
           role: Database["public"]["Enums"]["staff_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
+          can_read_flags?: boolean
           created_at?: string
           display_name: string
           id?: string
@@ -1393,6 +1913,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          can_read_flags?: boolean
           created_at?: string
           display_name?: string
           id?: string
@@ -1412,6 +1933,7 @@ export type Database = {
           subject: string
           title: string
         }
+        ComputedFields: never
         Insert: {
           class_level: string
           code: string
@@ -1452,6 +1974,7 @@ export type Database = {
           url_480: string
           url_720: string | null
         }
+        ComputedFields: never
         Insert: {
           board_colour?: string
           captions_url?: string | null
@@ -1491,6 +2014,13 @@ export type Database = {
             foreignKeyName: "video_versions_segment_id_fkey"
             columns: ["segment_id"]
             isOneToOne: false
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
+          },
+          {
+            foreignKeyName: "video_versions_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: false
             referencedRelation: "segments"
             referencedColumns: ["id"]
           },
@@ -1504,6 +2034,7 @@ export type Database = {
           image_url: string | null
           segment_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -1523,6 +2054,13 @@ export type Database = {
             foreignKeyName: "worked_examples_segment_id_fkey"
             columns: ["segment_id"]
             isOneToOne: true
+            referencedRelation: "admin_stall_counts"
+            referencedColumns: ["segment_id"]
+          },
+          {
+            foreignKeyName: "worked_examples_segment_id_fkey"
+            columns: ["segment_id"]
+            isOneToOne: true
             referencedRelation: "segments"
             referencedColumns: ["id"]
           },
@@ -1530,6 +2068,167 @@ export type Database = {
       }
     }
     Views: {
+      admin_exam_sittings: {
+        Row: {
+          exam_attempt_id: string | null
+          final: boolean | null
+          paper: string | null
+          percent: number | null
+          pupil_id: string | null
+          submitted_at: string | null
+          topic_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "exam_attempts_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["pupil_id"]
+          },
+          {
+            foreignKeyName: "exam_attempts_pupil_id_fkey"
+            columns: ["pupil_id"]
+            isOneToOne: false
+            referencedRelation: "pupils"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "exam_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "exam_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "exam_papers_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      admin_pilot_measures: {
+        Row: {
+          checks_agreed: number | null
+          checks_decided: number | null
+          class_id: string | null
+          class_name: string | null
+          onboarded: number | null
+          onboarding_to_exam: number | null
+          paper_a_mean: number | null
+          paper_a_pupils: number | null
+          parts_started: number | null
+          parts_within_3: number | null
+          pupils: number | null
+          recheck_mean_sound: number | null
+          recheck_passed: number | null
+          recheck_pupils: number | null
+          theory_approved: number | null
+          theory_unchanged: number | null
+          topic_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "pupils_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      admin_progress: {
+        Row: {
+          best_paper: string | null
+          best_percent: number | null
+          class_id: string | null
+          class_name: string | null
+          display_name: string | null
+          last_active: string | null
+          latest_final: boolean | null
+          latest_paper: string | null
+          latest_percent: number | null
+          mastery_status: string | null
+          onboarded: boolean | null
+          overview_done: boolean | null
+          pupil_id: string | null
+          recheck_answered: number | null
+          recheck_due_at: string | null
+          recheck_result: string | null
+          recheck_sound: number | null
+          segments: Json | null
+          topic_code: string | null
+          topic_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "pupils_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      admin_stall_counts: {
+        Row: {
+          class_id: string | null
+          class_name: string | null
+          ended_sound: number | null
+          pupils_complete: number | null
+          pupils_moved_on: number | null
+          pupils_started: number | null
+          pupils_still_moved_on: number | null
+          segment_code: string | null
+          segment_id: string | null
+          sort_order: number | null
+          topic_id: string | null
+          wrong_reason_retries: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "pupils_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "segments_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_pilot_measures"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "segments_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "admin_progress"
+            referencedColumns: ["topic_id"]
+          },
+          {
+            foreignKeyName: "segments_topic_id_fkey"
+            columns: ["topic_id"]
+            isOneToOne: false
+            referencedRelation: "topics"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ai_usage_daily: {
         Row: {
           avg_latency_ms: number | null
@@ -1539,10 +2238,35 @@ export type Database = {
           job: string | null
           pupils_at_cap: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
     Functions: {
+      admin_decide_flag: {
+        Args: {
+          p_action: Database["public"]["Enums"]["flag_action"]
+          p_flag_id: string
+          p_note: string
+        }
+        Returns: boolean
+      }
+      admin_flag_list: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_pin_states: {
+        Args: { p_class_id: string }
+        Returns: {
+          has_pin: boolean
+          locked_until: string
+          pupil_id: string
+        }[]
+      }
+      admin_reset_pin: { Args: { p_pupil_id: string }; Returns: boolean }
+      admin_review_theory: {
+        Args: { p_answer_id: string; p_points: number[] }
+        Returns: Json
+      }
+      admin_unlock_code: { Args: { p_pupil_id: string }; Returns: boolean }
+      ai_input_text: { Args: { p_input: Json }; Returns: Json }
       alert_cron_secret_ok: { Args: { p_secret: string }; Returns: boolean }
       approve_exam_mark: {
         Args: { p_answer_id: string; p_marks: number }
@@ -1558,6 +2282,14 @@ export type Database = {
           failed_count: number
           ok: boolean
         }[]
+      }
+      claim_offline_exam: {
+        Args: {
+          p_attempt_id: string
+          p_reservation_id: string
+          p_started_at: string
+        }
+        Returns: Json
       }
       claim_safeguarding_alerts: {
         Args: { p_limit: number }
@@ -1581,10 +2313,16 @@ export type Database = {
           sort_order: number
         }[]
       }
-      current_pupil_class_id: { Args: never; Returns: string }
-      current_pupil_id: { Args: never; Returns: string }
-      current_pupil_school_id: { Args: never; Returns: string }
-      current_staff_id: { Args: never; Returns: string }
+      current_pupil_class_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      current_pupil_id: { Args: Record<PropertyKey, never>; Returns: string }
+      current_pupil_school_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      current_staff_id: { Args: Record<PropertyKey, never>; Returns: string }
       decide_mastery: { Args: { p_attempt_id: string }; Returns: Json }
       dev_make_recheck_due: { Args: { p_pupil_id: string }; Returns: number }
       exam_item_place: {
@@ -1592,6 +2330,10 @@ export type Database = {
         Returns: number
       }
       exam_marking_status: { Args: { p_attempt_id: string }; Returns: Json }
+      exam_open_for: {
+        Args: { p_pupil: string; p_topic: string }
+        Returns: boolean
+      }
       exam_outline: { Args: { p_topic_code: string }; Returns: Json }
       exam_result_items: {
         Args: { p_attempt_id: string }
@@ -1613,7 +2355,7 @@ export type Database = {
         }[]
       }
       exam_revision_segments: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           segment_code: string
           topic_code: string
@@ -1677,13 +2419,24 @@ export type Database = {
           tap_options: Json
         }[]
       }
+      handwriting_enabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       has_consent: { Args: { p_pupil_id: string }; Returns: boolean }
-      is_admin: { Args: never; Returns: boolean }
-      is_signed_in_user: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_signed_in_user: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_staff: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_teacher_of: { Args: { p_class_id: string }; Returns: boolean }
       is_teacher_of_pupil: { Args: { p_pupil_id: string }; Returns: boolean }
-      kick_safeguarding_alerts: { Args: never; Returns: undefined }
-      kick_theory_marking: { Args: never; Returns: undefined }
+      kick_safeguarding_alerts: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      kick_theory_marking: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       latest_exam_attempt: { Args: { p_topic_code: string }; Returns: string }
       link_pupil_user: {
         Args: { p_pupil_id: string; p_user_id: string }
@@ -1693,8 +2446,11 @@ export type Database = {
         Args: { p_pupil_id: string; p_until: string }
         Returns: undefined
       }
-      mastery_threshold: { Args: never; Returns: number }
-      public_signup_enabled: { Args: never; Returns: boolean }
+      mastery_threshold: { Args: Record<PropertyKey, never>; Returns: number }
+      public_signup_enabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       pupil_signin_lookup: {
         Args: { p_code: string }
         Returns: {
@@ -1706,7 +2462,7 @@ export type Database = {
         }[]
       }
       recheck_due: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           due_at: string
           title: string
@@ -1728,6 +2484,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      report_unsaved_exam: {
+        Args: {
+          p_answers: Json
+          p_client_id: string
+          p_handed_in_at: string
+          p_reservation_id: string
+          p_started_at: string
+        }
+        Returns: Json
+      }
       reserve_ai_call: {
         Args: {
           p_input: Json
@@ -1738,6 +2504,7 @@ export type Database = {
         }
         Returns: Json
       }
+      reserve_exam_paper: { Args: { p_topic_code: string }; Returns: Json }
       save_exam_answer: {
         Args: {
           p_answer: string
@@ -1761,7 +2528,7 @@ export type Database = {
         Args: { p_from: string; p_pupil: string; p_to: string; p_topic: string }
         Returns: string[]
       }
-      server_time: { Args: never; Returns: string }
+      server_time: { Args: Record<PropertyKey, never>; Returns: string }
       set_pupil_pin: {
         Args: { p_pin: string; p_pupil_id: string }
         Returns: boolean
@@ -1776,8 +2543,17 @@ export type Database = {
         Returns: number
       }
       tap_correct: {
-        Args: { item: Database["public"]["Tables"]["check_items"]["Row"] }
+        Args: {
+          item: Omit<
+            Database["public"]["Tables"]["check_items"]["Row"],
+            Database["public"]["Tables"]["check_items"]["ComputedFields"]
+          >
+        }
         Returns: boolean[]
+      }
+      teacher_may_read_flags: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
       }
       theory_marking_due: {
         Args: { p_limit: number }
@@ -1797,8 +2573,13 @@ export type Database = {
       consent_method: "paper" | "in_app"
       exam_attempt_status: "in_progress" | "submitted" | "marked"
       exam_item_kind: "objective" | "theory"
-      flag_action: "content_fix" | "human_help"
-      flag_kind: "stalled" | "borderline" | "safeguarding"
+      flag_action:
+        | "content_fix"
+        | "human_help"
+        | "handled"
+        | "agree"
+        | "disagree"
+      flag_kind: "stalled" | "borderline" | "safeguarding" | "exam_unsaved"
       input_mode: "typed" | "tap" | "handwriting"
       mastery_status: "achieved" | "confirmed" | "revision"
       pupil_source: "self" | "admin"
@@ -1931,6 +2712,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {
       ai_job: [
@@ -1944,8 +2728,14 @@ export const Constants = {
       consent_method: ["paper", "in_app"],
       exam_attempt_status: ["in_progress", "submitted", "marked"],
       exam_item_kind: ["objective", "theory"],
-      flag_action: ["content_fix", "human_help"],
-      flag_kind: ["stalled", "borderline", "safeguarding"],
+      flag_action: [
+        "content_fix",
+        "human_help",
+        "handled",
+        "agree",
+        "disagree",
+      ],
+      flag_kind: ["stalled", "borderline", "safeguarding", "exam_unsaved"],
       input_mode: ["typed", "tap", "handwriting"],
       mastery_status: ["achieved", "confirmed", "revision"],
       pupil_source: ["self", "admin"],

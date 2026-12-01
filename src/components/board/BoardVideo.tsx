@@ -1,4 +1,6 @@
 import { useEvent, useEventListener } from 'expo';
+
+import { markSpeed } from '@/data/dataMeter';
 import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
@@ -48,6 +50,8 @@ type Props = {
   visible: number;
   /** P8: the video reached its end. The last frame stays on the board. */
   onEnded?: () => void;
+  /** S39: the player could not play the file. */
+  onFailed?: () => void;
 };
 
 /** Width of each edge fade as a share of the board: 4% (P2), drawn as 4 bands of 1%. */
@@ -65,7 +69,7 @@ const HINT_FADE_MS = 400;
  * half to go forward, never past the furthest point already watched.
  */
 export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVideo(
-  { videoUri, posterUri, captionsUri, boardColour, visible, onEnded },
+  { videoUri, posterUri, captionsUri, boardColour, visible, onEnded, onFailed },
   ref,
 ) {
   const player = useVideoPlayer({ uri: videoUri }, (p) => {
@@ -76,8 +80,14 @@ export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVide
   });
 
   const { status } = useEvent(player, 'statusChange', { status: player.status });
+  // S39: never a raw player error; the board says so calmly (VersionBoard).
+  useEffect(() => {
+    if (status === 'error') onFailed?.();
+  }, [status, onFailed]);
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const [firstFrame, setFirstFrame] = useState(false);
+  // S38 (dev only): board shown to first frame, for docs/data-use.md.
+  const [shownAt] = useState(() => Date.now());
   const [userPaused, setUserPaused] = useState(false);
   const [ended, setEnded] = useState(false);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
@@ -315,7 +325,10 @@ export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVide
           startsPictureInPictureAutomatically={false}
           fullscreenOptions={{ enable: false }}
           contentFit="contain"
-          onFirstFrameRender={() => setFirstFrame(true)}
+          onFirstFrameRender={() => {
+            if (!firstFrame) markSpeed('videoStart', Date.now() - shownAt, videoUri);
+            setFirstFrame(true);
+          }}
           pointerEvents="none"
         />
         {!firstFrame && posterUri ? (

@@ -403,3 +403,97 @@ Phone A with the dev build. Content imported with re-check reasons (`npm run con
 6. Miss (TEST-P2). On the computer: `npm run mastery:dev -- --pupil p2 --percent 85`. Sign in as TEST-P2, "Make re-check due now", reopen. Answer items 1 and 2 badly. Pass: "Let's look at a few parts again." and "Back to my lessons", no score, no "failed". Home: no "Mastered" on the card, and the parts of items 1 and 2 wait under "Recommended for you".
 7. Offline (rule 5): repeat step 6 setup for TEST-P1, then turn on airplane mode before "Start". Pass: the questions still show and take taps after the check gives up, and the end line shows. Turn airplane mode off and wait 15 seconds. On the computer: `npx supabase db query --linked --read-only "select status, recheck_result from mastery m join topics t on t.id = m.topic_id where t.code = 'B7-MATERIALS';"` shows the result.
 8. Preview build check (on the computer): `npm run check:stripped`. Pass: every marker, `atlas-dev-recheck-due` included, is in the dev bundle and absent from the release bundle.
+
+## B10 admin shell (S34)
+
+A laptop with Chrome or Edge, and Phone A with the dev build. Needs the S34 migration on atlas-dev, the dashboard deployed (or `npx expo start --web` on this computer), and a staff row for your email in atlas-dev (see `ops/STATUS.md`, "Bright must set up").
+
+1. Open `<dashboard URL>/admin`. Pass: "ATLAS for teachers" and a "Staff email" box. Type an email with no staff account and tap "Send me a link". Pass: "If ... has a staff account, a sign-in link is on its way." and no email arrives.
+2. Type your staff email, tap "Send me a link", open the link on the same laptop. Pass: the left menu (Flags, Pupils, Progress, Classes, AI usage), "Signed in as <your name> (admin)", 1px line borders, no shadows.
+3. Classes, "Add a class": name "Test Basic 7C", level Basic 7, teacher "Teacher 7A Test". Save. Pass: the row shows with 0 pupils. Tap "Edit", change the name to "Test Basic 7C2", save. Pass: the new name shows.
+4. Tap "Pupils" on that row. "Paste a list": three first names on three lines. Pass: "Add 3 pupils", then "Added 3 pupils.", three rows with 6-character codes (no 0, O, 1 or I), PIN "No PIN yet", consent "Not recorded".
+5. "Print code sheet". Pass: a new tab with 3 cards (class, name, code, "Keep this code. Do not share your PIN."); print preview fits A4.
+6. "Record consent" on two pupils: today's date and a form reference, "Save consent". Pass: "Given <date> (paper, <ref>)". Try a date after today. Pass: "The date the form was signed cannot be after today."
+7. Phone A: sign in with the code of a pupil with consent, choose a PIN. Pass: the AI notice, then onboarding. Sign out ("Not you?"), sign in with the pupil without consent. Pass: the waiting screen.
+8. Laptop: "Withdraw consent" on the first pupil. Phone A: sign that pupil in again. Pass: the waiting screen.
+9. Laptop: "Reset PIN" on that pupil. Pass: PIN shows "No PIN yet". Phone A: sign in with the code. Pass: it asks for a new PIN.
+10. Phone A: type a wrong PIN 5 times for another pupil. Laptop: reload Pupils. Pass: "Locked for 15 more minutes" and "Unlock". Tap it. Pass: "Code unlocked.", and Phone A signs in with the right PIN.
+11. Audit (on the computer): `npx supabase db query --linked --read-only "select action, changed, at from admin_audit order by at desc limit 20;"`. Pass: one line per action above, by your staff id, column names only, no pupil names or form references.
+12. A teacher (sign in as the 7A teacher's email, if it receives mail). Pass: only "Progress" in the menu. A pupil account: "This page is for teachers."
+13. Phone A with the preview build: on the computer, `npx uri-scheme open atlas://admin --android`. Pass: the app's start (sign-in or Home), never the dashboard. On the computer: `npm run check:stripped`. Pass: "Neither Android bundle has the web dashboard".
+
+## B10 progress (S36)
+
+A laptop with Chrome or Edge, and a spreadsheet program (Excel, LibreOffice or Google Sheets). Needs the S36 migration on atlas-dev and the dashboard deployed (or `npx expo start --web` on this computer). Run `npm run seed:dev` first, so TEST-P1 to TEST-P3 are in Test Basic 7A.
+
+1. On the computer: `npm run try:progress`. Pass: "All checks passed." It gives TEST-P1 to P3 a known state, checks every cell as the admin, both teachers, TEST-P1 and anon, then puts things back.
+2. To see that state on the laptop, comment out the `finally` block's clean-up in `scripts/tryProgress.ts` for one run (put it back afterwards and run `npm run seed:dev`). Sign in, open "Progress", choose "Test Basic 7A". Pass, row by row:
+   - Ama Test: Onboarding Done, Overview Done, 1A "Complete on try 1", 1B "Moved on after 3 tries", 1C "Complete on try 2", 1D and 1E "Not started", Exam latest and best "Paper A, 85%", Mastery "Achieved, re-check to come", Re-check "Due <date in 3 days>".
+   - Kofi Test: Overview "Not yet", 1C "In progress, 2 of 3 tries used", "No exam yet", Mastery "Back to revision", Re-check "Missed, 1 of 3".
+   - Esi Test: Onboarding "Not yet", every segment "Not started", Last active the time of the last `npm run seed:dev` (it counts every topic, and the seed gives her a test-topic attempt; D-75).
+3. Stall counts. Pass: 1B "Moved on" 1 of 1 (100%); 1C "Wrong-reason retries ending sound" 1 of 2 (50%).
+4. Pilot measures (admin only). Pass: "Finished onboarding to exam" 1 of 3; "Segments completed within 3 tries" 2 of 4; "Paper A" 85% average, 1 pupil; "Re-check" 0 of 1 passed; "Borderline checks agreed" 1 of 2; "Borderline theory marks approved unchanged" 1 of 1.
+5. No cell uses colour alone and nothing is red. Every state is a word.
+6. "Download CSV". Open the file in a spreadsheet. Pass: one header row (Pupil, Class, Onboarding, Overview, 1A to 1E, Exam latest, Exam best, Mastery, Re-check, Last active), one row per pupil, names as on the page, and no answers, reasons or "TRYPROGRESS" words anywhere.
+7. Sign in as the 7A teacher (if the email receives mail). Pass: "Progress" shows only Test Basic 7A, with the stall counts and no pilot measures box.
+
+## B10 teacher view and AI usage (S37)
+
+A laptop with Chrome or Edge. Needs the S36 and S37 migrations on atlas-dev (applied 30 Nov 2026), the dashboard deployed or `npx expo start --web` on this computer, and `npm run seed:dev` run once.
+
+1. On the computer: `npm run test:rls`. Pass: "0 failed", with the "Dashboard privacy (S37)" section all PASS.
+2. Sign in as the 7A test teacher (if that email receives mail; otherwise use a teacher account of your own linked to a test class). Pass: the menu shows only "Progress", "Signed in as ... (teacher)", and the class choice shows only Test Basic 7A. No pilot measures box. The only button is "Download CSV".
+3. In the address bar, replace the end of the address with `/admin/flags` and press Enter. Pass: "This page is for the admin." and "Go to Progress". Repeat with `/admin/pupils`, `/admin/classes` and `/admin/ai-usage`. Pass: the same words each time, and no flag, pupil or AI usage data appears even for a moment.
+4. Type `/admin/settings`. Pass: "There is no page at this address."
+5. Tap "Go to Progress". Pass: back on the progress table.
+6. Sign out and sign in as the admin. Open "AI usage". Pass: a line like "312 of 2000 calls today", the cap box, and a table of the last 14 days (Day, Job, Calls, Failed, Average time, Pupils at their cap) with no pupil words anywhere.
+7. Type `abc` in the cap box and choose "Save cap". Pass: "Type a whole number, like 2000." Type `20001`. Pass: "Choose a number from 1 to 20000."
+8. Type a new number, for example 1999, and "Save cap". Pass: "Cap saved." and the line at the top shows the new cap. Put the old number back the same way.
+9. Audit (on the computer): `npx supabase db query --linked --read-only "select action, changed, at from admin_audit where action = 'app_settings.update' order by at desc limit 5;"`. Pass: one line per save, `{global_daily_ai_cap}` only.
+10. Give `docs/dashboard-guide.md` to the class teacher. Pass: they sign in and read their class's table without help.
+
+## B11 offline and data use (S38)
+
+Phone B (fresh install, preview or dev build) for the offline run, and Phone A (dev build) for the numbers. Needs the S38 migrations on atlas-dev (applied 1 Dec 2026) and `npm run seed:dev` run once. Fill in `docs/data-use.md` as you go.
+
+1. Phone B, Wi-Fi on: install, sign in as TEST-P1 with the code and PIN. Open Materials. Pass: "This topic needs <n> MB of data" with one decimal (for example 48.3).
+2. Tap "Download" and wait for it to finish. Pass: the overview board plays.
+3. Turn on airplane mode. Close the app fully (swipe it away) and open it again. Pass: the PIN screen. Type the PIN. Pass: it opens (no "No connection" message). Lock it again (close the app fully), type a wrong PIN once. Pass: "That code and PIN did not match. Try again.", and the right PIN then opens it.
+4. Still in airplane mode, do the whole topic: the overview questions, then parts 1A to 1E. Pass: every video plays, every question and the "Why do you think so?" step shows; the AI check gives up and offers tap options; a worked-example card (if you reach one) shows its photo.
+5. After the last part. Pass: Home shows every part done, and the topic screen offers "Take the topic exam".
+6. Open the exam. Pass: the rules card with the number of questions and the minutes. Tap "Start exam". Pass: the first question and the timer. Answer a few questions and hand in. Pass: "Your paper is saved. Results will show when you are back online." Nothing else stopped you between steps 3 and 6.
+7. Turn airplane mode off and wait 30 seconds with the app open. On the computer: `npx supabase db query --linked --read-only "select started_offline, started_at, submitted_at, status from exam_attempts order by created_at desc limit 1;"`. Pass: `started_offline` true, `submitted` with a hand-in time a few minutes after the start, not the time the network came back.
+8. Space check, Phone A or Phone B: fill the phone until less than the topic size plus 50 MB is free (or ask the build team for a dev build with a fake free space). Open a topic not yet downloaded. Pass: "This phone needs <n> MB more space. Ask your teacher for help." and no "Download" button. No crash.
+9. Phone A, dev build, for the numbers: Dev tools, "Data use and speed (S38)", "Reset the counters". Do the whole topic once with the network on, overview to exam hand-in, noting the totals after each part as in `docs/data-use.md` section 2. Then fill in sections 1 to 4, including the speed lines (cold start with `adb shell am start -W`, three times).
+10. Anything over 4 seconds in section 4: tell the build team, who fix it or write the reason in `ops/BLOCKERS.md`.
+11. On the computer: `npm run check:stripped`. Pass: "All PASS", the data meter marker included.
+
+## B11 bad network (S39, the B11 gate)
+
+Phone A or Phone B with the **dev build** (for the queue view), the topic already downloaded. Needs the S39 migrations on atlas-dev and `npm run seed:dev` run once. The queue view is Dev tools, "Offline queues (S39)": items waiting per queue, failed tries, last error, oldest item, and "Send now".
+
+1. **Everything arrives once, under the right pupil.** Sign in as TEST-P1. Turn on airplane mode. Do 3 segment attempts (answer, sure or not sure, why) and a whole exam, and hand it in. Pass: the queue view shows lessons, checks and exam items waiting; no screen shows an error with code or English from a computer.
+2. Restart the phone (power off and on). Open ATLAS, still in airplane mode, unlock with TEST-P1's PIN. Pass: the queue view shows the same items waiting.
+3. "Not you?", sign in as TEST-P2 (this needs the network: turn airplane mode off just for the sign-in, then on again straight after). Pass: the queue view shows TEST-P2's own queues (empty), and nothing of TEST-P1's is sent while TEST-P2 is signed in.
+4. Turn the network on, wait a minute as TEST-P2. Then "Not you?" and sign in as TEST-P1. Wait up to 30 seconds. Pass: the queue view shows 0 waiting everywhere. On the computer: `npx supabase db query --linked --read-only "select p.display_name, count(*) from attempts a join pupils p on p.id = a.pupil_id where a.created_at > now() - interval '1 hour' group by 1;"`. Pass: only TEST-P1, with exactly the attempts made (no doubles); the exam paper once, `started_offline` true.
+5. **Weak signal.** Stand where the signal is one bar (or use Android developer options to limit the network). Do one segment attempt. Pass: the answer check either answers or gives up within about 20 seconds and offers tap options; nothing is lost (the queue view empties once the signal is better).
+6. **Network lost mid-upload.** Start the download of a topic not yet on the phone and turn on airplane mode half way. Pass: "The download stopped. Your finished videos are kept. Try again when you have a connection." Turn the network on, tap the button. Pass: it carries on and finishes.
+7. **Airplane mode mid-exam.** Start an exam online, answer two questions, turn on airplane mode, answer the rest and hand in. Pass: "Your paper is saved. Results will show when you are back online." Network on: within about 30 seconds the paper is handed in (the queue view's exam count goes to 0).
+8. **Backoff.** In airplane mode with items waiting, watch "failed tries" in the queue view for 3 minutes. Pass: it grows slowly (tries at about 10 s, 30 s, 2 min, 5 min), not every few seconds. Turn the network on. Pass: everything sends within about 15 seconds, without touching the app.
+9. **Refused offline paper.** Only with the build team: on the computer, start an online exam for TEST-P1 from another phone or `npm run try:exam` style SQL while Phone A holds an offline-started paper, then let Phone A sync. Pass: the Flags page on the dashboard shows "Unsaved exam paper" for TEST-P1 with every question and answer; "Mark as handled" with a note closes it.
+10. **No raw errors anywhere.** Through steps 1 to 9, look at every screen. Pass: no codes, no "Error:", no "undefined", no red. A screen that breaks shows only "Something went wrong on this screen. Try again." with a "Try again" button. Type a made-up address with `npx uri-scheme open atlas://nowhere --android`. Pass: "This page is not here." and "Go to my lessons".
+11. On the computer: `npm run check:stripped`. Pass: "All PASS", the queue view marker included.
+
+## B12 photo of handwriting (S40, the B12 gate)
+
+Needs: a **new EAS dev build** with the camera modules (S40 added `expo-image-picker` and `expo-image-manipulator`; older builds do not show the option), Phone A, the S40 migration on atlas-dev (applied 1 Dec 2026), the **Claude API key** in atlas-dev secrets (the free stand-in cannot read images, D-78), and the admin switch on: dashboard, "AI usage", "Photo of handwriting", "Turn on". Turn it off again at the end.
+
+1. Sign in as TEST-P1, open part 1B. Under the answer box. Pass: "Take a photo of my writing". On a tap-only question, in the exam and on the re-check: not there. Airplane mode on: not there; typing and taps still work.
+2. Write 10 real answers on paper, some neat, some messy (mixed pens, lined and plain paper, normal classroom light). For each: tap "Take a photo of my writing", allow the camera the first time, photograph the answer. Pass: "Reading your writing.", then "I read: <text>. Is that right?" with the text in a box you can change, "Use this" and "Take another photo".
+3. For each of the 10, write in the shift log: **read correctly**, or **corrected by the pupil** (what you changed). Fix any wrong words in the box, then "Use this". Pass: all 10 end with the right text in the answer box, and the normal check follows ("Sure" or "Not sure", "Why do you think so?").
+4. Do the same once for a reason ("Why do you think so?"). Pass: the confirmed text becomes the reason.
+5. A blank page or a photo of the floor. Pass: "I could not read that writing. Take another photo, or type your answer instead." Nothing is checked.
+6. **No photos kept on the phone.** After step 3, open the phone's Gallery (and Google Photos). Pass: none of the photos. Open the Files app (or the file manager), look in Pictures, DCIM and Downloads. Pass: none. With `adb` (on the computer): `adb shell run-as <package> ls -R cache | grep -iE "jpe?g|png"`. Pass: nothing (photos are deleted on "Use this", on "Take another photo", on leaving, and at app start).
+7. **No photos kept on the server.** On the computer: `npm run try:handwriting`. Pass: "Nothing new in Supabase Storage" and "The log holds the photo size and hash, never the photo". And: `npx supabase db query --linked --read-only "select job, input from ai_calls where job = 'read_handwriting' order by id desc limit 3;"`. Pass: each input has `question`, `field`, `image_bytes`, `image_sha256`, and no long image text.
+8. The 120-a-day cap counts photo readings: the dashboard "AI usage" table shows "Handwriting" rows.
+9. Dashboard: "Turn off". Phone: leave and reopen part 1B (within a minute). Pass: the photo option is gone.

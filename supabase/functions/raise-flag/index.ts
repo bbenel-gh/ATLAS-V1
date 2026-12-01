@@ -18,6 +18,7 @@ import { z } from 'zod';
 
 import { checkPupil, CORS, jsonReply, keyFromEnv } from '../_shared/pupilSession.ts';
 import type { CheckResult } from '../../../src/domain/aiSchemas.ts';
+import { isTypedMode, type PhoneMode } from '../../../src/domain/check.ts';
 
 const url = Deno.env.get('SUPABASE_URL') ?? '';
 const serviceKey = keyFromEnv('SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEYS');
@@ -108,8 +109,8 @@ Deno.serve(async (req) => {
     const unsure =
       latest !== undefined &&
       result !== undefined &&
-      ((latest.answer_mode === 'typing' && result.answerCorrect === 'unsure') ||
-        (latest.reason_mode === 'typing' && result.reasoningSound === 'unsure'));
+      ((isTypedMode(latest.answer_mode as PhoneMode) && result.answerCorrect === 'unsure') ||
+        (isTypedMode(latest.reason_mode as PhoneMode) && result.reasoningSound === 'unsure'));
     if (!unsure) return jsonReply(409, { error: 'not_supported' }, 'not_unsure', started, pupilId);
 
     const existing = await admin.from('flags').select('id').eq('attempt_id', input.attempt_id).eq('kind', 'borderline').limit(1);

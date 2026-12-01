@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { ownerMatches, type RunOutcome } from '@/domain/queueRules';
 
 import {
   emptyAnswers,
@@ -74,21 +74,22 @@ export async function saveOnboarding(start: Pick<OnboardingStart, 'userId' | 'pu
   void syncOnboarding();
 }
 
-let inFlight: Promise<boolean> | null = null;
+let inFlight: Promise<RunOutcome> | null = null;
 
-/** Sends the phone copy if one is waiting. true when nothing is left to send. */
-export function syncOnboarding(): Promise<boolean> {
+/** Sends the phone copy if one is waiting. Timing: src/data/offlineQueue.ts (S39). */
+export function syncOnboarding(): Promise<RunOutcome> {
   inFlight ??= sendPending().finally(() => {
     inFlight = null;
   });
   return inFlight;
 }
 
-async function sendPending(): Promise<boolean> {
+async function sendPending(): Promise<RunOutcome> {
   const userId = await signedInUserId();
-  if (!userId) return true;
+  if (!userId) return { outcome: 'empty' };
   const local = await readLocalOnboarding(userId);
-  if (!local?.pending) return true;
+  if (!local?.pending) return { outcome: 'empty' };
+  if (!ownerMatches(userId, await signedInUserId())) return { outcome: 'blocked', error: 'session changed' };
   const { pupilId, answers } = local;
   try {
     const pupilChange: { display_name?: string; class_level?: string } = {};
@@ -96,7 +97,7 @@ async function sendPending(): Promise<boolean> {
     if (answers.classLevel) pupilChange.class_level = answers.classLevel.value;
     if (Object.keys(pupilChange).length > 0) {
       const res = await withTimeout((signal) => supabase.from('pupils').update(pupilChange).eq('id', pupilId).abortSignal(signal));
-      if (res.error) return false;
+      if (res.error) return { outcome: 'blocked', error: 'server' };
     }
     const row = toProfileRow(answers);
     const res = await withTimeout((signal) =>
@@ -106,17 +107,17 @@ async function sendPending(): Promise<boolean> {
           {
             pupil_id: pupilId,
             interests: row.interests,
-            playful_choices: row.playful_choices as Json,
-            onboarding: row.onboarding as Json,
+            playful_choices: row.playful_choices as NonNullable<Json>,
+            onboarding: row.onboarding as NonNullable<Json>,
             onboarded_at: row.onboarded_at,
           },
           { onConflict: 'pupil_id' },
         )
         .abortSignal(signal),
     );
-    if (res.error) return false;
+    if (res.error) return { outcome: 'blocked', error: 'server' };
   } catch {
-    return false;
+    return { outcome: 'blocked', error: 'offline' };
   }
   // Mark sent only if no newer answer arrived while this one was on its way.
   const now = await readLocalOnboarding(userId);
@@ -124,19 +125,7 @@ async function sendPending(): Promise<boolean> {
     if (answers.finishedAt) await removeLocalOnboarding(userId);
     else await writeLocalOnboarding(userId, { ...now, pending: false });
   }
-  return true;
+  return { outcome: 'sent' };
 }
 
-const RETRY_MS = 15_000;
-let started = false;
 
-/** Once per app run: retry every 15 seconds and whenever the app comes back. */
-export function startOnboardingSync(): void {
-  if (started) return;
-  started = true;
-  setInterval(() => void syncOnboarding(), RETRY_MS);
-  AppState.addEventListener('change', (state) => {
-    if (state === 'active') void syncOnboarding();
-  });
-  void syncOnboarding();
-}

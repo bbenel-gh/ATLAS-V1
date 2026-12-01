@@ -34,6 +34,7 @@ import {
   stableStringify,
   type DbState,
 } from './lib/contentImport.ts';
+import { refuseDraftsForProd } from './lib/draftCheck.ts';
 import { runCliSql } from './lib/cliSql.ts';
 import { assertAtlasDev, parseEnvFile } from './lib/devTarget.ts';
 
@@ -103,9 +104,10 @@ async function main() {
   }
   const content = result.content;
 
-  // 2. Target.
+  // 2. Target. S41 (D-79): never DRAFT text to pupils.
   let ref: string;
   try {
+    if (args.prod) refuseDraftsForProd(content);
     ref = await chooseTarget(args.prod);
   } catch (e) {
     fail((e as Error).message);

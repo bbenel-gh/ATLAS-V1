@@ -28,9 +28,13 @@ type Row = {
               duration_seconds: number;
             }[]
           | null;
+        /** S38: the worked-example photo goes into the download too. One row, a list or none, as PostgREST gives it. */
+        worked_examples?: { image_url: string | null } | { image_url: string | null }[] | null;
       }[]
     | null;
 };
+
+const isPhotoLink = (url: string | null | undefined): url is string => typeof url === 'string' && /^https?:\/\//i.test(url);
 
 /** Pure: the database rows as TopicMedia, overview first, then lesson order, then version label. */
 export function toTopicMedia(row: Row): TopicMedia {
@@ -58,6 +62,11 @@ export function toTopicMedia(row: Row): TopicMedia {
           durationSeconds: v.duration_seconds,
         })),
     ),
+    photos: segments.flatMap((s) => {
+      const rows = s.worked_examples ? (Array.isArray(s.worked_examples) ? s.worked_examples : [s.worked_examples]) : [];
+      const url = rows.map((r) => r.image_url).find(isPhotoLink);
+      return url ? [{ segmentCode: s.code, url }] : [];
+    }),
   };
 }
 
@@ -72,7 +81,7 @@ export async function fetchTopicMedia(topicCode: string): Promise<TopicMedia | n
     supabase
       .from('topics')
       .select(
-        'code, title, subject, class_level, content_version, segments (code, sort_order, video_versions (id, label, url_360, url_480, url_720, url_1080, poster_url, captions_url, board_colour, duration_seconds))',
+        'code, title, subject, class_level, content_version, segments (code, sort_order, video_versions (id, label, url_360, url_480, url_720, url_1080, poster_url, captions_url, board_colour, duration_seconds), worked_examples (image_url))',
       )
       .eq('code', topicCode)
       .abortSignal(signal)

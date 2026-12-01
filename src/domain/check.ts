@@ -38,8 +38,12 @@ export const pupilText = z
   .string()
   .transform((s) => s.trim())
   .pipe(z.string().max(CHECK_TEXT_MAX));
-export const mode = z.enum(['typing', 'tap']);
+/** S40 (D-78): photo is text the pupil confirmed from a photo of their writing. */
+export const mode = z.enum(['typing', 'tap', 'photo']);
 export type PhoneMode = z.infer<typeof mode>;
+
+/** Words the pupil wrote (typed, or confirmed from a photo), as against a tap. */
+export const isTypedMode = (m: PhoneMode): boolean => m !== 'tap';
 
 /** What the phone sends. Strict: no name, class or anything else about the pupil (rule 2). */
 export const checkInputSchema = z.strictObject({
@@ -64,7 +68,7 @@ export type CheckInput = z.infer<typeof checkInputSchema>;
 
 /** S27 (D-65): a tap-only question takes taps only; any typed side is refused. */
 export function tapOnlyRefuses(tapOnly: boolean, answerMode: PhoneMode, reasonMode: PhoneMode): boolean {
-  return tapOnly && (answerMode === 'typing' || reasonMode === 'typing');
+  return tapOnly && (isTypedMode(answerMode) || isTypedMode(reasonMode));
 }
 
 /** A check_items row, as the function loads it. reason_options code is null for the sound reason. */

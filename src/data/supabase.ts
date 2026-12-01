@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
+import { meteredFetch } from './dataMeter';
 import type { Database } from './database.types';
 import { getEnv } from './env';
 
@@ -18,11 +19,15 @@ const { supabaseUrl, supabaseAnonKey } = getEnv();
 // The types list pin_hash, failed_pin_count and locked_until, but the database
 // refuses them to every signed-in role. Never select them from the app.
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
+  // S38: counted in dev builds for docs/data-use.md; plain fetch in a release build.
+  global: { fetch: meteredFetch },
   auth: {
     storage: AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false,
+    // S34 (D-72): on the web the staff magic link comes back with the session
+    // in the address, and the client reads it. Phones never get one.
+    detectSessionInUrl: Platform.OS === 'web',
   },
 });
 

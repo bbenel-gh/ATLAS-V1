@@ -1,5 +1,6 @@
 import { AI_CLIENT_WAIT_MS } from '@/domain/aiCall';
 
+import { meteredFetch } from './dataMeter';
 import { getEnv } from './env';
 
 /**
@@ -10,7 +11,7 @@ import { getEnv } from './env';
  * crash, never a throw. The app never calls the AI provider itself (rule 1):
  * only our Edge Functions.
  */
-export type AiFunction = 'ai-check' | 'ai-overview';
+export type AiFunction = 'ai-check' | 'ai-overview' | 'ai-read-handwriting';
 
 export type AiPost = { kind: 'reply'; status: number; body: unknown } | { kind: 'offline' };
 
@@ -24,7 +25,7 @@ export async function postAiFunction(
   const timer = setTimeout(() => controller.abort(), waitMs);
   try {
     const { supabaseUrl, supabaseAnonKey } = getEnv();
-    const res = await fetch(`${supabaseUrl}/functions/v1/${name}`, {
+    const res = await meteredFetch(`${supabaseUrl}/functions/v1/${name}`, {
       method: 'POST',
       headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

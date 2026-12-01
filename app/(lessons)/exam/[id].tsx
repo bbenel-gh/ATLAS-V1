@@ -13,7 +13,19 @@ import { Screen } from '@/components/common/Screen';
 import { Body, Heading, Label } from '@/components/common/Text';
 import { spacing } from '@/components/common/theme';
 import { ExamPaper } from '@/components/exam/ExamPaper';
-import { fetchExamItems, fetchExamOutline, loadSavedExam, saveExam, startExam, type ExamOutline, type SavedExam } from '@/data/exam';
+import {
+  dropReservation,
+  fetchExamItems,
+  loadExamOutline,
+  loadSavedExam,
+  saveExam,
+  startExam,
+  startExamOffline,
+  type ExamOutline,
+  type SavedExam,
+} from '@/data/exam';
+import { setMeterTopic } from '@/data/dataMeter';
+import { queueExamStart, syncExam } from '@/data/examQueue';
 import { useHome } from '@/data/home';
 import { initialExam } from '@/domain/examFlow';
 import { examUnlocked } from '@/domain/examUnlock';
@@ -24,6 +36,9 @@ import { examUnlocked } from '@/domain/examUnlock';
  * running while the app is closed). Otherwise, once every part is complete or
  * moved on: the rules card and "Start exam". The server picks the paper,
  * keeps the start time and gives the questions without the key.
+ *
+ * S38 (D-76): with no network, the paper reserved while online opens on the
+ * phone clock, and the server hears of it when the network returns.
  */
 export default function Exam() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -32,6 +47,7 @@ export default function Exam() {
   const [saved, setSaved] = useState<SavedExam | null | undefined>(undefined);
   const [outline, setOutline] = useState<ExamOutline | null | undefined>(undefined);
   const [phase, setPhase] = useState<'idle' | 'starting' | 'offline' | 'locked' | 'anotherOpen'>('idle');
+  useEffect(() => setMeterTopic(code), [code]);
 
   useEffect(() => {
     void loadSavedExam().then((s) => setSaved(s && s.topicCode === code ? s : null));
@@ -44,16 +60,29 @@ export default function Exam() {
   }, [home, code]);
 
   useEffect(() => {
-    if (saved === null && unlocked) void fetchExamOutline(code).then(setOutline);
+    if (saved === null && unlocked) void loadExamOutline(code).then(setOutline);
   }, [saved, unlocked, code]);
 
   const start = async () => {
     setPhase('starting');
     const r = await startExam(code);
+    if (r.kind === 'offline') {
+      const off = await startExamOffline(code);
+      if (!off) {
+        setPhase('offline');
+        return;
+      }
+      await queueExamStart({ attemptId: off.exam.attemptId, reservationId: off.reservationId, startedAt: off.exam.startedAt });
+      void syncExam();
+      setSaved(off.exam);
+      setPhase('idle');
+      return;
+    }
     if (r.kind !== 'ok') {
       setPhase(r.kind);
       return;
     }
+    await dropReservation(code);
     const items = await fetchExamItems(r.exam.attemptId);
     if (!items) {
       setPhase('offline');
@@ -108,7 +137,7 @@ export default function Exam() {
           onRetry={() => {
             setPhase('idle');
             setOutline(undefined);
-            void fetchExamOutline(code).then(setOutline);
+            void loadExamOutline(code).then(setOutline);
           }}
         />
         <DevSignOut />

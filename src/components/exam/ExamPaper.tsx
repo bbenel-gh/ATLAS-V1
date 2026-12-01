@@ -94,7 +94,7 @@ export function ExamPaper({ exam, onDone }: { exam: SavedExam; onDone: () => voi
       for (const [itemId, a] of Object.entries(answersRef.current)) {
         if (a.kind === 'theory') await queueExamAnswer({ attemptId: exam.attemptId, itemId, option: null, text: a.text });
       }
-      await queueExamSubmit(exam.attemptId, state.auto);
+      await queueExamSubmit(exam.attemptId, state.auto, phoneToServer(Date.now(), exam.offsetMs));
     };
     void (state.handIn === 'handingIn' ? flush().then(check) : check());
     const again = setInterval(() => void check(), PENDING_CHECK_MS);
@@ -102,7 +102,7 @@ export function ExamPaper({ exam, onDone }: { exam: SavedExam; onDone: () => voi
       live = false;
       clearInterval(again);
     };
-  }, [state.handIn, state.auto, exam.attemptId]);
+  }, [state.handIn, state.auto, exam.attemptId, exam.offsetMs]);
 
   useEffect(() => {
     if (state.handIn === 'handedIn') void clearSavedExam(exam.attemptId);

@@ -1,6 +1,7 @@
 import {
   estimateBytes,
   filesForTopic,
+  photoFileKey,
   formatMegabytes,
   pickVideo,
   planDownload,
@@ -204,5 +205,51 @@ describe('pickVideo (360p to 1080p)', () => {
     expect(toQuality('720')).toBe('720');
     expect(toQuality('4k')).toBe('360');
     expect(toQuality(null)).toBe('360');
+  });
+});
+
+// S38 item 1: worked-example photos are part of the topic download.
+describe('filesForTopic with worked-example photos', () => {
+  const withPhotos: TopicMedia = {
+    ...MEDIA,
+    versions: [v('id-1a', '1A', 'a', { posterUrl: null, captionsUrl: null })],
+    photos: [
+      { segmentCode: '1A', url: 'https://media.test/1A-worked.png' },
+      { segmentCode: '1B', url: 'https://media.test/photos/1B-worked' },
+    ],
+  };
+
+  it('adds each photo after the videos, named by its part', () => {
+    const files = filesForTopic(withPhotos);
+    expect(files.slice(1)).toEqual([
+      { key: 'photo:1A', versionId: '', kind: 'photo', url: 'https://media.test/1A-worked.png', fileName: 'B7-MATERIALS/1A-worked.png' },
+      { key: 'photo:1B', versionId: '', kind: 'photo', url: 'https://media.test/photos/1B-worked', fileName: 'B7-MATERIALS/1B-worked.jpg' },
+    ]);
+  });
+
+  it('a photo does not count as a video, but the topic is not ready without it', () => {
+    const files = filesForTopic(withPhotos);
+    const video = files[0]!;
+    const plan = planDownload(files, { [video.key]: { key: video.key, url: video.url, fileName: video.fileName, bytes: 1 } });
+    expect(plan.videosTotal).toBe(1);
+    expect(plan.videosDone).toBe(1);
+    expect(plan.ready).toBe(false);
+    expect(plan.toDownload.map((f) => f.key)).toEqual(['photo:1A', 'photo:1B']);
+  });
+
+  it('keeps the photo file when only the quality changes', () => {
+    expect(filesForTopic(withPhotos, '480').filter((f) => f.kind === 'photo')).toEqual(
+      filesForTopic(withPhotos, '360').filter((f) => f.kind === 'photo'),
+    );
+  });
+
+  it('a topic with no photo list needs no photos (an old manifest)', () => {
+    expect(filesForTopic(MEDIA).some((f) => f.kind === 'photo')).toBe(false);
+  });
+});
+
+describe('photoFileKey', () => {
+  it('names the photo of a part', () => {
+    expect(photoFileKey('1A')).toBe('photo:1A');
   });
 });

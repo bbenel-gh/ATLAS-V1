@@ -5,7 +5,7 @@ import { Inter_400Regular, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import * as Sentry from '@sentry/react-native';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, useNavigationContainerRef, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { Fragment, useEffect } from 'react';
 import { AppState, Platform, StyleSheet, View } from 'react-native';
@@ -15,13 +15,14 @@ import { PinLock } from '@/components/auth/PinLock';
 import { keyboardLibrary } from '@/components/common/keyboardMode';
 import { colors } from '@/components/common/theme';
 import { getEnv } from '@/data/env';
-import { startLessonSync } from '@/data/lessonQueue';
 import { useLockStore } from '@/data/lockStore';
-import { startOnboardingSync } from '@/data/onboarding';
-import { startCheckSync } from '@/data/checkQueue';
-import { startExamSync } from '@/data/examQueue';
-import { startOverviewSync } from '@/data/overviewQueue';
+import { sweepPhotoCache } from '@/data/handwriting';
+import { startOfflineQueues } from '@/data/offlineQueue';
+import { markSpeed } from '@/data/dataMeter';
 import { scrubEvent } from '@/data/scrub';
+
+// S38 (dev only): JS start, for the cold start number in docs/data-use.md.
+const JS_STARTED_AT = Date.now();
 
 SplashScreen.preventAutoHideAsync();
 
@@ -68,7 +69,10 @@ AppState.addEventListener('change', (state) => {
  * and are registered at startup, so the app also works in Expo Go.
  */
 function RootLayout() {
-  const locked = useLockStore((s) => s.locked);
+  const pathname = usePathname();
+  // S34 (D-72): the web dashboard is for staff, so the pupil PIN lock never covers it.
+  const onDashboard = Platform.OS === 'web' && pathname.startsWith('/admin');
+  const locked = useLockStore((s) => s.locked) && !onDashboard;
   const [loaded, error] = useFonts({
     Inter_400Regular,
     Inter_600SemiBold,
@@ -80,18 +84,28 @@ function RootLayout() {
   useEffect(() => {
     if (loaded || error) {
       SplashScreen.hideAsync();
+      if (__DEV__) requestAnimationFrame(() => markSpeed('coldStart', Date.now() - JS_STARTED_AT));
     }
   }, [loaded, error]);
+
+  // S38 (dev only): from a navigation change to two frames later (the new screen painted).
+  const navRef = useNavigationContainerRef();
+  useEffect(() => {
+    if (!__DEV__) return undefined;
+    return navRef.addListener('state', () => {
+      const from = Date.now();
+      requestAnimationFrame(() => requestAnimationFrame(() => markSpeed('screenChange', Date.now() - from)));
+    });
+  }, [navRef]);
 
   // S14: onboarding answers saved offline are sent when the network returns.
   // S17: overview answers saved offline are sent the same way.
   // S20: segment attempts, round starts and flags too.
   useEffect(() => {
-    startOnboardingSync();
-    startOverviewSync();
-    startCheckSync();
-    startExamSync();
-    startLessonSync();
+    // S39: one scheduler for all five queues (src/data/offlineQueue.ts).
+    startOfflineQueues();
+    // S40 (D-78): any handwriting photo left by an app killed mid-photo is deleted.
+    sweepPhotoCache();
   }, []);
 
   // Hold the splash screen while the fonts load. If they fail, carry on with
@@ -133,5 +147,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.paper },
 });
+
+// S39: any screen that throws while drawing shows a calm message and "Try again" (runbook S39 item 2).
+export { ScreenError as ErrorBoundary } from '@/components/common/ScreenError';
 
 export default Sentry.wrap(RootLayout);

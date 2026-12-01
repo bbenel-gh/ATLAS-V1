@@ -2,7 +2,17 @@
  * Exam answers and the hand-in, on the phone first, then sent in order
  * (runbook S29 items 6 and 10; D-67). Written before src/domain/examSync.ts.
  */
-import { afterExamSend, enqueueExamAnswer, enqueueExamSubmit, interpretExamReply, type ExamAnswerJob, type ExamJob } from './examSync';
+import {
+  afterExamSend,
+  droppedWithStart,
+  enqueueExamAnswer,
+  enqueueExamStart,
+  enqueueExamSubmit,
+  interpretExamReply,
+  type ExamAnswerJob,
+  type ExamJob,
+  type ExamStartJob,
+} from './examSync';
 
 const ans = (itemId: string, option: number | null, text: string | null = null, attemptId = 'A1'): ExamAnswerJob => ({
   kind: 'answer', attemptId, itemId, option, text,
@@ -67,5 +77,52 @@ describe('interpretExamReply', () => {
     expect(interpretExamReply({ kind: 'reply', status: 500 })).toBe('server');
     expect(interpretExamReply({ kind: 'reply', status: 429 })).toBe('server');
     expect(interpretExamReply({ kind: 'offline' })).toBe('offline');
+  });
+});
+
+// S38 (D-76): a paper started with no network. The server first hears of it
+// through the start job, which goes before every answer of that paper.
+describe('enqueueExamStart', () => {
+  const start = (attemptId = 'A1'): ExamStartJob => ({
+    kind: 'start',
+    attemptId,
+    reservationId: 'R1',
+    startedAt: '2026-12-01T09:00:00.000Z',
+  });
+
+  it('goes before every job of its paper', () => {
+    const q = enqueueExamStart([ans('o1', 2, null, 'A0'), ans('o1', 2)], start());
+    expect(q).toEqual([ans('o1', 2, null, 'A0'), start(), ans('o1', 2)]);
+  });
+
+  it('is added once', () => {
+    const q = enqueueExamStart([], start());
+    expect(enqueueExamStart(q, start())).toEqual(q);
+  });
+
+  it('answers and the hand-in queued after it stay after it', () => {
+    let q = enqueueExamStart([], start());
+    q = enqueueExamAnswer(q, ans('o1', 1));
+    q = enqueueExamSubmit(q, 'A1', false);
+    expect(q.map((j) => j.kind)).toEqual(['start', 'answer', 'submit']);
+  });
+
+  it('a hand-in carries the phone time it was handed in', () => {
+    const q = enqueueExamSubmit([], 'A1', true, '2026-12-01T09:30:00.000Z');
+    expect(q).toEqual([{ kind: 'submit', attemptId: 'A1', auto: true, handedInAt: '2026-12-01T09:30:00.000Z' }]);
+  });
+});
+
+describe('afterExamSend for a start job', () => {
+  const start: ExamStartJob = { kind: 'start', attemptId: 'A1', reservationId: 'R1', startedAt: '2026-12-01T09:00:00.000Z' };
+
+  it('a start the server refused takes the rest of its paper with it, and is reported', () => {
+    const q = [start, ans('o1', 1), { kind: 'submit', attemptId: 'A1', auto: false } as ExamJob, ans('x', 1, null, 'A2')];
+    expect(afterExamSend(q, start, 'rejected')).toEqual([ans('x', 1, null, 'A2')]);
+    expect(droppedWithStart(q, start)).toEqual([ans('o1', 1), { kind: 'submit', attemptId: 'A1', auto: false }]);
+  });
+
+  it('a start that went leaves the answers to go next', () => {
+    expect(afterExamSend([start, ans('o1', 1)], start, 'ok')).toEqual([ans('o1', 1)]);
   });
 });

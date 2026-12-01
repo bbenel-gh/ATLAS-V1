@@ -46,6 +46,8 @@ export type WhyEvent =
   | { type: 'reasonTyped'; text: string }
   | { type: 'reasonTapped'; option: string }
   | { type: 'reasonMode'; mode: PhoneMode }
+  /** S40: the reason confirmed from a photo of the pupil's writing. */
+  | { type: 'reasonPhoto'; text: string }
   | { type: 'submit' }
   | { type: 'checked'; result: CheckResult }
   | { type: 'fallback'; attemptId: string; capped?: boolean }
@@ -76,7 +78,7 @@ export function initialWhy(attemptId: string, answerMode: PhoneMode, options: { 
 
 /** The reason as it will be sent, or null when there is none yet. */
 export function reasonOf(s: WhyState): { text: string; mode: PhoneMode } | null {
-  const text = s.reason.mode === 'typing' ? s.reason.text.trim() : (s.reason.tap ?? '');
+  const text = s.reason.mode === 'tap' ? (s.reason.tap ?? '') : s.reason.text.trim();
   return text === '' ? null : { text, mode: s.reason.mode };
 }
 
@@ -106,6 +108,8 @@ export function reduceWhy(s: WhyState, e: WhyEvent): WhyState {
       return editing(s) ? { ...s, reason: { ...s.reason, tap: e.option } } : s;
     case 'reasonMode':
       return editing(s) ? { ...s, reason: { ...s.reason, mode: e.mode } } : s;
+    case 'reasonPhoto':
+      return editing(s) ? { ...s, reason: { ...s.reason, mode: 'photo', text: e.text.slice(0, CHECK_TEXT_MAX) } } : s;
     case 'submit':
       return canSubmit(s) ? { ...s, step: 'checking' } : s;
     case 'checked': {

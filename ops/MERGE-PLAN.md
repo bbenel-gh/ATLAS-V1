@@ -1,27 +1,27 @@
 # Merge plan for `main` (for Bright)
 
-Updated 28 November 2026 by Team (Bright, owner). Only Bright merges into `main` (CLAUDE.md).
+Updated 1 December 2026 by Team (Bright, owner). Only Bright merges into `main` (CLAUDE.md).
 
 ## Where things stand
 
-- Every session branch now joins one line. `feat/S16b-board-seek` (D-53) was merged into `feat/S19-ai-check` on 28 Nov, so `feat/S19-ai-check` contains S00 to S19, S16b and `chore/decision-rights`.
-- `main` exists only on the build computer and holds just `S00: init`. It is an ancestor of `feat/S19-ai-check`, so the merge is a fast-forward with no conflicts.
-- GitHub has no `main` yet: its default branch is `feat/S00-repo-files`.
-- Do not merge `feat/S14-tooling`: it was shelved by D-40.
+- `main` (on GitHub and on the build computer, `d1901ec`) holds S00 to S33, merged through pull requests #4 to #6, plus two direct commits (`7258e04` keyboard-controller dependency, `d1901ec` WebMCP skill files).
+- S34 to S40 and the S41 prep are one straight line: `feat/S34-admin-shell` → … → `feat/S40-handwriting` → `chore/S41-release-prep` (34 commits ahead of `main`). The S41 head holds them all.
+- Because `main` has merge commits, this is a merge, not a fast-forward. A dry-run merge (`git merge-tree`) on 1 Dec gave **no conflicts**.
+- Checked on the S41 head on 1 Dec: typecheck, lint, test (2233 of 2233) all pass.
+- Do not merge `feat/S14-tooling` (shelved, D-40).
 
 ## Steps
 
-1. In the main ATLAS-V1 folder, with no uncommitted changes:
+1. On GitHub, open one pull request: base `main`, compare `chore/S41-release-prep`. Title "S34 to S41 prep: dashboard, low data, handwriting, release prep". Merge it.
+2. In the main ATLAS-V1 folder, with no uncommitted changes:
    ```
    git checkout main
-   git merge --ff-only feat/S19-ai-check
+   git pull
+   npm ci
    npm run typecheck
    npm run lint
    npm test
-   git push -u origin main
    ```
-2. On GitHub, go to Settings, then Branches, and make `main` the default branch.
-3. If a later session (S20 onward) is cut from S19, fast-forward `main` to the newest branch the same way.
-4. Delete this file once `main` is pushed.
-
-Note on D-19: it advised squash merges on GitHub per branch. A fast-forward keeps the full history instead. Both work.
+3. Then merge `fix/BL-17-open-exam-sweep` (BL-17, D-80) as its own pull request. It holds the S41 prep, so merging it alone also brings everything in.
+4. Cut `release/0.9` from `main` (runbook S41).
+5. After the merge, the worktrees `../ATLAS-V1-S22` to `../ATLAS-V1-S40` can be removed with `git worktree remove <folder>` to free disk. The branches stay.
