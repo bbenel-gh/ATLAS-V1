@@ -195,3 +195,38 @@ describe('disagreementCount', () => {
     ).toBe(2);
   });
 });
+
+// S39 (D-77): an offline exam paper the server refused. Its answers are kept
+// for the admin, who marks the flag handled with a note.
+describe('exam_unsaved flags (S39)', () => {
+  const unsaved = flag({ kind: 'exam_unsaved', segment_code: null });
+
+  it('has its own section, after safeguarding', () => {
+    expect(sectionOf(unsaved)).toBe('examUnsaved');
+    const a = arrangeFlags([unsaved, flag({ id: 'st' })], { kind: 'all', classId: null, segmentCode: null, state: 'all' });
+    expect(a.examUnsaved.map((f) => f.id)).toEqual(['f']);
+    expect(a.stalled.map((f) => f.id)).toEqual(['st']);
+  });
+
+  it('the kind filter can show only these, or hide them', () => {
+    expect(arrangeFlags([unsaved], { kind: 'examUnsaved', classId: null, segmentCode: null, state: 'all' }).examUnsaved).toHaveLength(1);
+    expect(arrangeFlags([unsaved], { kind: 'stalled', classId: null, segmentCode: null, state: 'all' }).examUnsaved).toHaveLength(0);
+  });
+
+  it('waits for a decision until handled', () => {
+    expect(flagStatus(unsaved)).toEqual({ done: false, label: 'Waiting for a decision' });
+    expect(flagStatus({ ...unsaved, admin_action: 'handled', decided_at: '2026-12-03T10:00:00Z' })).toEqual({ done: true, label: 'Handled 2026-12-03' });
+  });
+
+  it('the only decision is "Mark as handled", with a note', () => {
+    expect(decisionsFor('examUnsaved')).toEqual([{ action: 'handled', label: 'Mark as handled' }]);
+    expect(validateDecision('examUnsaved', 'handled', ' Typed into the paper by hand. ')).toEqual({ ok: true, note: 'Typed into the paper by hand.' });
+    expect(validateDecision('examUnsaved', 'agree', 'x').ok).toBe(false);
+  });
+});
+
+describe('exam_unsaved flag handled with no date (S39)', () => {
+  it('still reads as handled', () => {
+    expect(flagStatus(flag({ kind: 'exam_unsaved', admin_action: 'handled', decided_at: null }))).toEqual({ done: true, label: 'Handled ' });
+  });
+});

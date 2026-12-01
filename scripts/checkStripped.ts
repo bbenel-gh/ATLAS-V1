@@ -16,8 +16,8 @@ import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
 // S33 (D-71): atlas-dev-recheck-due is the dev "Make re-check due now" call.
-// S38: atlas-dev-data-meter is the data and speed meter.
-const MARKERS = ['atlas-dev-force-panel', 'atlas-dev-force-check', 'atlas-dev-keyboard-line', 'atlas-dev-recheck-due', 'atlas-dev-data-meter'];
+// S38: atlas-dev-data-meter is the data and speed meter. S39: atlas-dev-queue-view, the offline queue view.
+const MARKERS = ['atlas-dev-force-panel', 'atlas-dev-force-check', 'atlas-dev-keyboard-line', 'atlas-dev-recheck-due', 'atlas-dev-data-meter', 'atlas-dev-queue-view'];
 // S34 (D-72): the web dashboard. It must be in neither Android bundle, dev or release.
 const WEB_ONLY = ['atlas-admin-shell'];
 
@@ -55,8 +55,8 @@ try {
   const release = found(releaseDir);
   const web = found(webDir);
   check('The web export has the dashboard (the search for it works)', WEB_ONLY.every((m) => web[m]), JSON.stringify(web));
-  check('The dev bundle has the force panel, keyboard line, re-check trigger and data meter (the search works)', MARKERS.every((m) => dev[m]), JSON.stringify(dev));
-  check('The release bundle (preview, production) has no force panel, force code, keyboard line, re-check trigger or data meter', MARKERS.every((m) => !release[m]), JSON.stringify(release));
+  check('The dev bundle has the force panel, keyboard line, re-check trigger, data meter and queue view (the search works)', MARKERS.every((m) => dev[m]), JSON.stringify(dev));
+  check('The release bundle (preview, production) has no force panel, force code, keyboard line, re-check trigger, data meter or queue view', MARKERS.every((m) => !release[m]), JSON.stringify(release));
   check('Neither Android bundle has the web dashboard (/admin is not in the app)', WEB_ONLY.every((m) => !dev[m] && !release[m]), JSON.stringify({ dev, release }));
 } finally {
   rmSync(devDir, { recursive: true, force: true });

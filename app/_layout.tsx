@@ -15,13 +15,9 @@ import { PinLock } from '@/components/auth/PinLock';
 import { keyboardLibrary } from '@/components/common/keyboardMode';
 import { colors } from '@/components/common/theme';
 import { getEnv } from '@/data/env';
-import { startLessonSync } from '@/data/lessonQueue';
 import { useLockStore } from '@/data/lockStore';
-import { startOnboardingSync } from '@/data/onboarding';
-import { startCheckSync } from '@/data/checkQueue';
+import { startOfflineQueues } from '@/data/offlineQueue';
 import { markSpeed } from '@/data/dataMeter';
-import { startExamSync } from '@/data/examQueue';
-import { startOverviewSync } from '@/data/overviewQueue';
 import { scrubEvent } from '@/data/scrub';
 
 // S38 (dev only): JS start, for the cold start number in docs/data-use.md.
@@ -105,11 +101,8 @@ function RootLayout() {
   // S17: overview answers saved offline are sent the same way.
   // S20: segment attempts, round starts and flags too.
   useEffect(() => {
-    startOnboardingSync();
-    startOverviewSync();
-    startCheckSync();
-    startExamSync();
-    startLessonSync();
+    // S39: one scheduler for all five queues (src/data/offlineQueue.ts).
+    startOfflineQueues();
   }, []);
 
   // Hold the splash screen while the fonts load. If they fail, carry on with
@@ -151,5 +144,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.paper },
 });
+
+// S39: any screen that throws while drawing shows a calm message and "Try again" (runbook S39 item 2).
+export { ScreenError as ErrorBoundary } from '@/components/common/ScreenError';
 
 export default Sentry.wrap(RootLayout);

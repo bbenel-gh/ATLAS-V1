@@ -113,6 +113,8 @@ export const COPY = {
     tapToPause: 'Lesson video. Tap to pause.',
     tapForSound: 'Tap for sound',
     watchAgain: 'Watch again',
+    /** S39: a video on the phone that would not play. The question still shows, so the pupil is never stuck. */
+    videoFailed: 'This video did not play. Try again, or carry on with the question below.',
     /** P11 seek hints, shown for about a second in the board handwriting. */
     back10: 'back 10 s',
     forward10: 'forward 10 s',
@@ -178,4 +180,8 @@ export const COPY = {
     relearn: 'Relearn',
   },
   offline: 'No connection. Check the data and try again.',
+  /** S39: the screen error boundary (runbook S39 item 2, word for word) and an address with no page. */
+  screenError: 'Something went wrong on this screen. Try again.',
+  notFound: 'This page is not here.',
+  notFoundButton: 'Go to my lessons',
 } as const;

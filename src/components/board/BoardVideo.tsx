@@ -50,6 +50,8 @@ type Props = {
   visible: number;
   /** P8: the video reached its end. The last frame stays on the board. */
   onEnded?: () => void;
+  /** S39: the player could not play the file. */
+  onFailed?: () => void;
 };
 
 /** Width of each edge fade as a share of the board: 4% (P2), drawn as 4 bands of 1%. */
@@ -67,7 +69,7 @@ const HINT_FADE_MS = 400;
  * half to go forward, never past the furthest point already watched.
  */
 export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVideo(
-  { videoUri, posterUri, captionsUri, boardColour, visible, onEnded },
+  { videoUri, posterUri, captionsUri, boardColour, visible, onEnded, onFailed },
   ref,
 ) {
   const player = useVideoPlayer({ uri: videoUri }, (p) => {
@@ -78,6 +80,10 @@ export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVide
   });
 
   const { status } = useEvent(player, 'statusChange', { status: player.status });
+  // S39: never a raw player error; the board says so calmly (VersionBoard).
+  useEffect(() => {
+    if (status === 'error') onFailed?.();
+  }, [status, onFailed]);
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const [firstFrame, setFirstFrame] = useState(false);
   // S38 (dev only): board shown to first frame, for docs/data-use.md.

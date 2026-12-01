@@ -181,7 +181,7 @@ const ALL_TABLES = [
   'video_versions', 'check_items', 'worked_examples', 'exam_papers', 'exam_items', 'exam_item_keys',
   'recheck_items', 'overview_responses', 'attempts', 'segment_status', 'flags', 'exam_attempts',
   'exam_answers', 'mastery', 'ai_calls', 'signin_rate', 'class_topics', 'check_results', 'recheck_answers',
-  'admin_audit', 'exam_reservations',
+  'admin_audit', 'exam_reservations', 'exam_unsaved_papers',
 ] as const;
 
 /**
@@ -810,6 +810,8 @@ const TEACHER_WRITE_SCOPE: Record<string, { column: string; ids: (string | boole
   admin_audit: { column: 'staff_id', ids: Object.values(STAFF).map((s) => s.id), target: STAFF.admin.id },
   // S38 (D-76): only the exam functions write reservations.
   exam_reservations: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
+  // S39 (D-77): only report_unsaved_exam writes these.
+  exam_unsaved_papers: { column: 'pupil_id', ids: PUPIL_IDS, target: P1 },
   safeguarding_alerts: { column: 'flag_id', ids: [r1.flag, r2.flag, r4.flag], target: r1.flag },
 };
 
@@ -963,6 +965,23 @@ async function offlineExamChecks() {
   check('P1 cannot mark its reservation used', refused(upd.error) || (upd.data ?? []).length === 0, JSON.stringify(upd.data));
   const steal = await p2.rpc('claim_offline_exam', { p_attempt_id: crypto.randomUUID(), p_reservation_id: id, p_started_at: new Date().toISOString() });
   check("P2 cannot open P1's reservation", (steal.data as { outcome?: string } | null)?.outcome === 'stale' || refused(steal.error), JSON.stringify(steal.data ?? steal.error));
+
+  // S39 (D-77): unsaved papers. Nobody signed out reports one; a pupil reads none, not even their own.
+  const aReport = await anon.rpc('report_unsaved_exam', {
+    p_client_id: r1.examAttempt,
+    p_reservation_id: id,
+    p_started_at: new Date().toISOString(),
+    p_handed_in_at: null as unknown as string,
+    p_answers: [],
+  });
+  check('anon cannot call report_unsaved_exam', aReport.error !== null, JSON.stringify(aReport.data));
+  await seesNothing(p1, 'P1 reads no unsaved exam paper', 'exam_unsaved_papers', 'pupil_id', PUPIL_IDS);
+  await insertRefused(p1, 'P1 cannot write an unsaved exam paper directly', 'exam_unsaved_papers', {
+    id: r1.examAttempt,
+    pupil_id: P1,
+    started_at: new Date().toISOString(),
+    answers: [],
+  });
 }
 
 async function main() {

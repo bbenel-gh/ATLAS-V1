@@ -30,7 +30,7 @@ import { parseReservation } from '../src/domain/examOffline.ts';
 import { scoreObjective } from '../src/domain/scoring.ts';
 import { runCliSql } from './lib/cliSql.ts';
 import { assertAtlasDev, parseEnvFile } from './lib/devTarget.ts';
-import { PUPILS, type TestUser } from './lib/testFixtures.ts';
+import { PUPILS, USERS, type TestUser } from './lib/testFixtures.ts';
 
 const root = join(import.meta.dirname, '..');
 const env = parseEnvFile(readFileSync(join(root, '.env'), 'utf8'));
@@ -242,6 +242,48 @@ async function main() {
     const offFirst = ((offItems.data ?? []) as { id: string; kind: string }[]).find((i) => i.kind === 'objective');
     const offAns = await p2.db.rpc('save_exam_answer', { p_attempt_id: offId, p_item_id: offFirst?.id ?? '', p_answer: null as unknown as string, p_option: 0 });
     check('Answers made offline are saved after the claim', !offAns.error, JSON.stringify(offAns.error));
+
+    // S39 (D-77): a refused offline paper goes to the admin with every answer, once.
+    const unsavedId = crypto.randomUUID();
+    const unsavedArgs = {
+      p_client_id: unsavedId,
+      p_reservation_id: res1.reservationId,
+      p_started_at: phoneStart,
+      p_handed_in_at: new Date(Date.parse(phoneStart) + 10 * 60_000).toISOString(),
+      p_answers: [
+        { item_id: offFirst?.id ?? '', option: 1, text: null },
+        { item_id: offFirst?.id ?? '', option: null, text: 'TRYEXAM unsaved theory words' },
+      ],
+    };
+    const u1 = await p2.db.rpc('report_unsaved_exam', unsavedArgs);
+    const u2 = await p2.db.rpc('report_unsaved_exam', unsavedArgs);
+    const unsavedRows = read(`select u.pupil_id, jsonb_array_length(u.answers) as n, f.kind, f.note
+      from public.exam_unsaved_papers u join public.flags f on f.id = u.flag_id where u.id = '${unsavedId}';`);
+    check(
+      'A refused offline paper is kept once, with its answers and an exam_unsaved flag',
+      !u1.error && !u2.error && unsavedRows.length === 1 && unsavedRows[0]?.kind === 'exam_unsaved' && Number(unsavedRows[0]?.n) === 2,
+      JSON.stringify({ u1: u1.error ?? u1.data, u2: u2.error ?? u2.data, unsavedRows }),
+    );
+    const u3 = await p1.db.rpc('report_unsaved_exam', unsavedArgs);
+    check("P1 cannot report under P2's paper id (42501)", u3.error?.code === '42501', JSON.stringify(u3.error ?? u3.data));
+    const u4 = await p2.db.rpc('report_unsaved_exam', { ...unsavedArgs, p_client_id: crypto.randomUUID(), p_answers: [{ item_id: 'x', option: null, text: 'y' }] });
+    check('A paper of the wrong shape is refused (22023)', u4.error?.code === '22023', JSON.stringify(u4.error ?? u4.data));
+    const ownRead = await p2.db.from('exam_unsaved_papers').select('id').eq('id', unsavedId);
+    check('The pupil cannot read the kept paper (admin only)', (ownRead.data ?? []).length === 0, JSON.stringify(ownRead.data ?? ownRead.error));
+    const admin = await signIn(USERS.admin);
+    const list = await admin.db.rpc('admin_flag_list');
+    type ListRow = { id: string; kind: string; job: string; unsaved?: { answers: { answer: string | null }[] } | null };
+    const unsavedFlag = ((list.data ?? []) as ListRow[]).find((f) => f.kind === 'exam_unsaved' && f.unsaved?.answers.some((x) => x.answer === 'TRYEXAM unsaved theory words'));
+    check(
+      "The admin's flag list shows the unsaved paper with its answers, job 'offline exam'",
+      !list.error && !!unsavedFlag && unsavedFlag.job === 'offline exam' && unsavedFlag.unsaved?.answers.length === 2,
+      JSON.stringify(list.error ?? unsavedFlag ?? 'not found'),
+    );
+    if (unsavedFlag) {
+      const wrong = await admin.db.rpc('admin_decide_flag', { p_flag_id: unsavedFlag.id, p_action: 'agree', p_note: 'x' });
+      const done = await admin.db.rpc('admin_decide_flag', { p_flag_id: unsavedFlag.id, p_action: 'handled', p_note: 'Marked by hand (try:exam).' });
+      check('The admin marks it handled with a note; "agree" does not apply', wrong.error?.code === '22023' && !done.error, JSON.stringify({ wrong: wrong.error, done: done.error }));
+    }
     const phoneHandIn = new Date(Date.parse(phoneStart) + 5 * 60_000).toISOString();
     const h4 = await submit(p2.token, P2, offId, false, phoneHandIn);
     const offDone = read(`select submitted_at from public.exam_attempts where id = '${offId}';`)[0];
@@ -271,6 +313,8 @@ async function main() {
     write(`delete from public.safeguarding_alerts where flag_id in (select id from public.flags where pupil_id = '${P2}' and created_at >= '${startedAt}');
       delete from public.flags where pupil_id = '${P2}' and kind in ('stalled', 'borderline', 'safeguarding') and created_at >= '${startedAt}';
       delete from public.exam_attempts where pupil_id = '${P2}';
+      delete from public.exam_unsaved_papers where pupil_id = '${P2}';
+      delete from public.flags where pupil_id = '${P2}' and kind = 'exam_unsaved';
       delete from public.exam_reservations where pupil_id = '${P2}';
       delete from public.segment_status where pupil_id = '${P2}' and segment_id in (${LESSONS});
       ${before.map((r) => `insert into public.segment_status (pupil_id, segment_id, status) values ('${P2}', '${String(r.segment_id)}', '${String(r.status)}');`).join('\n')}`);

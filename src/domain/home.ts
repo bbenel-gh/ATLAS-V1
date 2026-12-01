@@ -30,6 +30,8 @@ export type HomeMastery = {
   status: MasteryState;
   recheckResult: 'pass' | 'miss' | null;
   missedSegmentIds: string[];
+  /** S39: the re-check date the server keeps (mastery.recheck_due_at), for a re-check due offline. */
+  recheckDueAt?: string | null;
 };
 
 /** A re-check that is due now (S33, recheck_due by the server's clock). dueAt names the sitting. */

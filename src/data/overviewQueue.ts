@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
-import { AppState } from 'react-native';
 
+import { ownerMatches, type RunOutcome } from '@/domain/queueRules';
 import { interpretOverviewReply, OVERVIEW_TEXT_MAX, queueNext, type SendOutcome } from '@/domain/overview';
 
 import { postAiFunction } from './aiClient';
@@ -29,7 +29,6 @@ export type QueuedOverview = {
   attempts: number;
 };
 
-const RETRY_MS = 15_000;
 
 const key = (userId: string) => `atlas.overviewQueue.${userId}`;
 
@@ -91,20 +90,23 @@ async function sendOne(item: QueuedOverview): Promise<SendOutcome> {
   }
 }
 
-let inFlight: Promise<void> | null = null;
+let inFlight: Promise<RunOutcome> | null = null;
 
-/** Sends what is waiting, oldest first. Stops at the first offline answer. */
-export function syncOverview(): Promise<void> {
+/** Sends what is waiting, oldest first. Stops at the first offline answer. Timing: src/data/offlineQueue.ts (S39). */
+export function syncOverview(): Promise<RunOutcome> {
   inFlight ??= sendPending().finally(() => {
     inFlight = null;
   });
   return inFlight;
 }
 
-async function sendPending(): Promise<void> {
+async function sendPending(): Promise<RunOutcome> {
   const userId = await signedInUserId();
-  if (!userId) return;
-  for (const item of await readQueue(userId)) {
+  if (!userId) return { outcome: 'empty' };
+  const items = await readQueue(userId);
+  if (items.length === 0) return { outcome: 'empty' };
+  for (const item of items) {
+    if (!ownerMatches(userId, await signedInUserId())) return { outcome: 'blocked', error: 'session changed' };
     const outcome = await sendOne(item);
     const step = queueNext(item, outcome);
     // Read again: a new answer may have been queued while this one was on its way.
@@ -115,19 +117,7 @@ async function sendPending(): Promise<void> {
         ? now.filter((i) => i.responseId !== item.responseId)
         : now.map((i) => (i.responseId === item.responseId ? { ...i, attempts: step.attempts } : i)),
     );
-    if (outcome === 'offline' || outcome === 'server') return;
+    if (outcome === 'offline' || outcome === 'server') return { outcome: 'blocked', error: outcome };
   }
-}
-
-let started = false;
-
-/** Once per app run: retry every 15 seconds and whenever the app comes back. */
-export function startOverviewSync(): void {
-  if (started) return;
-  started = true;
-  setInterval(() => void syncOverview(), RETRY_MS);
-  AppState.addEventListener('change', (state) => {
-    if (state === 'active') void syncOverview();
-  });
-  void syncOverview();
+  return { outcome: 'sent' };
 }
