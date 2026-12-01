@@ -15,6 +15,7 @@ import type { CheckResult } from './aiSchemas.ts';
 import { resolveAttempt } from './attempt.ts';
 import {
   combineCheck,
+  isTypedMode,
   judgeTapAnswer,
   judgeTapReason,
   tapReadBack,
@@ -49,13 +50,13 @@ const none: Ask = { answer: false, reason: false, why: null };
 /** Which tap options to show after the check. check null: the AI gave no result (fallback). */
 export function sidesToAsk(check: CheckResult | null, answerMode: PhoneMode, reasonMode: PhoneMode): Ask {
   if (check === null) {
-    const answer = answerMode === 'typing';
-    const reason = reasonMode === 'typing';
+    const answer = isTypedMode(answerMode);
+    const reason = isTypedMode(reasonMode);
     return answer || reason ? { answer, reason, why: 'fallback' } : none;
   }
   if (check.safeguarding) return none;
-  const answer = answerMode === 'typing' && check.answerCorrect === 'unsure';
-  const reason = reasonMode === 'typing' && check.reasoningSound === 'unsure';
+  const answer = isTypedMode(answerMode) && check.answerCorrect === 'unsure';
+  const reason = isTypedMode(reasonMode) && check.reasoningSound === 'unsure';
   return answer || reason ? { answer, reason, why: 'unsure' } : none;
 }
 

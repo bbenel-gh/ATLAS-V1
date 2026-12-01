@@ -74,7 +74,9 @@ export type DraftEvent =
   | { type: 'blurred' }
   | { type: 'showTaps' }
   | { type: 'showTyping' }
-  | { type: 'tapped'; option: string };
+  | { type: 'tapped'; option: string }
+  /** S40: text the pupil confirmed from a photo of their writing. */
+  | { type: 'photoText'; text: string };
 
 export const emptyDraft: AnswerDraft = { mode: 'typing', text: '', tap: null, shownAt: null, settled: null, changed: false };
 
@@ -92,7 +94,7 @@ function settle(d: AnswerDraft, value: string): AnswerDraft {
 }
 
 function current(d: AnswerDraft): string {
-  return d.mode === 'typing' ? norm(d.text) : d.tap === null ? '' : norm(d.tap);
+  return d.mode === 'tap' ? (d.tap === null ? '' : norm(d.tap)) : norm(d.text);
 }
 
 export function draftReducer(d: AnswerDraft, e: DraftEvent): AnswerDraft {
@@ -102,13 +104,17 @@ export function draftReducer(d: AnswerDraft, e: DraftEvent): AnswerDraft {
     case 'typed':
       return { ...d, text: e.text.slice(0, CHECK_TEXT_MAX) };
     case 'blurred':
-      return d.mode === 'typing' ? settle(d, current(d)) : d;
+      return d.mode === 'tap' ? d : settle(d, current(d));
     case 'tapped':
       return { ...settle(d, norm(e.option)), tap: e.option };
     case 'showTaps':
       return d.mode === 'tap' ? d : { ...settle(d, current(d)), mode: 'tap' };
     case 'showTyping':
       return d.mode === 'typing' ? d : { ...settle(d, current(d)), mode: 'typing' };
+    case 'photoText': {
+      const text = e.text.slice(0, CHECK_TEXT_MAX);
+      return { ...settle(d, norm(text)), mode: 'photo', text };
+    }
   }
 }
 
@@ -127,7 +133,7 @@ export type AnswerRecord = {
 export function toAnswerRecord(d: AnswerDraft, now: number): AnswerRecord | null {
   if (!canGoNext(d)) return null;
   const final = settle(d, current(d));
-  const answer = d.mode === 'typing' ? d.text.trim() : (d.tap as string);
+  const answer = d.mode === 'tap' ? (d.tap as string) : d.text.trim();
   const elapsed = d.shownAt === null ? 0 : now - d.shownAt;
   return {
     answer_text: answer,

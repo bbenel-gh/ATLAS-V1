@@ -14,7 +14,7 @@
 import { z } from 'zod';
 
 import type { CheckResult, Verdict } from './aiSchemas.ts';
-import { judgeTapAnswer, judgeTapReason, mode, pupilText, type CheckItem, type PhoneMode } from './check.ts';
+import { isTypedMode, judgeTapAnswer, judgeTapReason, mode, pupilText, type CheckItem, type PhoneMode } from './check.ts';
 
 /** One day. Anything longer is a clock fault, not a pupil thinking. */
 export const ATTEMPT_TIME_MAX_MS = 86_400_000;
@@ -45,9 +45,9 @@ export const saveAttemptInputSchema = z.strictObject({
 });
 export type SaveAttemptInput = z.infer<typeof saveAttemptInputSchema>;
 
-/** The phone says "typing"; the database input_mode says "typed" (D-52). */
-export function toInputMode(m: PhoneMode): 'typed' | 'tap' {
-  return m === 'typing' ? 'typed' : 'tap';
+/** The phone says "typing"; the database input_mode says "typed" (D-52). S40: "photo" is "handwriting". */
+export function toInputMode(m: PhoneMode): 'typed' | 'tap' | 'handwriting' {
+  return m === 'typing' ? 'typed' : m === 'photo' ? 'handwriting' : 'tap';
 }
 
 export type CheckedTexts = { answerText: string; answerMode: PhoneMode; reasonText: string; reasonMode: PhoneMode };
@@ -139,11 +139,11 @@ export function resolveAttempt(input: ResolveInput): Resolved {
     }
   }
 
-  const typedSide = input.answerMode === 'typing' || input.reasonMode === 'typing';
+  const typedSide = isTypedMode(input.answerMode) || isTypedMode(input.reasonMode);
   const borderline =
     check !== null &&
-    ((input.answerMode === 'typing' && check.answerCorrect === 'unsure') ||
-      (input.reasonMode === 'typing' && check.reasoningSound === 'unsure'));
+    ((isTypedMode(input.answerMode) && check.answerCorrect === 'unsure') ||
+      (isTypedMode(input.reasonMode) && check.reasoningSound === 'unsure'));
 
   return {
     ok: true,

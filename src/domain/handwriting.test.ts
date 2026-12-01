@@ -90,18 +90,18 @@ describe('parseHandwritingOutput', () => {
     expect(parseHandwritingOutput(JSON.stringify({ ...ok, text: '  Metal conducts heat \n' }))).toEqual(ok);
   });
 
-  it('refuses a wrong shape (rule 3: the caller retries once, then falls back)', () => {
-    expect(() => parseHandwritingOutput('{"text":"x"}')).toThrow();
-    expect(() => parseHandwritingOutput(JSON.stringify({ ...ok, confidence: 'medium' }))).toThrow();
-    expect(() => parseHandwritingOutput('not json')).toThrow();
+  it('refuses a wrong shape with null (rule 3: runAiJob retries once, then falls back)', () => {
+    expect(parseHandwritingOutput('{"text":"x"}')).toBeNull();
+    expect(parseHandwritingOutput(JSON.stringify({ ...ok, confidence: 'medium' }))).toBeNull();
+    expect(parseHandwritingOutput('not json')).toBeNull();
   });
 
   it('cuts very long text to 600 characters, the check limit', () => {
-    expect(parseHandwritingOutput(JSON.stringify({ ...ok, text: 'a'.repeat(900) })).text).toHaveLength(600);
+    expect(parseHandwritingOutput(JSON.stringify({ ...ok, text: 'a'.repeat(900) }))?.text).toHaveLength(600);
   });
 
   it('a readable output with no words counts as unreadable', () => {
-    expect(parseHandwritingOutput(JSON.stringify({ ...ok, text: '   ' })).readable).toBe(false);
+    expect(parseHandwritingOutput(JSON.stringify({ ...ok, text: '   ' }))?.readable).toBe(false);
   });
 });
 
