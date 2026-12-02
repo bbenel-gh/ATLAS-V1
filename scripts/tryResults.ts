@@ -103,7 +103,8 @@ async function main() {
     console.log('\nBeing checked by a teacher, and safeguarding (rule 14)');
     const th = read(`select x.id from public.exam_answers x join public.exam_items i on i.id = x.item_id where x.attempt_id = '${a.attempt_id}' and i.kind = 'theory' limit 1;`)[0];
     const thId = String(th?.id);
-    write(`update public.exam_answers set borderline = true, approved_at = null, ai_notes = jsonb_set(coalesce(ai_notes, '{}'), '{credited}', '["x"]') where id = '${thId}';`);
+    write(`update public.exam_answers set borderline = true, approved_at = null, ai_notes = jsonb_set(coalesce(ai_notes, '{}'), '{credited}', '["x"]') where id = '${thId}';
+      select public.recompute_exam_total('${a.attempt_id}');`); // BUG-2: work the paper status out again, as the server does after any mark change
     const rc = await results(p2, a.attempt_id);
     const checkingItem = rc?.items.find((i) => i.status === 'checking');
     check('A borderline answer: status checking, no mark, no notes, the answer kept', !!checkingItem && checkingItem.awarded === null && checkingItem.credited.length === 0 && !!checkingItem.answer, JSON.stringify(checkingItem));

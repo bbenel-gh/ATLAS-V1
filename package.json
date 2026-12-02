@@ -48,7 +48,8 @@
     "try:mastery": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryMastery.ts",
     "mastery:dev": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/masteryDev.ts",
     "try:recheck": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryRecheck.ts",
-    "try:progress": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryProgress.ts"
+    "try:progress": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tryProgress.ts",
+    "icon:make": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/makeIcon.ts"
   },
   "dependencies": {
     "@expo-google-fonts/caveat": "^0.4.2",
