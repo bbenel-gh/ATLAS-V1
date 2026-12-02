@@ -1,8 +1,12 @@
 # ATLAS V1 status
 
-Last updated: 1 December 2026, team with Bright (S41 prep). Sprint mode is on (D-30).
+Last updated: 2 December 2026, team with Bright (release 0.9 prep). Sprint mode is on (D-30).
 
 ## Current session
+
+Release 0.9 prep, 2 Dec, on `release/0.9`. D-81: the free OpenRouter chain is the AI for pilot and release (BL-19 closed, BL-21 raised for the data protection consultant). Temporary icon and splash. BUG-2 fixed (`try:results` 3 of 3). EAS preview environment holds the three public atlas-dev values. **First APK built**: https://expo.dev/accounts/lumielbright/projects/atlas/builds/24877a1c-0e72-40f4-a553-380b92e04b50 . Admin dashboard redeployed: https://lumielbright-atlas--d86nvvhphv.expo.app/admin . typecheck, lint, test (2246) pass. Next: install the APK on Phone A and B, QA test script B2 to B12 and BUG-1, buy 10 OpenRouter credits, content freeze 5 Dec.
+
+## Merged, 1 Dec
 
 Merged, 1 Dec: `main` holds S00 to S41 prep and BL-17 (pull request #8, `2b52f0d`); typecheck, lint, test (2246) pass on it. `release/0.9` cut from `main`. Worktrees removed, one folder `ATLAS-V1`, 4.1 GB free. Next: the Claude key on atlas-dev (BL-19), the first EAS preview build onto Phone A and B, the test script B2 to B12 and BUG-1, the app icon (BL-4), freeze 5 Dec, gate 7 Dec, release runbook 8 Dec.
 

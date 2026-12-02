@@ -7,7 +7,7 @@ Rewritten at the end of every shift. The next person reads this first, then
 
 ## Date and shift
 
-Tuesday 1 December 2026, sprint mode (D-30). Cross-check of runbook S00 to S41.
+Wednesday 2 December 2026, sprint mode (D-30). Release 0.9 prep.
 
 ## Who
 
@@ -15,35 +15,29 @@ Team (Bright, owner).
 
 ## Finished
 
-- **All code for S00 to S41 is built and committed.** `main` holds S00 to S33; S34 to S40 and the S41 prep sit on one straight line ending at `chore/S41-release-prep`.
-- On the S41 head, 1 Dec: typecheck, lint, test (2233 of 2233) pass. A dry-run merge into `main` has no conflicts. `ops/MERGE-PLAN.md` rewritten for that merge.
-- Blockers BL-6, BL-11, BL-13 closed as settled in practice; BL-5 noted (no APK build recorded yet).
-
-## Not proven (honest list)
-
-- Almost every phone and laptop step in `docs/test-script.md` from B2 to B12 (S21 segment screen and the S11, S12 device checks are the exceptions).
-- BUG-1 keyboard: third fix (D-62) waits for an iPhone and an Android check.
-- No APK has been built from EAS yet. S40 added native camera modules, so a new build is needed anyway.
-- All AI results so far come from the free stand-in (BL-19, no Claude key).
+- D-81: the free OpenRouter chain (Nemotron 3 Ultra first) is the AI for the pilot and release. CLAUDE.md, release runbook and release sheet updated. BL-19 closed.
+- First APK built from EAS (preview, atlas-dev): https://expo.dev/accounts/lumielbright/projects/atlas/builds/24877a1c-0e72-40f4-a553-380b92e04b50
+- Temporary icon and splash (gold A on ink); final icon from Bright later (BL-4).
+- Admin dashboard redeployed: https://lumielbright-atlas--d86nvvhphv.expo.app/admin
+- BUG-2 fixed (`try:results` 3 of 3). typecheck, lint, test (2246) pass.
 
 ## In progress
 
-- `fix/BL-17-open-exam-sweep` (cut from the S41 head): hand in on the server any exam paper whose phone never came back, so the pupil can sit again.
+- `release/0.9`: nothing half done. Next exact step: install the APK on Phone A and B.
 
 ## Blockers
 
-- **BL-19** Claude key on atlas-dev (Bright). Blocks the 7 Dec gate, real marking and handwriting.
-- **BL-4** no app icon or splash for the release build (Bright).
+- **BL-21** data protection consultant confirms consent covers free OpenRouter models (before 9 Dec).
 - **BL-8** phones for the test script (QA tester).
-- **BL-18** exam packs need part codes and good answers before the 5 Dec freeze (content reviewer).
-- **BL-20** Part B on atlas-prod is Bright's to run (`docs/release-runbook.md`).
-- Disk: 1.8 GB free on C. Remove the S22 to S40 worktrees once Bright has merged.
+- **BL-18** exam packs before the 5 Dec freeze (content reviewer).
+- **BL-20** Part B on atlas-prod is Bright's (`docs/release-runbook.md`, now with `OPENROUTER_API_KEY`).
+- Buy 10 OpenRouter credits (1,000 calls a day instead of 50) and set the admin global daily cap to 1,000 or less.
 
 ## Do first next shift
 
-1. Bright: merge `chore/S41-release-prep` into `main` (`ops/MERGE-PLAN.md`), then the BL-17 fix branch.
-2. Bright: set `ANTHROPIC_API_KEY` on atlas-dev, then `eas build --platform android --profile preview` and install on Phone A and B.
-3. QA tester: run `docs/test-script.md` B2 to B12 and the BUG-1 check on that APK; log in `ops/BUGS.md`.
+1. Open the build link on Phone A and B, download the APK, allow "install unknown apps", open ATLAS.
+2. QA tester: `docs/test-script.md` B2 to B12 and the BUG-1 keyboard check on that APK; log in `ops/BUGS.md`.
+3. Bright: buy OpenRouter credits; data protection consultant: BL-21.
 
 ---
 

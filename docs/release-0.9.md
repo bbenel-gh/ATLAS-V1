@@ -9,7 +9,7 @@ For: Bright and the pilot team. Fill in every "to fill" line on the day of the b
 | Branch and commit | `release/0.9` at to fill |
 | Content version | to fill (from `npm run content:import -- --prod`) |
 | Supabase project | atlas-prod (ref in the dashboard; not written here) |
-| Install link | to fill (from `eas build`) |
+| Install link | to fill from the atlas-prod build. 2 Dec dev preview build (atlas-dev, not for pupils): https://expo.dev/accounts/lumielbright/projects/atlas/builds/24877a1c-0e72-40f4-a553-380b92e04b50 |
 | Built by | to fill |
 
 ## Migrations on atlas-prod
@@ -32,11 +32,11 @@ to fill
 
 | Setting | Value |
 | --- | --- |
-| Global daily AI cap | to fill (default 2000) |
+| Global daily AI cap | 1,000 or less (OpenRouter free limit with 10 credits, D-81) |
 | Photo of handwriting | Off, unless the B12 check has passed |
 | Public self sign-up | Off (D-24: on only after the data protection consultant confirms) |
-| Secrets set (names only) | ANTHROPIC_API_KEY, SIGNIN_PEPPER, RESEND_API_KEY, SAFEGUARDING_EMAIL, ALERT_FROM |
-| Secrets absent | ATLAS_DEV_FORCE, OPENROUTER_API_KEY, OPENROUTER_MODELS, OPENROUTER_VISION_MODELS |
+| Secrets set (names only) | OPENROUTER_API_KEY, SIGNIN_PEPPER, RESEND_API_KEY, SAFEGUARDING_EMAIL, ALERT_FROM |
+| Secrets absent | ATLAS_DEV_FORCE, ANTHROPIC_API_KEY (D-81) |
 
 ## Checks before the build
 

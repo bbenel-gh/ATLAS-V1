@@ -75,7 +75,7 @@ Ignore anything from earlier ATLAS documents about: KG to SHS or nursing scope, 
 - Tests: Jest for everything in `src/domain`
 - Errors: Sentry
 - Builds: EAS Build, internal distribution (APK), profile `preview`
-- AI: Claude API, called only from Supabase Edge Functions. Models: `claude-sonnet-5-5` for answer checks, theory marking and handwriting; `claude-haiku-5-5` for the overview listening job
+- AI: the free OpenRouter model chain (Nemotron 3 Ultra first, `src/domain/aiProvider.ts`), called only from Supabase Edge Functions (D-81, 2 Dec 2026, replaces the Claude API here). If `ANTHROPIC_API_KEY` is ever set, Claude (`claude-sonnet-5-5`, `claude-haiku-5-5`) is used instead
 
 ## Folder layout
 
@@ -98,7 +98,7 @@ Video and audio files never go in the repo. They live in `C:\ATLAS\media` and on
 
 ## Rules that never bend
 
-1. The Claude API key lives only in Supabase secrets. The app never calls Anthropic directly.
+1. The AI key (OpenRouter, or Claude if set) lives only in Supabase secrets. The app never calls the AI provider directly.
 2. Never send a pupil's name to the AI. Send `pupil_id`, the question and the pupil's words only.
 3. Parse every AI output with zod. Invalid output: retry once, then return `{ fallback: true }` and the app offers tap options.
 4. Choosing the next video is the rule in `src/domain/routing.ts`. It is never an AI call.

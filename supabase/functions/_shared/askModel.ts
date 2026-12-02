@@ -8,8 +8,8 @@
  * official SDK, maxRetries 0 (runAiJob retries once itself, rule 3), the time
  * left of the 20 seconds as the request timeout, server-side refusal fallback
  * (`fallbacks: "default"`); the text counts as finished only on end_turn. The
- * stand-in (OpenRouter free chain) is used only while ANTHROPIC_API_KEY is
- * unset, on atlas-dev with fake pupils.
+ * OpenRouter free chain is the provider for the pilot and release (D-81); it is used whenever ANTHROPIC_API_KEY is
+ * unset.
  */
 import Anthropic from '@anthropic-ai/sdk';
 

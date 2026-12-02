@@ -1,11 +1,9 @@
 /**
  * Which AI answers an Edge Function call (D-50). Pure TypeScript.
  *
- * Claude is the provider (CLAUDE.md Stack, rule 1). Until Bright sets
- * ANTHROPIC_API_KEY, atlas-dev may use a chain of free OpenRouter models as a
- * stand-in, with fake test pupils only. As soon as the Claude key is set,
- * Claude is used and the stand-in is never called. The stand-in must be off
- * before any real pupil uses ATLAS (pilot 9 December).
+ * The chain of free OpenRouter models is the provider for the pilot and
+ * release (D-81, 2 Dec 2026, replacing the D-50 stand-in limits). If
+ * ANTHROPIC_API_KEY is ever set, Claude is used and OpenRouter is never called.
  */
 
 /**

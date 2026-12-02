@@ -11,7 +11,7 @@ Each step says what you should see. If you see something else, stop and write it
 | S34 to S40 merged into `main`, in order | GitHub, one pull request per branch | Bright |
 | `release/0.9` cut from `main` | `git switch main && git pull && git switch -c release/0.9 && git push -u origin release/0.9` | Bright or build operator |
 | Content frozen (5 Dec), no DRAFT text | `npm run content:check -- --release` says "Release check: no DRAFT text." | Content reviewer, then build operator |
-| Quality gate run on Claude (7 Dec) and tap-only questions marked | `content-work/pilot/tap-only.txt` written by the reviewer, then `npm run check:taponly` says PASS | Content reviewer, build operator |
+| Quality gate run on the OpenRouter chain, D-81 (7 Dec) and tap-only questions marked | `content-work/pilot/tap-only.txt` written by the reviewer, then `npm run check:taponly` says PASS | Content reviewer, build operator |
 | Part A on atlas-dev | `npm run typecheck`, `npm run lint`, `npm test`, `npm run seed:dev` then `npm run test:rls`, `npm run check:stripped`: all PASS | Build operator (Claude can run these) |
 | Consent forms signed for every pilot pupil, DPC registration submitted | Paper forms; registration receipt | Pilot coordinator, data protection consultant |
 
@@ -34,11 +34,11 @@ Type yes at the prompt (it may also ask for the atlas-prod database password: ty
 
 Set the secrets first. Type each value at the shell prompt; do not paste them anywhere else.
 ```
-npx supabase secrets set --remote=<PROD_REF> ANTHROPIC_API_KEY=<key>
+npx supabase secrets set --remote=<PROD_REF> OPENROUTER_API_KEY=<key>
 npx supabase secrets set --remote=<PROD_REF> SIGNIN_PEPPER=<new random value, not atlas-dev's>
 npx supabase secrets set --remote=<PROD_REF> RESEND_API_KEY=<key> SAFEGUARDING_EMAIL=<address> ALERT_FROM=<sender address>
 ```
-**Never set these on atlas-prod:** `ATLAS_DEV_FORCE` (dev force panel and dev re-check), `OPENROUTER_API_KEY`, `OPENROUTER_MODELS`, `OPENROUTER_VISION_MODELS` (the D-50 stand-in is for fake pupils on atlas-dev only). Check with `npx supabase secrets list --remote=<PROD_REF>`: names only.
+**AI provider (D-81):** the free OpenRouter chain. Do not set `ANTHROPIC_API_KEY` unless you switch to Claude (it would win over OpenRouter). `OPENROUTER_VISION_MODELS` only if handwriting is switched on. **Never set on atlas-prod:** `ATLAS_DEV_FORCE` (dev force panel and dev re-check). Check with `npx supabase secrets list --remote=<PROD_REF>`: names only.
 
 Deploy every function except the dev one:
 ```
