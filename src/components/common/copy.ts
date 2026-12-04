@@ -113,8 +113,9 @@ export const COPY = {
     tapToPause: 'Lesson video. Tap to pause.',
     tapForSound: 'Tap for sound',
     watchAgain: 'Watch again',
-    /** S39: a video on the phone that would not play. The question still shows, so the pupil is never stuck. */
-    videoFailed: 'This video did not play. Try again, or carry on with the question below.',
+    /** P12 (D-82): the stream stopped for lack of network. It carries on by itself when the connection returns. */
+    waiting: 'Waiting for the internet. Your lesson will carry on.',
+    tryAgain: 'Try again',
     /** P11 seek hints, shown for about a second in the board handwriting. */
     back10: 'back 10 s',
     forward10: 'forward 10 s',
@@ -126,27 +127,16 @@ export const COPY = {
     breadcrumb: (level: string, subject: string, topic: string) =>
       [level, String(subject ?? '').replace(/^Integrated /, '')].filter(Boolean).join(' ') + ` · ${topic ?? ''}`,
   },
-  /** Topic download (runbook S16 item 2). */
+  /** The topic screen. Lessons stream live (D-82); there is no download. */
   topic: {
-    needsData: (mb: string) => `This topic needs ${mb} MB of data. Download it now, on Wi-Fi if you can.`,
-    checkingSize: 'Checking how much data this topic needs.',
-    download: 'Download',
-    startLesson: 'Start lesson',
-    cancel: 'Cancel',
-    progress: (n: number, total: number) => `${n} of ${total} videos`,
-    paused: 'The download is paused. Your finished videos are kept.',
-    failed: 'The download stopped. Your finished videos are kept. Try again when you have a connection.',
     notFound: 'This topic is not ready yet.',
     overview: 'Overview',
-    quality: 'Video quality',
-    qualityHint: 'Lower quality uses less data. Higher quality looks sharper.',
+    /** D-82: the quiet quality choice under the overview board (was on the download screen, D-46). */
+    quality: 'Clearer video',
+    qualityHint: 'Clearer video uses more data.',
     qualityLabel: (q: string) => `${q}p`,
-    ready: 'This topic is on your phone. It works without data now.',
     loadFailed: 'This topic did not open. Try again.',
-    needsDataUnknown: 'This topic needs some data. Download it now, on Wi-Fi if you can.',
-    /** S38 item 3, word for word from the runbook. */
-    needsSpace: (mb: number) => `This phone needs ${mb} MB more space. Ask your teacher for help.`,
-    videoMissing: 'This video is not on your phone yet. Download the topic again.',
+    videoMissing: 'This video is not ready yet. Try again.',
     /** The parts list under the overview (runbook S23 item 6). Quiet words, no ticks. */
     parts: 'Parts',
     partStatus: { done: 'Done', inProgress: 'In progress', waiting: 'Waiting for you', notStarted: '' },

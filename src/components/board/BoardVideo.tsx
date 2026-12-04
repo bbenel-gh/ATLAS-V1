@@ -1,7 +1,7 @@
-import { useEvent, useEventListener } from 'expo';
+import { useEvent, useEventListener, useReleasingSharedObject } from 'expo';
 
 import { markSpeed } from '@/data/dataMeter';
-import { useVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
+import { createVideoPlayer, VideoView, type VideoPlayer } from 'expo-video';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
   Animated,
@@ -16,9 +16,10 @@ import {
 } from 'react-native';
 
 import { COPY } from '@/components/common/copy';
+import { PillButton } from '@/components/common/PillButton';
 import { board, fonts, radius, spacing, typography } from '@/components/common/theme';
 import { useReducedMotion } from '@/components/common/useReducedMotion';
-import { readLocalText } from '@/data/videoCache';
+import { fetchCaptions, streamSource, takeWarmPlayer } from '@/data/videoStream';
 import {
   DOUBLE_TAP_MS,
   HOLD_DELAY_MS,
@@ -31,8 +32,12 @@ import {
   tapKind,
   type SeekSide,
 } from '@/domain/boardSeek';
+import { boardWait, resumeAt } from '@/domain/streamPlan';
 import { cueAt, parseVtt, type Cue } from '@/domain/vtt';
 import { shouldPlay } from '@/domain/videoPlan';
+
+/** P12: while the stream has failed, try it again this often, from the same point. */
+const RETRY_MS = 5000;
 
 export type BoardVideoHandle = {
   /** P9: start the same version again from the beginning. The parent scrolls back to the board. */
@@ -40,17 +45,19 @@ export type BoardVideoHandle = {
 };
 
 type Props = {
-  /** Local file only (P3). Never a web link. */
-  videoUri: string;
-  posterUri: string | null;
-  captionsUri: string | null;
+  /** The R2 link, streamed live (P3, D-82). Never saved to the phone. */
+  videoUrl: string;
+  posterUrl: string | null;
+  captionsUrl: string | null;
   /** The sampled board colour from the content file (P2). */
   boardColour: string;
   /** How much of the board is on screen, 0 to 1, from the parent's scroll (P6). */
   visible: number;
   /** P8: the video reached its end. The last frame stays on the board. */
   onEnded?: () => void;
-  /** S39: the player could not play the file. */
+  /** D-82: false once the answer and reason are sent. No back seek, and the end stays the end. */
+  allowBack?: boolean;
+  /** S39: the stream failed. The parent still shows the question, so the pupil is never stuck. */
   onFailed?: () => void;
 };
 
@@ -69,21 +76,51 @@ const HINT_FADE_MS = 400;
  * half to go forward, never past the furthest point already watched.
  */
 export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVideo(
-  { videoUri, posterUri, captionsUri, boardColour, visible, onEnded, onFailed },
+  { videoUrl, posterUrl, captionsUrl, boardColour, visible, onEnded, allowBack = true, onFailed },
   ref,
 ) {
-  const player = useVideoPlayer({ uri: videoUri }, (p) => {
+  // D-82: streamed, never cached on disk. A player warmed up ahead for this video is taken over.
+  const player = useReleasingSharedObject(() => {
+    const p = takeWarmPlayer(videoUrl) ?? createVideoPlayer(streamSource(videoUrl));
     p.loop = false;
     p.timeUpdateEventInterval = 0.1;
     p.staysActiveInBackground = false;
     p.showNowPlayingNotification = false;
-  });
+    return p;
+  }, [videoUrl]);
 
   const { status } = useEvent(player, 'statusChange', { status: player.status });
-  // S39: never a raw player error; the board says so calmly (VersionBoard).
   useEffect(() => {
     if (status === 'error') onFailed?.();
   }, [status, onFailed]);
+
+  // P12: a long load or a failed stream shows the calm waiting line, never a raw error.
+  const lastTime = useRef(0);
+  const [loadingSince, setLoadingSince] = useState<number | null>(() => (player.status === 'loading' ? Date.now() : null));
+  const [now, setNow] = useState(() => Date.now());
+  useEventListener(player, 'statusChange', ({ status: next }) => {
+    setLoadingSince(next === 'loading' ? Date.now() : null);
+  });
+  useEffect(() => {
+    if (status !== 'loading' && status !== 'error') return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [status]);
+  const wait = boardWait({ status, loadingForMs: loadingSince === null ? 0 : now - loadingSince });
+  const reload = () => {
+    const at = resumeAt(lastTime.current, player.duration);
+    void player
+      .replaceAsync(streamSource(videoUrl))
+      .then(() => seekTo(player, at))
+      .catch((e: unknown) => console.warn('stream reload failed', e));
+  };
+  // When the connection comes back, the stream carries on from the same point by itself.
+  useEffect(() => {
+    if (status !== 'error') return;
+    const timer = setInterval(reload, RETRY_MS);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload reads the latest refs
+  }, [status, player]);
   const { isPlaying } = useEvent(player, 'playingChange', { isPlaying: player.playing });
   const [firstFrame, setFirstFrame] = useState(false);
   // S38 (dev only): board shown to first frame, for docs/data-use.md.
@@ -92,7 +129,7 @@ export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVide
   const [ended, setEnded] = useState(false);
   const [appActive, setAppActive] = useState(AppState.currentState === 'active');
   const [soundPill, setSoundPill] = useState(false);
-  const [loadedCues, setLoadedCues] = useState<{ uri: string; cues: Cue[] } | null>(null);
+  const [loadedCues, setLoadedCues] = useState<{ url: string; cues: Cue[] } | null>(null);
   const [caption, setCaption] = useState<string | null>(null);
   const triedMuted = useRef(false);
 
@@ -121,19 +158,20 @@ export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVide
 
   // P7: the caption cues for this version.
   useEffect(() => {
-    if (!captionsUri) return;
+    if (!captionsUrl) return;
     let live = true;
-    void readLocalText(captionsUri).then((text) => {
-      if (live) setLoadedCues({ uri: captionsUri, cues: parseVtt(text) });
+    void fetchCaptions(captionsUrl).then((text) => {
+      if (live) setLoadedCues({ url: captionsUrl, cues: parseVtt(text) });
     });
     return () => {
       live = false;
     };
-  }, [captionsUri]);
-  const cues = captionsUri && loadedCues?.uri === captionsUri ? loadedCues.cues : [];
+  }, [captionsUrl]);
+  const cues = captionsUrl && loadedCues?.url === captionsUrl ? loadedCues.cues : [];
 
   // P7: the caption follows the video's own clock, not a separate timer.
   useEventListener(player, 'timeUpdate', ({ currentTime }) => {
+    lastTime.current = currentTime;
     furthest.current = nextFurthest(furthest.current, currentTime);
     const next = cueAt(cues, currentTime)?.text ?? null;
     setCaption((prev) => (prev === next ? prev : next));
@@ -220,6 +258,8 @@ export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVide
 
   /** P11: move by `delta` seconds if the rules allow. Returns false when it cannot move. */
   const seekBy = (delta: number): boolean => {
+    // D-82: no going back once the answer and reason are in.
+    if (delta < 0 && !allowBack) return false;
     const target = seekTarget({ current: player.currentTime, delta, duration: player.duration, furthest: furthest.current });
     if (target === null) return false;
     seekTo(player, target);
@@ -311,7 +351,7 @@ export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVide
         accessibilityLabel={pausedByPupil ? COPY.board.tapToContinue : COPY.board.tapToPause}
         accessibilityActions={[
           { name: 'activate' },
-          { name: 'back', label: COPY.board.a11yBack },
+          ...(allowBack ? [{ name: 'back', label: COPY.board.a11yBack }] : []),
           { name: 'forward', label: COPY.board.a11yForward },
         ]}
         onAccessibilityAction={onAccessibilityAction}
@@ -326,13 +366,13 @@ export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVide
           fullscreenOptions={{ enable: false }}
           contentFit="contain"
           onFirstFrameRender={() => {
-            if (!firstFrame) markSpeed('videoStart', Date.now() - shownAt, videoUri);
+            if (!firstFrame) markSpeed('videoStart', Date.now() - shownAt, videoUrl);
             setFirstFrame(true);
           }}
           pointerEvents="none"
         />
-        {!firstFrame && posterUri ? (
-          <Image source={{ uri: posterUri }} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityIgnoresInvertColors />
+        {!firstFrame && posterUrl ? (
+          <Image source={{ uri: posterUrl }} style={StyleSheet.absoluteFill} resizeMode="contain" accessibilityIgnoresInvertColors />
         ) : null}
         <EdgeFade colour={boardColour} />
         {pausedByPupil ? (
@@ -350,6 +390,12 @@ export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVide
             <Text style={styles.hintText}>{hint.text}</Text>
           </Animated.View>
         ) : null}
+        {wait === 'waiting' ? (
+          <View style={styles.paused} pointerEvents="none" accessibilityLiveRegion="polite">
+            <View style={styles.dim} />
+            <Text style={styles.waitText}>{COPY.board.waiting}</Text>
+          </View>
+        ) : null}
         {soundPill ? (
           <View style={styles.soundPill} pointerEvents="none">
             <Text style={styles.soundText}>{COPY.board.tapForSound}</Text>
@@ -359,6 +405,11 @@ export const BoardVideo = forwardRef<BoardVideoHandle, Props>(function BoardVide
       <View style={styles.captionBox} accessibilityLiveRegion="polite">
         <Text style={styles.caption}>{caption ?? ' '}</Text>
       </View>
+      {wait === 'waiting' ? (
+        <View style={styles.retry}>
+          <PillButton variant="secondary" label={COPY.board.tryAgain} onPress={reload} />
+        </View>
+      ) : null}
     </View>
   );
 });
@@ -401,6 +452,15 @@ const styles = StyleSheet.create({
   paused: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: board.boardInk, opacity: 0.08 },
   pausedText: { fontFamily: fonts.hand, fontSize: 28, lineHeight: 34, color: board.boardInk },
+  waitText: {
+    fontFamily: fonts.hand,
+    fontSize: 24,
+    lineHeight: 30,
+    color: board.boardInk,
+    textAlign: 'center',
+    paddingHorizontal: spacing.lg,
+  },
+  retry: { alignItems: 'center', paddingBottom: spacing.md },
   hint: { position: 'absolute', top: 0, bottom: 0, width: '50%', alignItems: 'center', justifyContent: 'center' },
   hintBack: { left: 0 },
   hintForward: { right: 0 },

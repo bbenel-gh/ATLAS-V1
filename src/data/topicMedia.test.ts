@@ -2,7 +2,6 @@ import { toTopicMedia } from './topicMedia';
 
 jest.mock('./supabase', () => ({ supabase: {} }));
 jest.mock('./pupilAuth', () => ({ OfflineError: class extends Error {}, withTimeout: jest.fn() }));
-jest.mock('./videoCache', () => ({ readManifest: jest.fn() }));
 
 
 const version = (id: string, label: string) => ({

@@ -170,8 +170,9 @@ describe('chooseRelearnVersion', () => {
   // D-82 (Bright): once a pupil has answered on a version, it is not shown again
   // next; help comes from a different explanation.
   it('never picks the version shown last when another version exists, even if it matches best', () => {
+    // a matches best but was shown last; b and c tie, so the one seen longest ago (b).
     expect(chooseRelearnVersion(versions, ['a', 'b', 'c'], ['1C-M1'], ['football'], { a: 300, b: 100, c: 200 })).toBe(
-      'c',
+      'b',
     );
   });
 
@@ -179,6 +180,10 @@ describe('chooseRelearnVersion', () => {
     const two = [v('a', ['1C-M1']), v('b', ['1C-M2'])];
     expect(chooseRelearnVersion(two, ['a', 'b'], ['1C-M1'], [], { a: 200, b: 100 })).toBe('b');
     expect(chooseRelearnVersion(two, ['a', 'b'], ['1C-M2'], [], { a: 100, b: 200 })).toBe('a');
+  });
+
+  it('after leaving out the version shown last, a version with no time still counts as seen longest ago', () => {
+    expect(chooseRelearnVersion(versions, ['a', 'b', 'c'], [], [], { a: 100, b: 300 })).toBe('c');
   });
 
   it('with only one version, shows it again (nothing else exists)', () => {

@@ -91,22 +91,20 @@ Use TEST-P3 (code TESTPC): it is the test pupil with no profile.
 
 ## B5 board video
 
-Runbook S16. Proves the `specs/video-board.md` Done when list: no edge around the board, no player controls, pauses in the background and off screen, captions within half a second, and full playback offline after download.
+Runbook S16, changed by D-82 (4 Dec 2026: lessons stream live, nothing is saved). Proves the `specs/video-board.md` Done when list: no edge around the board, no player controls, pauses in the background and off screen, captions within half a second, streaming with no download, a calm pause and carry-on when the connection drops, and no rewatch after the answer.
 Do every step on **both phones** (Phone A and Phone B). Write each line as PASS or FAIL, with the phone, in the shift log.
 
 ### Before you start
 
-1. Phone signed in as TESTPA (TEST-P1), on Wi-Fi, sound on, volume up.
-2. To start from nothing: sign-in screen, "Component gallery (dev only)", section "Board video test (S16)", tap "Remove downloaded videos".
+1. Phone signed in as TESTPA (TEST-P1), on Wi-Fi or mobile data, sound on, volume up.
+2. Android only: Settings, Apps, ATLAS, Storage. Write down the "App size" plus "User data" figure.
 
-### a. Download, cancel and continue
+### a. Streams at once, no download
 
 1. Home, open the Materials topic.
-2. Expected: "This topic needs <size> MB of data. Download it now, on Wi-Fi if you can.", a "Video quality" choice with 360p picked, and Download. No percentage anywhere.
-3. Tap Download. Expected: "<n> of <total> videos" counting up.
-4. After 2 or 3 videos, tap Cancel. Expected: "The download is paused. Your finished videos are kept." and the count stays where it was.
-5. Tap "Start lesson" to continue. Expected: the count carries on from where it stopped, not from 0.
-6. Let it finish. Expected: "This topic is on your phone. It works without data now.", then the overview board.
+2. Expected: no download screen and no size question. The poster shows, then the overview starts playing within a few seconds.
+3. Under the board and the parts list: "Clearer video" with 360p picked, and "Clearer video uses more data." Pick 480p, go back to Home and open the topic again. Expected: the overview plays (sharper). Pick 360p again.
+4. While the overview plays, nothing is saved: see step h.
 
 ### b. No edge, no controls
 
@@ -137,17 +135,19 @@ Do every step on **both phones** (Phone A and Phone B). Write each line as PASS 
 1. Let the overview play to the end.
 2. Expected: the last frame stays on the board (it does not go black or jump back to the start), and the next section fades in below and the screen scrolls to it.
 3. Tap "Watch again". Expected: the screen scrolls back to the board and the same video restarts from the beginning.
+4. Type an overview answer and tap Send (or tap Skip). Expected: "Watch again" is gone, and a double tap on the left of the board does nothing (D-82).
 
-### f. Offline
+### f. Connection drops mid-video (P12)
 
-1. Close ATLAS fully (swipe it away). Turn on airplane mode.
-2. Open ATLAS, type the PIN, Home, open the Materials topic.
-3. Expected: no download screen. The poster shows first, then the overview plays with sound and captions, and the end state works as in step e.
-4. Turn airplane mode off when done.
+1. Open a part (for example 1A) and let its video play for about 20 seconds.
+2. Turn on airplane mode.
+3. Expected: within a few seconds of the video running out of what it had loaded, the board dims and shows "Waiting for the internet. Your lesson will carry on." with a "Try again" pill under the captions. No error code, nothing red.
+4. Turn airplane mode off. Expected: within about 10 seconds the video carries on by itself from the same point (not from the start). If it does not, tap "Try again": same result.
+5. Open the topic with airplane mode on from the start. Expected: a calm offline line with a retry, never a stuck loading screen.
 
 ### g. Seek with taps and holds (P11)
 
-Start from a fresh first watch: remove the downloaded videos as in "Before you start", download again, then open the topic.
+Start from a fresh first watch: open a part you have not watched in this visit.
 
 1. Let the overview play for about 30 seconds. Double tap the **left** half of the board.
 2. Expected: it jumps back about 10 seconds, "back 10 s" shows in handwriting on the left and fades within a second, and the caption changes to the line for that moment straight away. Nothing else appears.
@@ -159,11 +159,20 @@ Start from a fresh first watch: remove the downloaded videos as in "Before you s
 8. Let the video reach the end. Double tap the right. Expected: nothing happens. Double tap the left. Expected: back 10 seconds, it plays again, and the question below stays on screen.
 9. TalkBack (optional): with TalkBack on, focus the board and swipe up or down to the actions. Expected: "Back 10 seconds" and "Forward 10 seconds" are offered and work.
 
+### h. No rewatch after the answer, and nothing saved (D-82)
+
+1. In a part, let the video end, type an answer, tap Next, tap sure or not sure, type a reason and send it.
+2. Expected: from the moment the reason is sent, "Watch again" is gone and a double tap on the left of the board does nothing.
+3. If the try is not sound, the next try shows "Let's look at it another way." and a different version (for example b after a). The first version is never played again in that round.
+4. Finish the part so it ends, then tap "Relearn". Expected: the video is not the one you answered on last.
+5. Android only: Settings, Apps, ATLAS, Storage. Expected: the size is about what you wrote in "Before you start" (a few MB more at most). It does not grow by tens of MB after watching several videos.
+6. Phones that had the 2 Dec APK with a downloaded topic: after installing the new build and opening it once, the storage figure drops (the old lessons are deleted at start).
+
 ## B5 overview
 
-Runbook S17. Proves the B5 gate: the overview works offline after download, the profile updates when the network returns, and `ai_calls` logs every call with no names.
+Runbook S17 (amended by D-82). Proves the B5 gate: the overview answers are kept when the network drops, the profile updates when the network returns, and `ai_calls` logs every call with no names.
 
-Before you start: Bright has set `ANTHROPIC_API_KEY` in the atlas-dev Supabase secrets, and the Materials topic is downloaded on Phone A (see "B5 board video", step a).
+Before you start: the AI is set on atlas-dev (D-81), and Phone A has data or Wi-Fi.
 
 ### Send
 
@@ -175,7 +184,7 @@ Before you start: Bright has set `ANTHROPIC_API_KEY` in the atlas-dev Supabase s
 
 ### Offline
 
-1. Go back to Home and open the topic again. Turn on airplane mode. Watch the overview to the end, type, tap Send.
+1. Go back to Home and open the topic again. Watch the overview to the end (it streams, so it needs data). Then turn on airplane mode, type, tap Send.
 2. Expected: the same thanks message, at once. No error.
 3. Turn airplane mode off. Close and reopen the app (or wait on any screen).
 4. Expected: within a minute, a new `overview_responses` row with your text and an `ai_result`, and the profile gains the new words.
@@ -192,7 +201,7 @@ Before you start: Bright has set `ANTHROPIC_API_KEY` in the atlas-dev Supabase s
 
 ## B6 segment screen (S21)
 
-Run on Phone A and on Phone B. Signed in as a fake test pupil with consent. The Materials topic is downloaded.
+Run on Phone A and on Phone B. Signed in as a fake test pupil with consent. The phone has data or Wi-Fi (lessons stream, D-82).
 
 ### a. Video to question
 1. From the topic, watch the overview, then tap "Go to the first part".
@@ -214,14 +223,14 @@ Run on Phone A and on Phone B. Signed in as a fake test pupil with consent. The 
 1. Tap "Next".
 2. Pass: "How sure are you?" appears under your question and answer (S22, below).
 
-### e. Offline
-1. Open 1A once with data. Close the app. Turn on airplane mode.
-2. Open the app and go to 1A again.
-3. Pass: the video plays, "Your turn" shows the question, and nothing waits on the network.
+### e. Connection drops (D-82)
+1. Open 1A with data and let the video play. Turn on airplane mode before it ends.
+2. Pass: the board shows "Waiting for the internet. Your lesson will carry on." with "Try again", and "Your turn" shows the question under it, so you can still answer.
+3. Turn airplane mode off. Pass: the video carries on from the same point.
 
 ## B6 why and read-back (S22)
 
-Run on Phone A and on Phone B. Signed in as a fake test pupil with consent. The Materials topic is downloaded. Until the 1B content is signed off (freeze 5 Dec) the AI verdicts follow DRAFT references, so judge the steps, not whether the verdict is right.
+Run on Phone A and on Phone B. Signed in as a fake test pupil with consent. The phone has data or Wi-Fi (lessons stream, D-82). Until the 1B content is signed off (freeze 5 Dec) the AI verdicts follow DRAFT references, so judge the steps, not whether the verdict is right.
 
 ### a. Sure or not sure, then why
 1. Open 1B, watch the video, type the answer "Iron is strong", tap "Next".
@@ -249,7 +258,7 @@ Run on Phone A and on Phone B. Signed in as a fake test pupil with consent. The 
 
 ## B6 outcomes (S23)
 
-Run on Phone A and on Phone B. Signed in as a fake test pupil with consent who has not started 1A. The Materials topic is downloaded. To fail a try on purpose, choose a wrong answer and a wrong reason (two taps, no AI needed).
+Run on Phone A and on Phone B. Signed in as a fake test pupil with consent who has not started 1A. The phone has data or Wi-Fi (lessons stream, D-82). To fail a try on purpose, choose a wrong answer and a wrong reason (two taps, no AI needed).
 
 ### a. Retry and worked example
 1. Open 1A. Watch the video. Fail try 1.
@@ -452,32 +461,34 @@ A laptop with Chrome or Edge. Needs the S36 and S37 migrations on atlas-dev (app
 9. Audit (on the computer): `npx supabase db query --linked --read-only "select action, changed, at from admin_audit where action = 'app_settings.update' order by at desc limit 5;"`. Pass: one line per save, `{global_daily_ai_cap}` only.
 10. Give `docs/dashboard-guide.md` to the class teacher. Pass: they sign in and read their class's table without help.
 
-## B11 offline and data use (S38)
+## B11 offline and data use (S38, amended by D-82)
 
 Phone B (fresh install, preview or dev build) for the offline run, and Phone A (dev build) for the numbers. Needs the S38 migrations on atlas-dev (applied 1 Dec 2026) and `npm run seed:dev` run once. Fill in `docs/data-use.md` as you go.
 
-1. Phone B, Wi-Fi on: install, sign in as TEST-P1 with the code and PIN. Open Materials. Pass: "This topic needs <n> MB of data" with one decimal (for example 48.3).
-2. Tap "Download" and wait for it to finish. Pass: the overview board plays.
+D-82: lesson videos stream and need the network; nothing is downloaded. What must still work offline is the sign-in PIN, the answers (kept and sent later) and the exam.
+
+1. Phone B, Wi-Fi on: install, sign in as TEST-P1 with the code and PIN. Open Materials. Pass: no download screen; the overview plays.
+2. With the network on, watch the overview and do parts 1A to 1E (videos need data). Pass: every video plays, and a worked-example card (if you reach one) shows its photo.
 3. Turn on airplane mode. Close the app fully (swipe it away) and open it again. Pass: the PIN screen. Type the PIN. Pass: it opens (no "No connection" message). Lock it again (close the app fully), type a wrong PIN once. Pass: "That code and PIN did not match. Try again.", and the right PIN then opens it.
-4. Still in airplane mode, do the whole topic: the overview questions, then parts 1A to 1E. Pass: every video plays, every question and the "Why do you think so?" step shows; the AI check gives up and offers tap options; a worked-example card (if you reach one) shows its photo.
-5. After the last part. Pass: Home shows every part done, and the topic screen offers "Take the topic exam".
+4. Still in airplane mode, open a part. Pass: the board shows "Waiting for the internet. Your lesson will carry on.", the question still shows under it, and the AI check gives up and offers tap options. Nothing traps you.
+5. After the last part. Pass: Home shows every part done, and the topic screen offers "Take the topic exam" (opened with data first, so the paper is reserved).
 6. Open the exam. Pass: the rules card with the number of questions and the minutes. Tap "Start exam". Pass: the first question and the timer. Answer a few questions and hand in. Pass: "Your paper is saved. Results will show when you are back online." Nothing else stopped you between steps 3 and 6.
 7. Turn airplane mode off and wait 30 seconds with the app open. On the computer: `npx supabase db query --linked --read-only "select started_offline, started_at, submitted_at, status from exam_attempts order by created_at desc limit 1;"`. Pass: `started_offline` true, `submitted` with a hand-in time a few minutes after the start, not the time the network came back.
-8. Space check, Phone A or Phone B: fill the phone until less than the topic size plus 50 MB is free (or ask the build team for a dev build with a fake free space). Open a topic not yet downloaded. Pass: "This phone needs <n> MB more space. Ask your teacher for help." and no "Download" button. No crash.
+8. Space check: none needed since D-82, because lessons are not saved. Instead, Android: Settings, Apps, ATLAS, Storage before and after the whole topic. Pass: it does not grow by tens of MB.
 9. Phone A, dev build, for the numbers: Dev tools, "Data use and speed (S38)", "Reset the counters". Do the whole topic once with the network on, overview to exam hand-in, noting the totals after each part as in `docs/data-use.md` section 2. Then fill in sections 1 to 4, including the speed lines (cold start with `adb shell am start -W`, three times).
 10. Anything over 4 seconds in section 4: tell the build team, who fix it or write the reason in `ops/BLOCKERS.md`.
 11. On the computer: `npm run check:stripped`. Pass: "All PASS", the data meter marker included.
 
 ## B11 bad network (S39, the B11 gate)
 
-Phone A or Phone B with the **dev build** (for the queue view), the topic already downloaded. Needs the S39 migrations on atlas-dev and `npm run seed:dev` run once. The queue view is Dev tools, "Offline queues (S39)": items waiting per queue, failed tries, last error, oldest item, and "Send now".
+Phone A or Phone B with the **dev build** (for the queue view), with data on at the start. Needs the S39 migrations on atlas-dev and `npm run seed:dev` run once. The queue view is Dev tools, "Offline queues (S39)": items waiting per queue, failed tries, last error, oldest item, and "Send now".
 
 1. **Everything arrives once, under the right pupil.** Sign in as TEST-P1. Turn on airplane mode. Do 3 segment attempts (answer, sure or not sure, why) and a whole exam, and hand it in. Pass: the queue view shows lessons, checks and exam items waiting; no screen shows an error with code or English from a computer.
 2. Restart the phone (power off and on). Open ATLAS, still in airplane mode, unlock with TEST-P1's PIN. Pass: the queue view shows the same items waiting.
 3. "Not you?", sign in as TEST-P2 (this needs the network: turn airplane mode off just for the sign-in, then on again straight after). Pass: the queue view shows TEST-P2's own queues (empty), and nothing of TEST-P1's is sent while TEST-P2 is signed in.
 4. Turn the network on, wait a minute as TEST-P2. Then "Not you?" and sign in as TEST-P1. Wait up to 30 seconds. Pass: the queue view shows 0 waiting everywhere. On the computer: `npx supabase db query --linked --read-only "select p.display_name, count(*) from attempts a join pupils p on p.id = a.pupil_id where a.created_at > now() - interval '1 hour' group by 1;"`. Pass: only TEST-P1, with exactly the attempts made (no doubles); the exam paper once, `started_offline` true.
 5. **Weak signal.** Stand where the signal is one bar (or use Android developer options to limit the network). Do one segment attempt. Pass: the answer check either answers or gives up within about 20 seconds and offers tap options; nothing is lost (the queue view empties once the signal is better).
-6. **Network lost mid-upload.** Start the download of a topic not yet on the phone and turn on airplane mode half way. Pass: "The download stopped. Your finished videos are kept. Try again when you have a connection." Turn the network on, tap the button. Pass: it carries on and finishes.
+6. **Network lost mid-video (D-82).** Play a part's video and turn on airplane mode half way. Pass: "Waiting for the internet. Your lesson will carry on." Turn the network on. Pass: it carries on from the same point, by itself or with "Try again".
 7. **Airplane mode mid-exam.** Start an exam online, answer two questions, turn on airplane mode, answer the rest and hand in. Pass: "Your paper is saved. Results will show when you are back online." Network on: within about 30 seconds the paper is handed in (the queue view's exam count goes to 0).
 8. **Backoff.** In airplane mode with items waiting, watch "failed tries" in the queue view for 3 minutes. Pass: it grows slowly (tries at about 10 s, 30 s, 2 min, 5 min), not every few seconds. Turn the network on. Pass: everything sends within about 15 seconds, without touching the app.
 9. **Refused offline paper.** Only with the build team: on the computer, start an online exam for TEST-P1 from another phone or `npm run try:exam` style SQL while Phone A holds an offline-started paper, then let Phone A sync. Pass: the Flags page on the dashboard shows "Unsaved exam paper" for TEST-P1 with every question and answer; "Mark as handled" with a note closes it.

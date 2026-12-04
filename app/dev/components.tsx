@@ -14,7 +14,6 @@ import { board, colors, fonts, spacing } from '@/components/common/theme';
 import { useReducedMotion } from '@/components/common/useReducedMotion';
 import { FAKE_PREREQ, useDevFlags } from '@/data/devFlags';
 import { devMakeRecheckDue } from '@/data/recheck';
-import { clearTopicMedia } from '@/data/videoCache';
 import { checkSupabaseHealth, type HealthResult } from '@/data/health';
 
 /**
@@ -218,25 +217,15 @@ function FakePrerequisiteSwitch() {
 }
 
 /**
- * Runbook S16 item 5: opens the Materials topic, which downloads the topic
- * (first time) and plays the overview on the board. Needs a signed-in test
- * pupil. "Remove downloaded videos" lets the download be tested again.
+ * Runbook S16 item 5: opens the Materials topic, which streams the overview on
+ * the board (D-82: nothing is downloaded). Needs a signed-in test pupil.
  */
 function BoardVideoTest() {
   const router = useRouter();
-  const [cleared, setCleared] = useState(false);
   return (
     <>
-      <Body>Opens {FAKE_PREREQ.topicCode}: download, then the overview on the board. Sign in as a test pupil first.</Body>
+      <Body>Opens {FAKE_PREREQ.topicCode}: the overview streams on the board. Sign in as a test pupil first.</Body>
       <PillButton label="Board video test" onPress={() => router.push({ pathname: '/topic/[id]', params: { id: FAKE_PREREQ.topicCode } })} />
-      <PillButton
-        variant="secondary"
-        label={cleared ? 'Downloaded videos removed' : 'Remove downloaded videos'}
-        onPress={async () => {
-          await clearTopicMedia(FAKE_PREREQ.topicCode);
-          setCleared(true);
-        }}
-      />
     </>
   );
 }

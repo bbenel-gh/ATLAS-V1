@@ -18,10 +18,11 @@ import { queueCheckForRecord } from '@/data/checkQueue';
 import { takeForce } from '@/data/devFlags';
 import type { SegmentCheckItem } from '@/data/segmentContent';
 import type { AttemptRecord, EngineEvent } from '@/data/segmentEngine';
+import type { CheckResult } from '@/domain/aiSchemas';
 import { CHECK_TEXT_MAX } from '@/domain/check';
 import type { AnswerRecord } from '@/domain/segmentScreen';
 import { finalVerdict, twoTapCheck } from '@/domain/tieBreak';
-import { canFinishPick, canSubmit, initialWhy, reasonOf, reduceWhy, type WhyState } from '@/domain/whyFlow';
+import { canFinishPick, canSubmit, initialWhy, reasonOf, reduceWhy, type WhyState, type WhyStep } from '@/domain/whyFlow';
 
 /**
  * After "Next" on the segment screen (runbook S22; FR-15 to FR-18, FR-22;
@@ -44,6 +45,7 @@ export function WhyFlow({
   dispatch,
   onGrow,
   onContinue,
+  onStep,
   recheck = false,
 }: {
   item: SegmentCheckItem;
@@ -58,6 +60,8 @@ export function WhyFlow({
   onGrow: () => void;
   /** After the safeguarding line: the same try starts again. */
   onContinue: () => void;
+  /** D-82: each step and the latest check result, so the screen knows when the reason is sent. */
+  onStep?: (step: WhyStep, check: CheckResult | null) => void;
   /** S33 (D-71): a re-check item. ai-check is told so, and the read-back has no "Not quite". */
   recheck?: boolean;
 }) {
@@ -141,6 +145,11 @@ export function WhyFlow({
   useEffect(() => {
     onGrow();
   }, [s.step, onGrow]);
+
+  useEffect(() => {
+    onStep?.(s.step, s.check);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reports each step once
+  }, [s.step, s.check]);
 
   // S27 (D-65): a tap-only question takes the reason by taps too, so no AI call is made.
   useEffect(() => {

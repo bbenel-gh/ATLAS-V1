@@ -4,18 +4,18 @@ For: Bright, the pilot coordinator and the build team. Runbook S38 (B11), `specs
 
 The numbers come from one full run of the topic on **Phone A** (the slowest test phone, Android 9 or 10, 2 GB) with a **dev build**. Steps: `docs/test-script.md`, "B11 offline and data use (S38)". Every cell marked "to measure" is still empty until that run. Nothing here is a guess.
 
-## 1. Download size (before the topic starts)
+**Changed by D-82 (4 Dec 2026): lessons stream live and nothing is saved.** There is no topic download and no free-space rule. Every time a video plays it uses data again, including the next video warmed up ahead. A pupil who watches 1 version of each part uses less; a pupil who needs try 2 and 3 uses more. The pilot needs reliable data or school Wi-Fi for the lessons. The board shows "Waiting for the internet. Your lesson will carry on." when it runs out.
 
-The download screen shows this total before anything is downloaded: videos, posters, captions and worked-example photos, in MB with one decimal.
+## 1. Video data per view (streamed)
 
-| Quality | Shown on the download screen | Counted by the dev meter after the download |
+About 500 kbps at 360p (`specs/video-board.md` section 2), so roughly 3.5 MB for a 55-second part video and 4.7 MB for the 75-second overview. Measure on the phone's own counter.
+
+| Quality | One part video (MB) | Overview (MB) |
 | --- | --- | --- |
 | 360p (default) | to measure | to measure |
 | 480p | to measure | to measure |
 
-Free space rule: the phone must have the topic's size plus 50 MB free. If it has less, the screen says "This phone needs <n> MB more space. Ask your teacher for help." and offers no download.
-
-## 2. Data while doing the topic (after the download)
+## 2. Data while doing the topic
 
 From the dev panel ("Dev tools", "Data use and speed (S38)"). Reset the counters before the run. Note the totals after each step.
 
@@ -34,7 +34,7 @@ From the dev panel ("Dev tools", "Data use and speed (S38)"). Reset the counters
 
 | | MB |
 | --- | --- |
-| Topic download (360p) | to measure |
+| Videos streamed (360p), every version watched | to measure |
 | Lesson content and exam paper (part of "content" in the meter) | to measure |
 | AI checks and overview, whole topic | to measure |
 | Sync, sign-in and other calls | to measure |
@@ -48,12 +48,12 @@ The goal is under 4 seconds for each (`specs/prd.md` section 11). Anything over 
 | --- | --- | --- | --- |
 | Cold start (app closed, to the first screen) | `adb shell am start -W -n <package>/.MainActivity`, the `TotalTime` line, 3 runs, slowest. Also the dev panel line "Cold start (JS start to first screen)" | to measure | |
 | Screen change (Home to topic, topic to part, part to next part, part to exam) | dev panel "Screen change", slowest of the run | to measure | |
-| Video start (board shown to first frame, played from the phone) | dev panel "Video start", slowest of the run | to measure | |
+| Video start (board shown to first frame, streamed; faster when warmed up ahead) | dev panel "Video start", slowest of the run | to measure | |
 | PIN unlock with no network (S38) | stopwatch, from the 4th digit to Home | to measure | |
 
 ## 5. Offline audit (runbook S38 item 5)
 
-Every pupil screen, after the topic is downloaded, in airplane mode. Allowed to need the network: AI checks (they fall back to tap options), exam hand-in, sync, a first sign-in on a phone, and results after hand-in.
+Every pupil screen in airplane mode. Allowed to need the network: lesson videos, posters, captions and worked-example photos (D-82: they stream, and the board waits calmly), AI checks (they fall back to tap options), exam hand-in, sync, a first sign-in on a phone, and results after hand-in.
 
 | Screen | Offline after download | How |
 | --- | --- | --- |
@@ -61,8 +61,8 @@ Every pupil screen, after the topic is downloaded, in airplane mode. Allowed to 
 | PIN lock | **Fixed in S38** | Before: the PIN went to the server, so airplane mode trapped the pupil (flagged in D-38). Now: checked against a hashed copy in the phone's secure store, same 5 tries and 15 minute lock |
 | AI notice, waiting, onboarding | Works for a pupil who has finished them | Gate copy; onboarding answers queue (S14) |
 | Home | **Fixed in S38** | Home copy (S15). Before: a part finished offline did not count on Home or for the exam. Now the phone's part status is merged in |
-| Topic, overview board and questions | Works | Media manifest and cached files (S16); overview answers queue (S17) |
-| Segment (videos, questions, reasons, worked example) | **Fixed in S38** | Lesson content is now kept at download time, not only when a part was first opened online. Worked-example photos are downloaded with the topic |
+| Topic, overview board and questions | Video needs the network (D-82); answers work | The board shows the calm waiting line; overview answers queue (S17) |
+| Segment (videos, questions, reasons, worked example) | Questions and reasons work; video and photo need the network (D-82) | Lesson text is kept on each topic visit (S38). The question shows under a board that cannot stream, so the pupil is not trapped |
 | AI check | Falls back to tap options (allowed) | Typed answers queue (S27) |
 | Exam rules card and Start | **Fixed in S38** | Before: the rules card and Start needed the server. Now the next paper is reserved while online and opened on the phone clock offline (D-76) |
 | Exam questions, timer, auto-submit | Works | Saved exam and anchored clock (S29) |
@@ -74,7 +74,7 @@ Every pupil screen, after the topic is downloaded, in airplane mode. Allowed to 
 
 Dev builds only; `npm run check:stripped` proves it is not in a release build (marker `atlas-dev-data-meter`).
 
-- **Videos and photos:** each downloaded file's size on the phone.
+- **Videos and photos:** not counted since D-82 (they stream through the player, not through the meter). Use the Android data counter below.
 - **Content:** topic, segment and exam-paper reads, and posters and captions.
 - **AI:** calls to `ai-check` and `ai-overview`, sent plus received.
 - **Other:** sign-in, sync, saving attempts and answers, exam hand-in.

@@ -18,6 +18,7 @@ import { getEnv } from '@/data/env';
 import { useLockStore } from '@/data/lockStore';
 import { sweepPhotoCache } from '@/data/handwriting';
 import { startOfflineQueues } from '@/data/offlineQueue';
+import { sweepSavedMedia } from '@/data/videoStream';
 import { markSpeed } from '@/data/dataMeter';
 import { scrubEvent } from '@/data/scrub';
 
@@ -106,6 +107,8 @@ function RootLayout() {
     startOfflineQueues();
     // S40 (D-78): any handwriting photo left by an app killed mid-photo is deleted.
     sweepPhotoCache();
+    // D-82: lessons are never kept on the phone; remove any a build before D-82 downloaded.
+    void sweepSavedMedia();
   }, []);
 
   // Hold the splash screen while the fonts load. If they fail, carry on with

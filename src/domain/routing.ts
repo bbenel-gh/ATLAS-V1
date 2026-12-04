@@ -108,8 +108,14 @@ export function chooseRelearnVersion(
   const at = (s: Scored) => lastSeenAt[s.version.label] ?? Number.NEGATIVE_INFINITY;
   // Two missing times give NaN, which is falsy, so the label decides.
   const byOldest = (x: Scored, y: Scored) => at(x) - at(y);
+  // D-82: never the version shown last when another exists; help is a different explanation.
+  // Only when one version is clearly the latest; a tie in time names none.
+  const latest = Math.max(...Object.values(lastSeenAt));
+  const atLatest = Object.keys(lastSeenAt).filter((label) => lastSeenAt[label] === latest);
+  const shownLast = atLatest.length === 1 ? atLatest[0] : null;
+  const pool = versions.length > 1 ? versions.filter((v) => v.label !== shownLast) : versions;
   return pickBest(
-    scoreAll(versions, latestCodes, pupilInterests),
+    scoreAll(pool, latestCodes, pupilInterests),
     (x, y) => byMatch(x, y) || byOldest(x, y) || byLabel(x, y),
   );
 }

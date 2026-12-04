@@ -1,7 +1,6 @@
 import type { TopicMedia } from '@/domain/videoPlan';
 
 import { OfflineError, withTimeout } from './pupilAuth';
-import { isTopicReady, readManifest } from './videoCache';
 import { supabase } from './supabase';
 
 type Row = {
@@ -73,8 +72,7 @@ export function toTopicMedia(row: Row): TopicMedia {
 /**
  * Every video version of a topic, read with the pupil's session (content is
  * readable by any signed-in pupil). null when the topic is not in the database.
- * Throws OfflineError when the network fails; callers then use the copy kept
- * in the media manifest (src/data/videoCache.ts).
+ * Throws OfflineError when the network fails. Nothing is kept on the phone (D-82).
  */
 export async function fetchTopicMedia(topicCode: string): Promise<TopicMedia | null> {
   const res = await withTimeout((signal) =>
@@ -93,29 +91,12 @@ export async function fetchTopicMedia(topicCode: string): Promise<TopicMedia | n
 
 export type TopicMediaResult = { kind: 'ok'; media: TopicMedia } | { kind: 'missing' } | { kind: 'offline' };
 
-/** The server copy when online, else the copy kept with the downloaded files (works in airplane mode). */
+/** The topic's video links from the server (D-82: streamed live, held only in memory). */
 export async function loadTopicMedia(topicCode: string): Promise<TopicMediaResult> {
   try {
     const media = await fetchTopicMedia(topicCode);
     return media ? { kind: 'ok', media } : { kind: 'missing' };
   } catch {
-    const manifest = await readManifest(topicCode);
-    return manifest ? { kind: 'ok', media: manifest.media } : { kind: 'offline' };
+    return { kind: 'offline' };
   }
-}
-
-export type TopicPlayResult = { kind: 'ok'; media: TopicMedia; ready: boolean } | { kind: 'missing' } | { kind: 'offline' };
-
-/** The topic's media and whether every file is on the phone (D-46: at whatever quality was downloaded). */
-export async function loadTopicForPlay(topicCode: string): Promise<TopicPlayResult> {
-  const result = await loadTopicMedia(topicCode);
-  if (result.kind !== 'ok') return result;
-  let ready = false;
-  try {
-    ready = await isTopicReady(result.media);
-  } catch (e) {
-    // Not ready is the safe answer: the download screen checks every file again.
-    console.warn('isTopicReady failed', e);
-  }
-  return { kind: 'ok', media: result.media, ready };
 }

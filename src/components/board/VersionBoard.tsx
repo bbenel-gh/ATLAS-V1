@@ -1,25 +1,25 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
-import { CalmError } from '@/components/common/CalmError';
-import { COPY } from '@/components/common/copy';
 import { PillButton } from '@/components/common/PillButton';
+import { COPY } from '@/components/common/copy';
 import { spacing } from '@/components/common/theme';
-import { localUriFor } from '@/data/videoCache';
-import type { VideoVersionMedia } from '@/domain/videoPlan';
+import { useVideoQuality } from '@/data/videoQuality';
+import { pickVideo, type VideoVersionMedia } from '@/domain/videoPlan';
 
 import { BoardHeader } from './BoardHeader';
 import { BoardVideo, type BoardVideoHandle } from './BoardVideo';
-
-type Uris = { video: string; poster: string | null; captions: string | null };
 
 /**
  * One video version on its board: header (P10), the board with captions, and
  * after the end (P8) the "Watch again" control (P9) and whatever the parent
  * passes as `after` (S17: the overview questions; S21: the check question).
+ *
+ * D-82: the version streams live from R2 and nothing is saved. `rewatch` is
+ * false once the pupil has sent their answer and reason: then there is no
+ * "Watch again" and no back seek, and help comes from a different version.
  */
 export function VersionBoard({
-  topicCode,
   version,
   breadcrumb,
   title,
@@ -28,10 +28,9 @@ export function VersionBoard({
   onBoardLayout,
   scrollToBoard,
   onEnded,
-  onMissing,
+  rewatch = true,
   after,
 }: {
-  topicCode: string;
   version: VideoVersionMedia;
   breadcrumb: string;
   title: string;
@@ -40,83 +39,48 @@ export function VersionBoard({
   onBoardLayout: (e: LayoutChangeEvent) => void;
   scrollToBoard: () => void;
   onEnded?: () => void;
-  /** The video file is not on the phone: the parent sends the pupil back to the download. */
-  onMissing?: () => void;
+  rewatch?: boolean;
   after?: ReactNode;
 }) {
-  const [uris, setUris] = useState<Uris | null>(null);
-  const [missing, setMissing] = useState(false);
   const [ended, setEnded] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [playerKey, setPlayerKey] = useState(0);
   const boardRef = useRef<BoardVideoHandle>(null);
-
-  useEffect(() => {
-    let live = true;
-    void (async () => {
-      const [video, poster, captions] = await Promise.all([
-        localUriFor(topicCode, version.id, 'video'),
-        localUriFor(topicCode, version.id, 'poster'),
-        localUriFor(topicCode, version.id, 'captions'),
-      ]).catch((e: unknown) => {
-        console.warn('localUriFor failed', e);
-        return [null, null, null] as const;
-      });
-      if (!live) return;
-      if (video) setUris({ video, poster, captions });
-      else setMissing(true);
-    })();
-    return () => {
-      live = false;
-    };
-  }, [topicCode, version.id]);
+  const quality = useVideoQuality((s) => s.quality);
+  const videoUrl = pickVideo(version, quality).url;
 
   return (
     <>
       <BoardHeader breadcrumb={breadcrumb} title={title} journey={journey} />
       <View onLayout={onBoardLayout} style={styles.bleed}>
-        {uris ? (
-          <BoardVideo
-            key={playerKey}
-            ref={boardRef}
-            videoUri={uris.video}
-            posterUri={uris.poster}
-            captionsUri={uris.captions}
-            boardColour={version.boardColour}
-            visible={visible}
-            onEnded={() => {
-              setEnded(true);
-              onEnded?.();
-            }}
-            onFailed={() => setFailed(true)}
-          />
-        ) : missing ? (
-          <CalmError message={COPY.topic.videoMissing} onRetry={() => onMissing?.()} />
-        ) : null}
+        <BoardVideo
+          ref={boardRef}
+          videoUrl={videoUrl}
+          posterUrl={version.posterUrl}
+          captionsUrl={version.captionsUrl}
+          boardColour={version.boardColour}
+          visible={visible}
+          allowBack={rewatch}
+          onEnded={() => {
+            setEnded(true);
+            onEnded?.();
+          }}
+          onFailed={() => setFailed(true)}
+        />
       </View>
-      {failed && !ended ? (
-        <View style={styles.after}>
-          <CalmError
-            message={COPY.board.videoFailed}
-            onRetry={() => {
-              setFailed(false);
-              setPlayerKey((k) => k + 1);
-            }}
-          />
-          {after}
-        </View>
-      ) : null}
+      {failed && !ended ? <View style={styles.after}>{after}</View> : null}
       {ended ? (
         <View style={styles.after}>
-          <PillButton
-            variant="secondary"
-            label={COPY.board.watchAgain}
-            onPress={() => {
-              setEnded(false);
-              boardRef.current?.replay();
-              scrollToBoard();
-            }}
-          />
+          {rewatch ? (
+            <PillButton
+              variant="secondary"
+              label={COPY.board.watchAgain}
+              onPress={() => {
+                setEnded(false);
+                boardRef.current?.replay();
+                scrollToBoard();
+              }}
+            />
+          ) : null}
           {after}
         </View>
       ) : null}

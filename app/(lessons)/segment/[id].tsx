@@ -5,14 +5,14 @@ import { StyleSheet, View } from 'react-native';
 
 import { DevSignOut } from '@/components/auth/DevSignOut';
 import { BoardHeader } from '@/components/board/BoardHeader';
-import { TopicDownload } from '@/components/board/TopicDownload';
 import { useBoardScroll } from '@/components/board/useBoardScroll';
+import { usePreload } from '@/components/board/usePreload';
 import { VersionBoard } from '@/components/board/VersionBoard';
 import { CalmError } from '@/components/common/CalmError';
 import { COPY } from '@/components/common/copy';
 import { LoadingCalm } from '@/components/common/LoadingCalm';
 import { Screen } from '@/components/common/Screen';
-import { Body, Heading } from '@/components/common/Text';
+import { Body } from '@/components/common/Text';
 import { spacing } from '@/components/common/theme';
 import { OutcomeCard } from '@/components/lesson/OutcomeCard';
 import { WhyFlow } from '@/components/lesson/WhyFlow';
@@ -23,7 +23,7 @@ import { loadLessonContent, type LessonContent, type SegmentContent } from '@/da
 import type { EngineEvent } from '@/data/segmentEngine';
 import { fetchLastSeen } from '@/data/segmentRepo';
 import { MATERIALS_TOPIC } from '@/data/segments';
-import { loadTopicForPlay } from '@/data/topicMedia';
+import { loadTopicMedia } from '@/data/topicMedia';
 import { useSegment } from '@/data/useSegment';
 import { nextPart, outcomeOf, returnOnOpen } from '@/domain/outcome';
 import {
@@ -36,6 +36,7 @@ import {
   type AnswerRecord,
   type TryPlan,
 } from '@/domain/segmentScreen';
+import { canRewatch, preloadTarget, type PreloadInput, type TryStage } from '@/domain/streamPlan';
 import type { SegmentState, TriesResult } from '@/domain/tries';
 import type { TopicMedia } from '@/domain/videoPlan';
 
@@ -64,7 +65,7 @@ export default function Segment() {
 
   const mediaQuery = useQuery({
     queryKey: ['topicMedia', topicCode],
-    queryFn: () => loadTopicForPlay(topicCode),
+    queryFn: () => loadTopicMedia(topicCode),
     staleTime: Infinity,
     retry: false,
   });
@@ -84,7 +85,8 @@ export default function Segment() {
   const segment = useSegment(code);
   // Versions shown in this visit: newer than anything the server has yet.
   const [seenNow, setSeenNow] = useState<Record<string, number>>({});
-  const [downloaded, setDownloaded] = useState(false);
+  // D-82: where the try on screen is, and its check result, for preloading the next decided video.
+  const [progress, setProgress] = useState<TryProgress | null>(null);
   // A try with no verdict (safeguarding, S22) starts the same try again from a fresh answer.
   const [restarts, setRestarts] = useState(0);
 
@@ -118,10 +120,18 @@ export default function Segment() {
   }, [returning, send]);
 
   const retry = () => {
-    setDownloaded(false);
     void mediaQuery.refetch();
     void contentQuery.refetch();
   };
+
+  const media = mediaQuery.data;
+  const content = contentQuery.data;
+  const lesson = content?.kind === 'ok' ? content.content : null;
+  const lastSeen = { ...(lastSeenQuery.data ?? {}), ...seenNow };
+  const plan = lesson?.topic.segments[code] ? planTry(state, lesson.topic.segments[code].versions, lesson.interests, lastSeen) : null;
+  const tryKey = plan ? (plan.kind === 'ended' ? `ended-${state.round}` : `${state.round}-${plan.tryNumber}-${restarts}`) : '';
+  const here = progress?.key === tryKey ? progress : null;
+  usePreload(media?.kind === 'ok' ? media.media : null, code, lesson && plan ? segmentPreload(lesson, code, state, plan, here) : null);
 
   if ((mediaQuery.isError && !mediaQuery.isFetching) || (contentQuery.isError && !contentQuery.isFetching)) {
     console.warn('segment load failed', mediaQuery.error ?? contentQuery.error);
@@ -132,8 +142,6 @@ export default function Segment() {
       </Screen>
     );
   }
-  const media = mediaQuery.data;
-  const content = contentQuery.data;
   // Last-seen times only matter for try 1 of a later round (Relearn, a return); never wait otherwise.
   const needsLastSeen = state.phase === 'trying' && state.round > 1 && state.triesUsed === 0;
   if (!media || !content || !ready || (needsLastSeen && lastSeenQuery.isPending) || returning) {
@@ -160,19 +168,8 @@ export default function Segment() {
       </Screen>
     );
   }
-  if (!media.ready && !downloaded) {
-    return (
-      <Screen>
-        <Heading>{media.media.title ?? topicCode}</Heading>
-        <TopicDownload media={media.media} onReady={() => setDownloaded(true)} />
-      </Screen>
-    );
-  }
-
-  const lastSeen = { ...(lastSeenQuery.data ?? {}), ...seenNow };
-  const plan = planTry(state, seg.versions, content.content.interests, lastSeen);
+  if (!plan) return null;
   // A new try (or round) is a new key, so the board and the answer start fresh.
-  const tryKey = plan.kind === 'ended' ? `ended-${state.round}` : `${state.round}-${plan.tryNumber}-${restarts}`;
   return (
     <SegmentTry
       key={tryKey}
@@ -185,8 +182,29 @@ export default function Segment() {
       onMissing={retry}
       dispatch={dispatch}
       onRestart={() => setRestarts((n) => n + 1)}
+      onProgress={(stage, check) => setProgress({ key: tryKey, stage, check })}
     />
   );
+}
+
+type TryProgress = { key: string; stage: TryStage; check: PreloadInput['check'] };
+
+/** D-82: the one next video already decided for this screen (src/domain/streamPlan.ts). */
+function segmentPreload(lesson: LessonContent, code: string, state: SegmentState, plan: TryPlan, progress: TryProgress | null) {
+  const seg = lesson.topic.segments[code];
+  if (!seg) return null;
+  const next = nextPart(lesson.topic.segmentCodes, code);
+  const nextSeg = next.kind === 'segment' ? lesson.topic.segments[next.code] : undefined;
+  const onScreen = plan.kind === 'video' ? [plan.label] : [];
+  return preloadTarget({
+    stage: progress?.stage ?? 'watching',
+    check: progress?.check ?? null,
+    versions: seg.versions,
+    seen: [...state.versionsSeen, ...onScreen.filter((l) => !state.versionsSeen.includes(l))],
+    tryNumber: plan.kind === 'ended' ? 3 : plan.tryNumber,
+    interests: lesson.interests,
+    nextPart: next.kind === 'segment' && nextSeg ? { segmentCode: next.code, versions: nextSeg.versions } : null,
+  });
 }
 
 function SegmentTry({
@@ -199,6 +217,7 @@ function SegmentTry({
   onMissing,
   dispatch,
   onRestart,
+  onProgress,
 }: {
   code: string;
   plan: TryPlan;
@@ -209,10 +228,14 @@ function SegmentTry({
   onMissing: () => void;
   dispatch: (event: EngineEvent) => Promise<TriesResult>;
   onRestart: () => void;
+  onProgress: (stage: TryStage, check: PreloadInput['check']) => void;
 }) {
   const scroll = useBoardScroll();
   const [draft, onDraft] = useReducer(draftReducer, emptyDraft);
   const [answer, setAnswer] = useState<AnswerRecord | null>(null);
+  // D-82: once the answer and reason are sent, this version is not watched again.
+  const [stage, setStage] = useState<TryStage>('question');
+  const rewatch = canRewatch(stage);
   const [busy, setBusy] = useState(false);
 
   const topic = lesson.topic;
@@ -274,6 +297,10 @@ function SegmentTry({
         dispatch={dispatch}
         onGrow={scroll.scrollToEnd}
         onContinue={onRestart}
+        onStep={(step, check) => {
+          setStage(step);
+          onProgress(step, check);
+        }}
       />
     ) : (
       <YourTurn
@@ -296,7 +323,7 @@ function SegmentTry({
       <Screen>
         <BoardHeader breadcrumb={breadcrumb} title={seg.title} journey={journeyLabel} />
         {anotherWay}
-        <WorkedExampleCard example={seg.workedExample} topicCode={topic.topicCode} segmentCode={code} />
+        <WorkedExampleCard example={seg.workedExample} />
         {turn}
         {ForceVerdictPanel ? <ForceVerdictPanel /> : null}
         <DevSignOut />
@@ -317,7 +344,6 @@ function SegmentTry({
     <Screen onScroll={scroll.onScroll} scrollRef={scroll.scrollRef}>
       {anotherWay}
       <VersionBoard
-        topicCode={media.topicCode}
         version={version}
         breadcrumb={breadcrumb}
         title={seg.title}
@@ -326,7 +352,7 @@ function SegmentTry({
         onBoardLayout={scroll.onBoardLayout}
         scrollToBoard={scroll.scrollToBoard}
         onEnded={scroll.scrollToEnd}
-        onMissing={onMissing}
+        rewatch={rewatch}
         after={<View style={styles.turn}>{turn}</View>}
       />
       {ForceVerdictPanel ? <ForceVerdictPanel /> : null}

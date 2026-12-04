@@ -2,13 +2,13 @@ import { reserveExamPaper } from './exam';
 import { loadLessonContent } from './segmentContent';
 
 /**
- * Everything else a downloaded topic needs with no network (runbook S38 item
- * 1; CLAUDE.md rule 5): the lesson content (every part, question, reason and
- * worked example, without accepted answers) and the reserved exam paper
- * (questions without the key, D-76). Videos, posters, captions and photos are
- * in src/data/videoCache.ts.
+ * The text a topic keeps on the phone (runbook S38 item 1; D-82): the lesson
+ * content (every part, question, reason and worked example, without accepted
+ * answers) and the reserved exam paper (questions without the key, D-76), so
+ * the exam can be sat offline. Videos, posters, captions and photos are never
+ * saved: they stream live (src/data/videoStream.ts).
  *
- * Run with the download and again on each topic visit, so the phone copy
+ * Run on each topic visit, so the phone copy
  * follows the content version and the next sitting. Never throws: offline it
  * leaves the copies that are already on the phone.
  */
