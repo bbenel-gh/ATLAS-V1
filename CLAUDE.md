@@ -1,6 +1,6 @@
 # ATLAS V1: instructions for Claude Code
 
-Version: 24 November 2026. This file replaces every earlier CLAUDE.md (the August Expo file and any Flutter file).
+Version: 4 December 2026 (D-82 live video). This file replaces every earlier CLAUDE.md (the August Expo file and any Flutter file).
 Only Bright may change this file.
 
 ## Sprint mode (D-30, set by Bright on 24 November 2026, overrides the shift protocol below)
@@ -69,7 +69,7 @@ Ignore anything from earlier ATLAS documents about: KG to SHS or nursing scope, 
 
 - Expo (latest stable SDK), React Native, TypeScript strict mode, Expo Router
 - Supabase: Postgres with Row Level Security, Auth, Storage, Edge Functions (TypeScript)
-- Videos: MP4 files on Cloudflare R2, downloaded once with `expo-file-system` and played from the phone
+- Videos: MP4 files on Cloudflare R2, streamed live with expo-video. Nothing is saved to the phone (D-82). Only the next video already decided is preloaded, in memory
 - State: Zustand for UI state, TanStack Query for server state
 - Validation: zod for the content file and for every AI output
 - Tests: Jest for everything in `src/domain`
@@ -82,7 +82,7 @@ Ignore anything from earlier ATLAS documents about: KG to SHS or nursing scope, 
 ```
 app/                     routes: (auth)/, onboarding/, home/, topic/[id]/, segment/[id]/, exam/[id]/, results/[id]/, admin/ (web only)
 src/domain/              pure TypeScript rules: routing.ts, tries.ts, mastery.ts, examTimer.ts, scoring.ts. No React imports. Fully unit tested.
-src/data/                Supabase client, content loader (contentSchema.ts), video cache, offline queue
+src/data/                Supabase client, content loader (contentSchema.ts), video streaming, offline queue
 src/components/          UI pieces by feature (lesson, board, exam, admin, common)
 supabase/migrations/     SQL migrations only. Never change the database by hand.
 supabase/functions/      ai-overview, ai-check, ai-mark-theory, ai-read-handwriting, pupil-signin
@@ -102,7 +102,7 @@ Video and audio files never go in the repo. They live in `C:\ATLAS\media` and on
 2. Never send a pupil's name to the AI. Send `pupil_id`, the question and the pupil's words only.
 3. Parse every AI output with zod. Invalid output: retry once, then return `{ fallback: true }` and the app offers tap options.
 4. Choosing the next video is the rule in `src/domain/routing.ts`. It is never an AI call.
-5. The network never traps a pupil mid-lesson. Videos are cached. If an AI check fails or times out (20 seconds), offer tap options and queue the text.
+5. The network never traps a pupil mid-lesson. If the connection drops, the board pauses with a calm line and carries on from the same point when it returns. If an AI check fails or times out (20 seconds), offer tap options and queue the text.
 6. No streaks, XP, badges, leaderboards, red flashes, guilt messages or time pressure outside the exam.
 7. Copy is calm, second person, short sentences. No exclamation marks. No em dashes.
 8. Row Level Security on every table. A pupil reads only their own rows, a teacher their own class, an admin everything.
@@ -132,7 +132,7 @@ Segment and overview videos use the "board" style: handwriting on a paper-colour
 - The video area has no frame, no shadow and no visible player controls. Its background matches the board colour exactly.
 - It starts automatically. Tap the board to pause or continue. It pauses when the app goes to the background or the board scrolls off screen.
 - Captions come from a timed cue file per video version and follow the video frame by frame.
-- At the end the last frame stays on screen, then the check question appears below it. "Watch again" restarts the same version.
+- At the end the last frame stays on screen, then the check question appears below it. "Watch again" restarts the same version, but only until the pupil sends their answer and reason. After that the video is not shown again; help comes from a different version (D-82).
 
 ## Look
 

@@ -142,14 +142,16 @@ describe('chooseRelearnVersion', () => {
   });
 
   it('with every version seen, picks the best match by codes', () => {
-    expect(chooseRelearnVersion(versions, ['a', 'b', 'c'], ['1C-M1'], ['market'], { a: 300, b: 100, c: 200 })).toBe(
+    // D-82: times changed so the winner is not the version shown last (a: 300 before).
+    expect(chooseRelearnVersion(versions, ['a', 'b', 'c'], ['1C-M1'], ['market'], { a: 100, b: 300, c: 200 })).toBe(
       'a',
     );
   });
 
   it('with every version seen and codes tied, picks the most interest overlap', () => {
     expect(
-      chooseRelearnVersion(versions, ['a', 'b', 'c'], ['1C-M2'], ['market'], { a: 100, b: 100, c: 300 }),
+      // D-82: times changed so the winner is not the version shown last (c: 300 before).
+      chooseRelearnVersion(versions, ['a', 'b', 'c'], ['1C-M2'], ['market'], { a: 300, b: 100, c: 100 }),
     ).toBe('c');
   });
 
@@ -163,6 +165,28 @@ describe('chooseRelearnVersion', () => {
 
   it('breaks a full tie, including the time, by alphabetical label', () => {
     expect(chooseRelearnVersion(versions, ['a', 'b', 'c'], ['1C-M2'], [], { b: 100, c: 100 })).toBe('b');
+  });
+
+  // D-82 (Bright): once a pupil has answered on a version, it is not shown again
+  // next; help comes from a different explanation.
+  it('never picks the version shown last when another version exists, even if it matches best', () => {
+    expect(chooseRelearnVersion(versions, ['a', 'b', 'c'], ['1C-M1'], ['football'], { a: 300, b: 100, c: 200 })).toBe(
+      'c',
+    );
+  });
+
+  it('with two versions both seen, picks the one not shown last', () => {
+    const two = [v('a', ['1C-M1']), v('b', ['1C-M2'])];
+    expect(chooseRelearnVersion(two, ['a', 'b'], ['1C-M1'], [], { a: 200, b: 100 })).toBe('b');
+    expect(chooseRelearnVersion(two, ['a', 'b'], ['1C-M2'], [], { a: 100, b: 200 })).toBe('a');
+  });
+
+  it('with only one version, shows it again (nothing else exists)', () => {
+    expect(chooseRelearnVersion([v('a')], ['a'], [], [], { a: 100 })).toBe('a');
+  });
+
+  it('with no times known, falls back to the plain order', () => {
+    expect(chooseRelearnVersion(versions, ['a', 'b', 'c'], ['1C-M1'], [], {})).toBe('a');
   });
 
   it('throws when the segment has no versions', () => {
