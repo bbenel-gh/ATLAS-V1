@@ -1,0 +1,844 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-05T16:20:25.068Z",
+  "title": "Design System: ATLAS",
+  "extensions": {
+    "colorMeta": {
+      "night-ground": {
+        "role": "neutral",
+        "displayName": "Deep Navy",
+        "canonical": "#0B1A3F",
+        "tonalRamp": [
+          "#141E39",
+          "#1E3367",
+          "#244699",
+          "#2657CF",
+          "#587DDA",
+          "#8FA7E0",
+          "#C2CEEA",
+          "#EDF0F8"
+        ]
+      },
+      "night-surface": {
+        "role": "neutral",
+        "displayName": "Surface Navy",
+        "canonical": "#13285C",
+        "tonalRamp": [
+          "#151F37",
+          "#203464",
+          "#284795",
+          "#2B59C9",
+          "#5C7FD6",
+          "#92A8DD",
+          "#C4CEE9",
+          "#EDF0F7"
+        ]
+      },
+      "night-raised": {
+        "role": "neutral",
+        "displayName": "Raised Navy",
+        "canonical": "#1A3370",
+        "tonalRamp": [
+          "#161F37",
+          "#223563",
+          "#2A4992",
+          "#2F5BC5",
+          "#5F81D3",
+          "#94A9DB",
+          "#C5CFE8",
+          "#EEF0F7"
+        ]
+      },
+      "night-text": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5E5E5E",
+          "#7A7A7A",
+          "#999999",
+          "#B8B8B8",
+          "#D6D6D6",
+          "#F2F2F2"
+        ]
+      },
+      "night-text-soft": {
+        "role": "neutral",
+        "displayName": "Mist",
+        "canonical": "#C3CDEA",
+        "tonalRamp": [
+          "#1A2033",
+          "#29365B",
+          "#364B86",
+          "#415EB4",
+          "#6C83C6",
+          "#9CAAD3",
+          "#C9D0E4",
+          "#EFF0F6"
+        ]
+      },
+      "night-primary": {
+        "role": "primary",
+        "displayName": "Royal Blue",
+        "canonical": "#2E5BFF",
+        "tonalRamp": [
+          "#0C1740",
+          "#0E2576",
+          "#0B2FB2",
+          "#0236F3",
+          "#3C64F6",
+          "#7E97F1",
+          "#BAC6F3",
+          "#EBEEFA"
+        ]
+      },
+      "night-on-primary": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5E5E5E",
+          "#7A7A7A",
+          "#999999",
+          "#B8B8B8",
+          "#D6D6D6",
+          "#F2F2F2"
+        ]
+      },
+      "night-accent": {
+        "role": "secondary",
+        "displayName": "Hot Pink",
+        "canonical": "#FF3D9A",
+        "tonalRamp": [
+          "#400C25",
+          "#760E40",
+          "#B20B5B",
+          "#F30275",
+          "#F63C95",
+          "#F17EB5",
+          "#F3BAD5",
+          "#FAEBF2"
+        ]
+      },
+      "night-accent-text": {
+        "role": "secondary",
+        "displayName": "Pink Text",
+        "canonical": "#FF85BF",
+        "tonalRamp": [
+          "#400C25",
+          "#760E40",
+          "#B20B5A",
+          "#F30274",
+          "#F63C94",
+          "#F17EB5",
+          "#F3BAD5",
+          "#FAEBF2"
+        ]
+      },
+      "night-on-accent": {
+        "role": "neutral",
+        "displayName": "Deep Navy",
+        "canonical": "#0B1A3F",
+        "tonalRamp": [
+          "#141E39",
+          "#1E3367",
+          "#244699",
+          "#2657CF",
+          "#587DDA",
+          "#8FA7E0",
+          "#C2CEEA",
+          "#EDF0F8"
+        ]
+      },
+      "night-accent-soft": {
+        "role": "secondary",
+        "displayName": "Plum Wash",
+        "canonical": "#3A1D55",
+        "tonalRamp": [
+          "#271933",
+          "#43295C",
+          "#603587",
+          "#7D3FB5",
+          "#9B6BC7",
+          "#B99BD4",
+          "#D7C8E4",
+          "#F2EFF6"
+        ]
+      },
+      "night-line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#2A4382",
+        "tonalRamp": [
+          "#192034",
+          "#28375D",
+          "#344C89",
+          "#3D60B8",
+          "#6A84C8",
+          "#9AABD5",
+          "#C8D0E5",
+          "#EEF1F6"
+        ]
+      },
+      "night-notice": {
+        "role": "tertiary",
+        "displayName": "Marigold",
+        "canonical": "#FFC15A",
+        "tonalRamp": [
+          "#402D0C",
+          "#764F0E",
+          "#B2730B",
+          "#F39802",
+          "#F6B03C",
+          "#F1C67E",
+          "#F3DDBA",
+          "#FAF4EB"
+        ]
+      },
+      "night-notice-soft": {
+        "role": "tertiary",
+        "displayName": "Notice Wash",
+        "canonical": "#3A3320",
+        "tonalRamp": [
+          "#2E2A1F",
+          "#514933",
+          "#766946",
+          "#9D8A58",
+          "#B4A57E",
+          "#C8BFA7",
+          "#DEDACE",
+          "#F4F3F0"
+        ]
+      },
+      "classic-ground": {
+        "role": "neutral",
+        "displayName": "Cream",
+        "canonical": "#F5EEDC",
+        "tonalRamp": [
+          "#352D18",
+          "#5F4F25",
+          "#8D7330",
+          "#BD9838",
+          "#CDB065",
+          "#D7C698",
+          "#E6DDC6",
+          "#F6F4EE"
+        ]
+      },
+      "classic-surface": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#FFF9EC",
+        "tonalRamp": [
+          "#40300C",
+          "#76550E",
+          "#B27D0B",
+          "#F3A702",
+          "#F6BB3C",
+          "#F1CD7E",
+          "#F3E1BA",
+          "#FAF5EB"
+        ]
+      },
+      "classic-raised": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5E5E5E",
+          "#7A7A7A",
+          "#999999",
+          "#B8B8B8",
+          "#D6D6D6",
+          "#F2F2F2"
+        ]
+      },
+      "classic-text": {
+        "role": "neutral",
+        "displayName": "Near Black",
+        "canonical": "#17130E",
+        "tonalRamp": [
+          "#2D2720",
+          "#4F4436",
+          "#73614A",
+          "#987E5D",
+          "#B09C82",
+          "#C6B9AA",
+          "#DDD7CF",
+          "#F4F2F0"
+        ]
+      },
+      "classic-text-soft": {
+        "role": "neutral",
+        "displayName": "Umber",
+        "canonical": "#584F44",
+        "tonalRamp": [
+          "#2A2723",
+          "#49433C",
+          "#695F54",
+          "#8A7C6B",
+          "#A59A8D",
+          "#BFB8B0",
+          "#DAD7D3",
+          "#F3F2F1"
+        ]
+      },
+      "classic-primary": {
+        "role": "primary",
+        "displayName": "Ink Black",
+        "canonical": "#17130E",
+        "tonalRamp": [
+          "#2D2720",
+          "#4F4436",
+          "#73614A",
+          "#987E5D",
+          "#B09C82",
+          "#C6B9AA",
+          "#DDD7CF",
+          "#F4F2F0"
+        ]
+      },
+      "classic-on-primary": {
+        "role": "neutral",
+        "displayName": "Warm Paper",
+        "canonical": "#FFF9EC",
+        "tonalRamp": [
+          "#40300C",
+          "#76550E",
+          "#B27D0B",
+          "#F3A702",
+          "#F6BB3C",
+          "#F1CD7E",
+          "#F3E1BA",
+          "#FAF5EB"
+        ]
+      },
+      "classic-accent": {
+        "role": "secondary",
+        "displayName": "Burnt Orange",
+        "canonical": "#A84500",
+        "tonalRamp": [
+          "#40220C",
+          "#76390E",
+          "#B24F0B",
+          "#F36502",
+          "#F6883C",
+          "#F1AD7E",
+          "#F3D1BA",
+          "#FAF1EB"
+        ]
+      },
+      "classic-accent-text": {
+        "role": "secondary",
+        "displayName": "Burnt Orange",
+        "canonical": "#A84500",
+        "tonalRamp": [
+          "#40220C",
+          "#76390E",
+          "#B24F0B",
+          "#F36502",
+          "#F6883C",
+          "#F1AD7E",
+          "#F3D1BA",
+          "#FAF1EB"
+        ]
+      },
+      "classic-on-accent": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#262626",
+          "#424242",
+          "#5E5E5E",
+          "#7A7A7A",
+          "#999999",
+          "#B8B8B8",
+          "#D6D6D6",
+          "#F2F2F2"
+        ]
+      },
+      "classic-accent-soft": {
+        "role": "secondary",
+        "displayName": "Peach Wash",
+        "canonical": "#F6DCC4",
+        "tonalRamp": [
+          "#3A2513",
+          "#69411C",
+          "#9C5C21",
+          "#D37722",
+          "#DD9655",
+          "#E2B68D",
+          "#EBD5C1",
+          "#F8F2ED"
+        ]
+      },
+      "classic-line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#DCCFB2",
+        "tonalRamp": [
+          "#302A1C",
+          "#564A2F",
+          "#7E6A3F",
+          "#A78C4D",
+          "#BCA676",
+          "#CDC0A2",
+          "#E1DACC",
+          "#F5F3EF"
+        ]
+      },
+      "classic-notice": {
+        "role": "tertiary",
+        "displayName": "Ochre Brown",
+        "canonical": "#7A5600",
+        "tonalRamp": [
+          "#40310C",
+          "#76580E",
+          "#B2800B",
+          "#F3AC02",
+          "#F6BF3C",
+          "#F1CF7E",
+          "#F3E2BA",
+          "#FAF5EB"
+        ]
+      },
+      "classic-notice-soft": {
+        "role": "tertiary",
+        "displayName": "Notice Wash",
+        "canonical": "#F3E3B5",
+        "tonalRamp": [
+          "#392F13",
+          "#68541D",
+          "#9A7B22",
+          "#D1A424",
+          "#DCB956",
+          "#E1CC8E",
+          "#EBE0C2",
+          "#F8F5ED"
+        ]
+      },
+      "board": {
+        "role": "neutral",
+        "displayName": "Board Paper",
+        "canonical": "#F6F0E6",
+        "tonalRamp": [
+          "#33291A",
+          "#5B482A",
+          "#866837",
+          "#B38942",
+          "#C5A46D",
+          "#D3BE9D",
+          "#E4DAC9",
+          "#F6F3EF"
+        ]
+      },
+      "board-ink": {
+        "role": "neutral",
+        "displayName": "Board Ink",
+        "canonical": "#1C2740",
+        "tonalRamp": [
+          "#1C2231",
+          "#2E3A57",
+          "#3E527F",
+          "#4B68A9",
+          "#758BBD",
+          "#A1AFCE",
+          "#CBD2E1",
+          "#EFF1F5"
+        ]
+      },
+      "board-muted": {
+        "role": "neutral",
+        "displayName": "Board Muted",
+        "canonical": "#6B6558",
+        "tonalRamp": [
+          "#292724",
+          "#47443D",
+          "#666156",
+          "#867F6F",
+          "#A29C90",
+          "#BDBAB2",
+          "#D9D7D3",
+          "#F3F3F2"
+        ]
+      },
+      "board-line": {
+        "role": "neutral",
+        "displayName": "Board Line",
+        "canonical": "#E4DCCB",
+        "tonalRamp": [
+          "#2F291E",
+          "#534832",
+          "#796844",
+          "#A08854",
+          "#B6A47C",
+          "#CABEA5",
+          "#DFD9CD",
+          "#F5F3F0"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Rare large moments. Fraunces 600, 40/48."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Screen titles (code size 'title'), e.g. Settings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card and section headings (code size 'heading')."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All reading text. Inter 16/24."
+      },
+      "body-strong": {
+        "displayName": "Body Strong",
+        "purpose": "Button and choice labels, tile names."
+      },
+      "small": {
+        "displayName": "Small",
+        "purpose": "Hints under a name, as on Settings tiles."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase Plex Mono in text-soft: field labels and short metadata (segment code, who set a topic)."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Smallest metadata."
+      },
+      "hand": {
+        "displayName": "Board Hand",
+        "purpose": "Caveat 700 (Caveat_700Bold). Board-related text only, never app chrome."
+      }
+    },
+    "looks": {
+      "palettes": [
+        "night",
+        "classic"
+      ],
+      "styles": [
+        "flat",
+        "glass",
+        "soft",
+        "clay",
+        "liquid"
+      ],
+      "default": {
+        "palette": "night",
+        "style": "flat"
+      },
+      "dashboard": "Always Night + Flat.",
+      "source": "buildLook(palette, style, { blur }) in src/components/common/themes.ts",
+      "canBlur": "src/domain/appearance.ts: false with reduce transparency; true on iOS; on Android only API >= 31 and total memory >= 3.3 GiB; false elsewhere (web).",
+      "usesShadow": [
+        "soft",
+        "clay"
+      ],
+      "usesBlur": [
+        "glass",
+        "liquid"
+      ]
+    },
+    "surfaces": {
+      "flat": {
+        "cardRadius": 16,
+        "fieldRadius": 16,
+        "border": "1px line",
+        "card": "surface",
+        "selected": "accentSoft fill, 1px accent border",
+        "trackEmpty": "line",
+        "glows": "none",
+        "blur": "none"
+      },
+      "glass": {
+        "cardRadius": 24,
+        "fieldRadius": 18,
+        "border": "1px white edge, alpha 0.22 Night / 0.75 Classic",
+        "card": "surface at 0.55 with blur, 0.80 frosted",
+        "secondaryButton": "surface at 0.50",
+        "input": "surface at 0.85",
+        "primaryButton": "primary fill, 1px white rim at 0.30",
+        "selected": "accent at 0.22 Night / 0.16 Classic, 1px accent border",
+        "trackEmpty": "text at 0.16",
+        "glows": "strength 1",
+        "blur": "intensity 40, tint by scheme"
+      },
+      "liquid": {
+        "cardRadius": 28,
+        "fieldRadius": 22,
+        "border": "1.5px white rim, alpha 0.62 Night / 0.95 Classic",
+        "card": "surface at 0.46 with blur, 0.66 frosted",
+        "secondaryButton": "surface at 0.45",
+        "input": "surface at 0.85",
+        "primaryButton": "primary fill, 1.5px white rim at 0.50",
+        "selected": "accent at 0.26 Night / 0.18 Classic, 1.5px accent border",
+        "trackEmpty": "text at 0.18",
+        "glows": "strength 1.25",
+        "blur": "intensity 60, tint by scheme",
+        "sheen": "yes"
+      },
+      "soft": {
+        "cardRadius": 24,
+        "fieldRadius": 18,
+        "border": "none",
+        "ground": "Night: surface (#13285C); Classic: bg",
+        "card": "ground colour, raised shadow",
+        "input": "ground colour, pressed shadow",
+        "selected": "accentSoft, 1px accent border, pressed shadow",
+        "trackEmpty": "black 0.30 Night / notice 0.14 Classic"
+      },
+      "clay": {
+        "cardRadius": 28,
+        "fieldRadius": 20,
+        "border": "none",
+        "card": "raised colour, puffy shadow",
+        "secondaryButton": "surface, puffy shadow",
+        "input": "surface, inset shadow",
+        "selected": "accentSoft, 1px accent border, puffy shadow",
+        "trackEmpty": "black 0.30 Night / notice 0.14 Classic"
+      }
+    },
+    "shadows": [
+      {
+        "name": "soft-raised-night",
+        "value": "-7px -7px 16px rgba(255,255,255,0.12), 7px 7px 18px rgba(0,0,0,0.55)",
+        "purpose": "Soft cards, Night."
+      },
+      {
+        "name": "soft-raised-small-night",
+        "value": "-3px -3px 8px rgba(255,255,255,0.12), 3px 3px 9px rgba(0,0,0,0.55)",
+        "purpose": "Soft buttons, Night."
+      },
+      {
+        "name": "soft-pressed-night",
+        "value": "inset 3px 3px 7px rgba(0,0,0,0.55), inset -3px -3px 7px rgba(255,255,255,0.12)",
+        "purpose": "Soft fields and selected option, Night."
+      },
+      {
+        "name": "soft-raised-classic",
+        "value": "-7px -7px 16px rgba(255,255,255,0.95), 7px 7px 18px rgba(122,86,0,0.22)",
+        "purpose": "Soft cards, Classic (shade tinted with notice ochre)."
+      },
+      {
+        "name": "soft-raised-small-classic",
+        "value": "-3px -3px 8px rgba(255,255,255,0.95), 3px 3px 9px rgba(122,86,0,0.22)",
+        "purpose": "Soft buttons, Classic."
+      },
+      {
+        "name": "soft-pressed-classic",
+        "value": "inset 3px 3px 7px rgba(122,86,0,0.22), inset -3px -3px 7px rgba(255,255,255,0.95)",
+        "purpose": "Soft fields and selected option, Classic."
+      },
+      {
+        "name": "clay-puffy-night",
+        "value": "0px 10px 20px rgba(0,0,0,0.26), inset -6px -8px 14px rgba(0,0,0,0.18), inset 6px 6px 12px rgba(255,255,255,0.2)",
+        "purpose": "Clay cards, secondary buttons, selected option, Night."
+      },
+      {
+        "name": "clay-puffy-classic",
+        "value": "0px 10px 20px rgba(122,86,0,0.18), inset -6px -8px 14px rgba(122,86,0,0.1), inset 6px 6px 12px rgba(255,255,255,0.95)",
+        "purpose": "Clay cards, secondary buttons, selected option, Classic."
+      },
+      {
+        "name": "clay-field-night",
+        "value": "inset 3px 4px 8px rgba(0,0,0,0.18), inset -2px -2px 6px rgba(255,255,255,0.2)",
+        "purpose": "Clay fields, Night."
+      },
+      {
+        "name": "clay-field-classic",
+        "value": "inset 3px 4px 8px rgba(122,86,0,0.1), inset -2px -2px 6px rgba(255,255,255,0.95)",
+        "purpose": "Clay fields, Classic."
+      },
+      {
+        "name": "clay-button-night",
+        "value": "0px 6px 12px rgba(0,0,0,0.25), inset 0px -3px 6px rgba(0,0,0,0.2), inset 0px 3px 6px rgba(255,255,255,0.35)",
+        "purpose": "Clay primary button, Night."
+      },
+      {
+        "name": "clay-button-classic",
+        "value": "0px 6px 12px rgba(0,0,0,0.16), inset 0px -3px 6px rgba(0,0,0,0.2), inset 0px 3px 6px rgba(255,255,255,0.35)",
+        "purpose": "Clay primary button, Classic."
+      }
+    ],
+    "sheen": [
+      {
+        "name": "liquid-sheen-night",
+        "value": "linear-gradient(160deg, rgba(255,255,255,0.26) 0%, rgba(255,255,255,0) 34%, rgba(255,255,255,0) 72%, rgba(255,255,255,0.1) 100%)",
+        "purpose": "Light sweep over Liquid glass surfaces, Night."
+      },
+      {
+        "name": "liquid-sheen-classic",
+        "value": "linear-gradient(160deg, rgba(255,255,255,0.7) 0%, rgba(255,255,255,0) 34%, rgba(255,255,255,0) 72%, rgba(255,255,255,0.35) 100%)",
+        "purpose": "Light sweep over Liquid glass surfaces, Classic."
+      }
+    ],
+    "glows": [
+      {
+        "name": "night",
+        "value": "royal blue at 0.55 (size 1.0, x 0.18, y 0.14); hot pink at 0.40 (size 0.9, x 0.82, y 0.45); royal blue at 0.35 (size 1.0, x 0.30, y 0.82)",
+        "purpose": "Radial light pools behind Glass (x1) and Liquid glass (x1.25 alpha). Size is a share of screen width; x, y shares of width and height."
+      },
+      {
+        "name": "classic",
+        "value": "accentSoft at 0.95, noticeSoft at 0.90, accent at 0.12, same positions; alpha capped at 1",
+        "purpose": "Pale peach and sand light so ink text stays readable."
+      }
+    ],
+    "scrim": [
+      {
+        "name": "scrim-night",
+        "value": "rgba(0,0,0,0.6)",
+        "purpose": "Behind a sheet or dialog, Night."
+      },
+      {
+        "name": "scrim-classic",
+        "value": "rgba(23,19,14,0.4)",
+        "purpose": "Behind a sheet or dialog, Classic."
+      }
+    ],
+    "focusRing": {
+      "value": "outline: 2px solid accent; outline-offset: 2px",
+      "purpose": "Every touchable and field, drawn outside so layout never shifts."
+    },
+    "motion": [
+      {
+        "name": "press",
+        "value": "instant opacity 0.85-0.9 and scale 0.96-0.985, no transition",
+        "purpose": "Press feedback on buttons, pills, cards and tiles; safe under reduced motion."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Main action pill, Night + Flat. Palette primary fill.",
+      "html": "<button class=\"ds-btn-primary\">Continue</button>",
+      "css": ".ds-btn-primary { background: #2E5BFF; color: #FFFFFF; border: 1px solid #2E5BFF; border-radius: 999px; min-height: 48px; min-width: 48px; padding: 12px 24px; font-family: Inter, system-ui, sans-serif; font-weight: 600; font-size: 16px; line-height: 24px; cursor: pointer; } .ds-btn-primary:active { opacity: 0.85; transform: scale(0.98); } .ds-btn-primary:focus-visible { outline: 2px solid #FF3D9A; outline-offset: 2px; } .ds-btn-primary:disabled { opacity: 0.4; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Surface pill for secondary actions such as Watch again.",
+      "html": "<button class=\"ds-btn-secondary\">Watch again</button>",
+      "css": ".ds-btn-secondary { background: #13285C; color: #FFFFFF; border: 1px solid #2A4382; border-radius: 999px; min-height: 48px; padding: 12px 24px; font-family: Inter, system-ui, sans-serif; font-weight: 600; font-size: 16px; line-height: 24px; cursor: pointer; } .ds-btn-secondary:active { opacity: 0.85; transform: scale(0.98); } .ds-btn-secondary:focus-visible { outline: 2px solid #FF3D9A; outline-offset: 2px; }"
+    },
+    {
+      "name": "Choice Pill",
+      "kind": "chip",
+      "refersTo": "choice-pill",
+      "description": "A pick from a set or a toggle. Selected fills with the highlight; never marked right or wrong.",
+      "html": "<div class=\"ds-choices\"><button class=\"ds-choice\" aria-pressed=\"true\">Plants</button><button class=\"ds-choice\" aria-pressed=\"false\">Football</button></div>",
+      "css": ".ds-choices { display: flex; gap: 12px; flex-wrap: wrap; } .ds-choice { background: #13285C; color: #FFFFFF; border: 1px solid #2A4382; border-radius: 999px; min-height: 48px; padding: 12px 24px; font-family: Inter, system-ui, sans-serif; font-weight: 600; font-size: 16px; cursor: pointer; } .ds-choice[aria-pressed=\"true\"] { background: #FF3D9A; border-color: #FF3D9A; color: #0B1A3F; } .ds-choice:active { opacity: 0.85; transform: scale(0.98); } .ds-choice:focus-visible { outline: 2px solid #FF3D9A; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "Pill input with an uppercase mono label; focus turns the border and ring to the highlight.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Your first name</span><input class=\"ds-input\" placeholder=\"Type here\"></label>",
+      "css": ".ds-field { display: flex; flex-direction: column; gap: 8px; } .ds-field-label { font-family: 'IBM Plex Mono', ui-monospace, monospace; font-weight: 500; font-size: 13px; line-height: 18px; letter-spacing: 0.4px; text-transform: uppercase; color: #C3CDEA; } .ds-input { background: #13285C; color: #FFFFFF; border: 1px solid #2A4382; border-radius: 999px; min-height: 48px; padding: 12px 24px; font-family: Inter, system-ui, sans-serif; font-size: 16px; line-height: 24px; caret-color: #FFFFFF; } .ds-input::placeholder { color: #C3CDEA; } .ds-input:focus-visible { border-color: #FF3D9A; outline: 2px solid #FF3D9A; outline-offset: 2px; }"
+    },
+    {
+      "name": "Topic Card",
+      "kind": "card",
+      "refersTo": "home-card",
+      "description": "Home card that is one button: heading, muted parts line and the quiet progress track.",
+      "html": "<button class=\"ds-card\"><span class=\"ds-card-title\">Diversity of Matter: Materials</span><span class=\"ds-card-body\">5 parts</span><span class=\"ds-track\"><i class=\"on\"></i><i class=\"on\"></i><i></i><i></i><i></i></span></button>",
+      "css": ".ds-card { display: flex; flex-direction: column; align-items: stretch; gap: 8px; text-align: left; width: 100%; background: #13285C; border: 1px solid #2A4382; border-radius: 16px; padding: 24px; color: #FFFFFF; cursor: pointer; } .ds-card:active { opacity: 0.9; transform: scale(0.985); } .ds-card:focus-visible { outline: 2px solid #FF3D9A; outline-offset: 2px; } .ds-card-title { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 20px; line-height: 28px; } .ds-card-body { font-family: Inter, system-ui, sans-serif; font-size: 16px; line-height: 24px; color: #C3CDEA; } .ds-track { display: flex; gap: 6px; padding-top: 8px; } .ds-track i { flex: 1; max-width: 56px; height: 6px; border-radius: 3px; background: #2A4382; } .ds-track i.on { background: #FF3D9A; }"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "refersTo": "icon-button",
+      "description": "48px round button with one Feather icon; screen-reader label only.",
+      "html": "<button class=\"ds-icon-btn\" aria-label=\"Change how ATLAS looks\"><svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><line x1=\"4\" y1=\"21\" x2=\"4\" y2=\"14\"/><line x1=\"4\" y1=\"10\" x2=\"4\" y2=\"3\"/><line x1=\"12\" y1=\"21\" x2=\"12\" y2=\"12\"/><line x1=\"12\" y1=\"8\" x2=\"12\" y2=\"3\"/><line x1=\"20\" y1=\"21\" x2=\"20\" y2=\"16\"/><line x1=\"20\" y1=\"12\" x2=\"20\" y2=\"3\"/><line x1=\"1\" y1=\"14\" x2=\"7\" y2=\"14\"/><line x1=\"9\" y1=\"8\" x2=\"15\" y2=\"8\"/><line x1=\"17\" y1=\"16\" x2=\"23\" y2=\"16\"/></svg></button>",
+      "css": ".ds-icon-btn { width: 48px; height: 48px; border-radius: 24px; display: inline-flex; align-items: center; justify-content: center; background: #13285C; border: 1px solid #2A4382; color: #FFFFFF; cursor: pointer; } .ds-icon-btn:active { opacity: 0.85; transform: scale(0.96); } .ds-icon-btn:focus-visible { outline: 2px solid #FF3D9A; outline-offset: 2px; }"
+    },
+    {
+      "name": "Look Tile",
+      "kind": "custom",
+      "description": "Settings radio tile: live miniature of the look it gives, name and hint; selected gets a 2px highlight ring and check badge. Shown here selected: Classic + Clay miniature inside a Night + Flat tile.",
+      "html": "<button class=\"ds-tile\" role=\"radio\" aria-checked=\"true\"><span class=\"ds-mini\"><span class=\"ds-mini-card\"><span class=\"ds-mini-title\">Aa</span><span class=\"ds-mini-track\"><i class=\"on\"></i><i class=\"on\"></i><i></i><i></i></span><span class=\"ds-mini-btn\"></span></span></span><span class=\"ds-tile-name\">Clay <b class=\"ds-check\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><polyline points=\"20 6 9 17 4 12\"/></svg></b></span><span class=\"ds-tile-hint\">Soft and puffy</span></button>",
+      "css": ".ds-tile { display: flex; flex-direction: column; gap: 8px; min-width: 140px; width: 180px; padding: 8px; text-align: left; background: #13285C; border: 2px solid #FF3D9A; border-radius: 16px; color: #FFFFFF; cursor: pointer; } .ds-tile:active { opacity: 0.9; transform: scale(0.98); } .ds-tile:focus-visible { outline: 2px solid #FF3D9A; outline-offset: 2px; } .ds-mini { display: flex; flex-direction: column; justify-content: center; height: 112px; padding: 12px; border-radius: 14px; background: #F5EEDC; } .ds-mini-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 16px; background: #FFFFFF; box-shadow: 0px 10px 20px rgba(122,86,0,0.18), inset -6px -8px 14px rgba(122,86,0,0.1), inset 6px 6px 12px rgba(255,255,255,0.95); } .ds-mini-title { font-family: Fraunces, Georgia, serif; font-weight: 600; font-size: 18px; line-height: 22px; color: #17130E; } .ds-mini-track { display: flex; gap: 4px; } .ds-mini-track i { flex: 1; height: 4px; border-radius: 2px; background: rgba(122,86,0,0.14); } .ds-mini-track i.on { background: #A84500; } .ds-mini-btn { height: 14px; width: 60%; border-radius: 7px; background: #17130E; } .ds-tile-name { display: flex; align-items: center; gap: 8px; padding: 0 4px; font-family: Inter, system-ui, sans-serif; font-weight: 600; font-size: 16px; } .ds-check { width: 20px; height: 20px; border-radius: 10px; background: #FF3D9A; color: #0B1A3F; display: inline-flex; align-items: center; justify-content: center; } .ds-tile-hint { padding: 0 4px 4px; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 20px; color: #C3CDEA; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Pupil's Own Room",
+    "overview": "ATLAS is one calm learning shell that the pupil dresses for themselves. Two palettes (Night, Classic) combine freely with five surface styles (Flat, Glass, Soft, Clay, Liquid glass), giving ten looks built from one function, `buildLook(palette, style, { blur })`. The palette decides every colour; the style decides only how surfaces are made: fill, edge, corner, depth and the light behind them. Layout, type, spacing and copy never change between looks.\n\nNight + Flat is the default for every new pupil and the only look of the teacher and admin dashboard. The lesson video sits outside the system on its own paper-coloured board, identical in every look.\n\nThe room is calm: one column, generous padding, pill controls, no red, no alarms, no motion beyond an instant press response. Highlight colour marks where the pupil is (selection, progress, the current part) and never marks anything as wrong.",
+    "keyCharacteristics": [
+      "Ten looks from 2 palettes x 5 styles; Night + Flat is the default and the dashboard look.",
+      "Palette owns colour; style owns surface material only.",
+      "Pill buttons and fields, rounded cards, 48px minimum targets.",
+      "Fraunces headings, Inter body, IBM Plex Mono labels; Caveat only near the board.",
+      "At least 4.5:1 text contrast on every surface of every look, blur on and off (`themes.test.ts`).",
+      "No red token anywhere (`theme.test.ts`: no hue below 20 or above 340)."
+    ],
+    "rules": [
+      {
+        "name": "The No Red Rule",
+        "body": "No colour token has a hue below 20 or above 340, and no token name contains red, danger, error or alert. Enforced in `theme.test.ts`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Highlight Is Never Wrong Rule",
+        "body": "The accent marks selection, progress and the current part. It is never used to mark a wrong answer, and nothing replaces it for that purpose. Errors are plain text with a retry button.",
+        "section": "colors"
+      },
+      {
+        "name": "The Roles Not Palettes Rule",
+        "body": "Components read `look.c.<role>`. A new screen must look right in both palettes without a palette check.",
+        "section": "colors"
+      },
+      {
+        "name": "The Five Fonts Rule",
+        "body": "Only the registered font set exists (Inter 400 and 600, Fraunces 600, Plex Mono 500, Caveat 700); `theme.test.ts` fails any text style using another.",
+        "section": "typography"
+      },
+      {
+        "name": "The Shadows Only In Soft And Clay Rule",
+        "body": "Flat, Glass and Liquid glass surfaces never carry a box shadow.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Warm Shade Rule",
+        "body": "In Classic, Soft and Clay shadows are tinted with the notice ochre, not black; in Night they are black with white highlights.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Board Is Never Blurred Rule",
+        "body": "Blur only acts on the backdrop light pools behind the content. The lesson video is never inside the blur target, and no see-through surface or blur sits over it.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** read colour from `look.c.<role>` and surfaces from `look.card`, `look.primaryButton`, `look.secondaryButton`, `look.input`, `look.selected`; keep hex values in `theme.ts` only.",
+      "**Do** check every new screen in both palettes and all five styles; `themes.test.ts` must keep 4.5:1 text contrast on every look, blur on and off.",
+      "**Do** keep touch targets at least 48 by 48 and give every touchable the 2px accent focus ring.",
+      "**Do** keep Night + Flat as the default and as the dashboard's only look.",
+      "**Do** keep press feedback instant (opacity and a small scale), never an animation."
+    ],
+    "donts": [
+      "**Don't** add a colour with a hue below 20 or above 340, or any token named for errors.",
+      "**Don't** use the accent, or any colour, to mark a wrong answer; errors are plain text and a retry button.",
+      "**Don't** give Flat, Glass or Liquid glass surfaces a shadow.",
+      "**Don't** blur on phones that fail `canBlur`, and never blur or overlay the lesson video.",
+      "**Don't** use board tokens or Caveat for app chrome, or change the board with the look.",
+      "**Don't** add a spacing step or a font outside the registered set."
+    ]
+  }
+}

@@ -154,7 +154,7 @@ export const radius = {
   pill: 999,
 } as const;
 
-/** 1px line border everywhere. No shadows anywhere in ATLAS. */
+/** 1px line border in the Flat style. Shadows only in Soft and Clay (D-85, themes.ts). */
 export const borderWidth = 1;
 
 export const theme = {
