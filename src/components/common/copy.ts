@@ -174,4 +174,28 @@ export const COPY = {
   screenError: 'Something went wrong on this screen. Try again.',
   notFound: 'This page is not here.',
   notFoundButton: 'Go to my lessons',
+  /** D-85: the pupil's own look, kept on this phone. */
+  settings: {
+    open: 'Change how ATLAS looks',
+    title: 'Your look',
+    intro: 'Choose how ATLAS looks on this phone. You can change it any time.',
+    colours: 'Colours',
+    style: 'Style',
+    back: 'Back',
+    previewTitle: 'Materials',
+    previewLine: 'This is how your lessons will look.',
+    previewButton: 'Continue',
+    noBlur: 'On this phone, glass is frosted instead of blurred, so your lessons stay smooth.',
+    palette: {
+      night: { name: 'Night', hint: 'Navy, white and pink' },
+      classic: { name: 'Classic', hint: 'Cream, ink and orange' },
+    },
+    styles: {
+      flat: { name: 'Flat', hint: 'Clean and simple' },
+      glass: { name: 'Glass', hint: 'Frosted glass' },
+      soft: { name: 'Soft', hint: 'Gently raised' },
+      clay: { name: 'Clay', hint: 'Round and puffy' },
+      liquid: { name: 'Liquid glass', hint: 'Clear and shiny' },
+    },
+  },
 } as const;

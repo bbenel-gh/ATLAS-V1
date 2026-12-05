@@ -53,12 +53,22 @@ function useReduceTransparency(): boolean {
  *
  * Usage: <AppearanceProvider>{app}</AppearanceProvider>
  *        <AppearanceProvider pinned={DEFAULT_APPEARANCE}>{dashboard}</AppearanceProvider>
+ *        <AppearanceProvider pinned={{ palette, style }} noBlur>{preview tile}</AppearanceProvider>
  */
-export function AppearanceProvider({ children, pinned }: { children: ReactNode; pinned?: Appearance }) {
+export function AppearanceProvider({
+  children,
+  pinned,
+  noBlur = false,
+}: {
+  children: ReactNode;
+  pinned?: Appearance;
+  /** Frosted fill instead of blur, for small previews (Settings tiles). */
+  noBlur?: boolean;
+}) {
   const chosen = useUiStore((s) => s.appearance);
   const setChosen = useUiStore((s) => s.setAppearance);
   const reduceTransparency = useReduceTransparency();
-  const blurCapable = useMemo(() => canBlur(deviceFacts(reduceTransparency)), [reduceTransparency]);
+  const blurCapable = useMemo(() => !noBlur && canBlur(deviceFacts(reduceTransparency)), [noBlur, reduceTransparency]);
 
   const appearance = pinned ?? chosen;
   const value = useMemo<AppearanceValue>(

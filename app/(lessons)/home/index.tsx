@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { DevSignOut } from '@/components/auth/DevSignOut';
 import { CalmError } from '@/components/common/CalmError';
+import { IconButton } from '@/components/common/IconButton';
 import { COPY } from '@/components/common/copy';
 import { LoadingCalm } from '@/components/common/LoadingCalm';
 import { PillButton } from '@/components/common/PillButton';
@@ -106,7 +107,12 @@ function HomeView({ input: serverInput }: { input: HomeInput }) {
 
   return (
     <Screen>
-      <Heading size="display">{COPY.home.greeting(view.name)}</Heading>
+      <View style={styles.header}>
+        <Heading size="display" style={styles.greeting}>
+          {COPY.home.greeting(view.name)}
+        </Heading>
+        <IconButton icon="sliders" accessibilityLabel={COPY.settings.open} onPress={() => router.push('/settings')} />
+      </View>
 
       <View style={styles.section}>
         <Heading size="heading">{COPY.home.recommended}</Heading>
@@ -221,7 +227,9 @@ function RecommendedCard({
 }
 
 const useStyles = makeStyles((look) => ({
-  section: { gap: spacing.md },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md, paddingTop: spacing.sm },
+  greeting: { flex: 1 },
+  section: { gap: spacing.md, paddingTop: spacing.sm },
   subjects: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   soon: {
     minHeight: 48,

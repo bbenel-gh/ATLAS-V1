@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
 
+import { useLook } from '@/components/common/AppearanceProvider';
+import { SurfaceLayers, surfaceStyle } from '@/components/common/Card';
 import { useFocusRing } from '@/components/common/focusRing';
-import { borderWidth, radius, spacing, typography } from '@/components/common/theme';
+import { spacing, typography } from '@/components/common/theme';
 import { makeStyles } from '@/components/common/useThemedStyles';
 
 /**
  * A pill the pupil picks: one of a set (class level, would-you-rather) or a
- * toggle (interests). Selected is ink with paper text; not selected is card
- * with a 1px line. At least 48 tall. Never red, never marked right or wrong.
+ * toggle (interests). Selected is filled with the look's highlight (hot pink
+ * in Night, burnt orange in Classic); not selected is a surface button in the
+ * pupil's style. At least 48 tall. Never red, never marked right or wrong.
  */
 export function ChoicePill({
   label,
@@ -23,6 +26,7 @@ export function ChoicePill({
   kind: 'radio' | 'checkbox' | 'button';
 }) {
   const styles = useStyles();
+  const look = useLook();
   const focusRing = useFocusRing();
   const [focused, setFocused] = useState(false);
   return (
@@ -35,6 +39,7 @@ export function ChoicePill({
       onBlur={() => setFocused(false)}
       style={({ pressed }) => [styles.base, selected ? styles.on : styles.off, pressed && styles.pressed, focused && focusRing]}
     >
+      {selected ? null : <SurfaceLayers look={look} surface={look.secondaryButton} />}
       <Text style={[typography.bodyStrong, selected ? styles.onText : styles.offText]}>{label}</Text>
     </Pressable>
   );
@@ -45,14 +50,13 @@ const useStyles = makeStyles((look) => ({
     minHeight: 48,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
-    borderRadius: radius.pill,
-    borderWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  on: { backgroundColor: look.c.text, borderColor: look.c.text },
-  off: { backgroundColor: look.c.surface, borderColor: look.c.line },
-  onText: { color: look.c.bg },
+  on: { ...look.primaryButton, backgroundColor: look.c.accent, borderColor: look.c.accent },
+  off: { ...surfaceStyle(look, look.secondaryButton) },
+  onText: { color: look.c.onAccent },
   offText: { color: look.c.text },
-  pressed: { opacity: 0.85 },
+  // An instant change, not an animation, so it is fine under reduced motion.
+  pressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
 }));

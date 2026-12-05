@@ -1,16 +1,18 @@
 import { useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { useLook } from '@/components/common/AppearanceProvider';
+import { SurfaceLayers, surfaceStyle } from '@/components/common/Card';
 import { COPY } from '@/components/common/copy';
 import { MASTERY_COPY } from '@/components/common/masteryCopy';
 import { useFocusRing } from '@/components/common/focusRing';
 import { Body, Heading, Label } from '@/components/common/Text';
-import { borderWidth, radius, spacing } from '@/components/common/theme';
+import { fonts, spacing } from '@/components/common/theme';
 import { makeStyles } from '@/components/common/useThemedStyles';
 
 /**
- * Home cards (runbook S15). Rounded card, 1px line border, no shadow. The
- * whole card is one button, at least 48 tall, with the teal focus ring.
+ * Home cards (runbook S15), in the pupil's style (D-85). The whole card is one
+ * button, at least 48 tall, with the focus ring in the highlight colour.
  */
 function CardButton({
   onPress,
@@ -22,6 +24,7 @@ function CardButton({
   children: ReactNode;
 }) {
   const styles = useStyles();
+  const look = useLook();
   const focusRing = useFocusRing();
   const [focused, setFocused] = useState(false);
   return (
@@ -33,14 +36,15 @@ function CardButton({
       onBlur={() => setFocused(false)}
       style={({ pressed }) => [styles.card, pressed && styles.pressed, focused && focusRing]}
     >
+      <SurfaceLayers look={look} surface={look.card} />
       {children}
     </Pressable>
   );
 }
 
 /**
- * The quiet progress line: one short bar per part, done parts in teal, the
- * rest in the line colour. No numbers, no percentage on screen. A screen
+ * The quiet progress line: one short bar per part, done parts in the
+ * highlight colour, the rest in the track colour. No numbers, no percentage on screen. A screen
  * reader hears "2 of 5 parts done".
  */
 export function PartsLine({ parts, done }: { parts: number; done: number }) {
@@ -74,7 +78,7 @@ export function TopicCard({
   done: number;
   /** A small label above the title, like "From your class". */
   label?: string;
-  /** Runbook S32 item 5: "Mastered" in teal text. Nothing is locked. */
+  /** Runbook S32 item 5: "Mastered" in the highlight colour. Nothing is locked. */
   mastered?: boolean;
   onPress: () => void;
 }) {
@@ -113,18 +117,16 @@ export function NoteCard({
 
 const useStyles = makeStyles((look) => ({
   card: {
+    ...surfaceStyle(look, look.card),
     minHeight: 48,
-    backgroundColor: look.c.surface,
-    borderColor: look.c.line,
-    borderWidth,
-    borderRadius: radius.card,
-    padding: spacing.lg,
+    padding: spacing.xl,
     gap: spacing.sm,
   },
-  pressed: { opacity: 0.85 },
-  mastered: { color: look.c.accent },
-  line: { flexDirection: 'row', gap: spacing.xs, paddingTop: spacing.xs },
-  bar: { flex: 1, height: 4, borderRadius: 2, maxWidth: 48 },
-  barDone: { backgroundColor: look.c.accent },
-  barTodo: { backgroundColor: look.c.line },
+  // An instant change, not an animation, so it is fine under reduced motion.
+  pressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
+  mastered: { color: look.c.accentText, fontFamily: fonts.bodySemiBold },
+  line: { flexDirection: 'row', gap: 6, paddingTop: spacing.sm },
+  bar: { flex: 1, height: 6, borderRadius: 3, maxWidth: 56 },
+  barDone: { backgroundColor: look.track.fill },
+  barTodo: { backgroundColor: look.track.empty },
 }));
