@@ -73,5 +73,5 @@ export function Backdrop({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   fill: { flex: 1, overflow: 'hidden' },
   // The light pools reach past the edges; clip them to the screen.
-  glows: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
+  glows: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, overflow: 'hidden' },
 });
