@@ -77,7 +77,10 @@ function RootLayout() {
   const pathname = usePathname();
   // S34 (D-72): the web dashboard is for staff, so the pupil PIN lock never covers it.
   const onDashboard = Platform.OS === 'web' && pathname.startsWith('/admin');
-  const locked = useLockStore((s) => s.locked) && !onDashboard;
+  // D-85 (dev builds on the web only): the component gallery opens without the PIN lock, which
+  // cannot run in a browser, so its looks can be screenshotted. Release builds have no gallery.
+  const onDevGallery = __DEV__ && Platform.OS === 'web' && pathname.startsWith('/dev');
+  const locked = useLockStore((s) => s.locked) && !onDashboard && !onDevGallery;
   const [loaded, error] = useFonts({
     Inter_400Regular,
     Inter_600SemiBold,

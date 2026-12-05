@@ -56,11 +56,11 @@ export function Backdrop({ children }: { children: ReactNode }) {
     <View style={[styles.fill, { backgroundColor: look.c.bg }]}>
       {glows.length > 0 ? (
         androidBlur ? (
-          <BlurTargetView ref={target} style={StyleSheet.absoluteFill} pointerEvents="none">
+          <BlurTargetView ref={target} style={styles.glows} pointerEvents="none">
             {glows}
           </BlurTargetView>
         ) : (
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <View style={styles.glows} pointerEvents="none">
             {glows}
           </View>
         )
@@ -71,5 +71,7 @@ export function Backdrop({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
+  fill: { flex: 1, overflow: 'hidden' },
+  // The light pools reach past the edges; clip them to the screen.
+  glows: { ...StyleSheet.absoluteFillObject, overflow: 'hidden' },
 });
