@@ -12,6 +12,9 @@ import type { ForceKind } from '@/domain/forceKinds';
  *
  * forceNext (runbook S24, D-59): the verdict the next check gives, with no AI
  * call. One shot, never kept across a restart.
+ *
+ * forceFrosted (D-85): Glass and Liquid glass use the frosted fill even on a
+ * phone that can blur, to check how a low-end phone sees them. Not kept.
  */
 export const FAKE_PREREQ = {
   topicCode: 'B7-MATERIALS',
@@ -24,6 +27,8 @@ type DevFlags = {
   setFakePrerequisite: (on: boolean) => void;
   forceNext: ForceKind | null;
   setForceNext: (kind: ForceKind | null) => void;
+  forceFrosted: boolean;
+  setForceFrosted: (on: boolean) => void;
 };
 
 const STORAGE_KEY = 'atlas.dev.flags';
@@ -39,6 +44,11 @@ export const useDevFlags = create<DevFlags>((set) => ({
   setForceNext: (kind) => {
     if (!__DEV__) return;
     set({ forceNext: kind });
+  },
+  forceFrosted: false,
+  setForceFrosted: (on) => {
+    if (!__DEV__) return;
+    set({ forceFrosted: on });
   },
 }));
 

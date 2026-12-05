@@ -1,8 +1,9 @@
 import * as Sentry from '@sentry/react-native';
-import { Redirect, useRouter } from 'expo-router';
-import { useState, type ComponentType, type ReactNode } from 'react';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { useAppearance } from '@/components/common/AppearanceProvider';
 import { CalmError } from '@/components/common/CalmError';
 import { Card } from '@/components/common/Card';
 import { LoadingCalm } from '@/components/common/LoadingCalm';
@@ -12,7 +13,11 @@ import { Body, Heading, Label } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
 import { board, fonts, spacing } from '@/components/common/theme';
 import { useReducedMotion } from '@/components/common/useReducedMotion';
+import { TopicCard } from '@/components/home/HomeCards';
+import { ChoicePill } from '@/components/onboarding/ChoicePill';
+import { LookTile } from '@/components/settings/LookTile';
 import { FAKE_PREREQ, useDevFlags } from '@/data/devFlags';
+import { PALETTE_IDS, STYLE_IDS, parseAppearance } from '@/domain/appearance';
 import { devMakeRecheckDue } from '@/data/recheck';
 import { checkSupabaseHealth, type HealthResult } from '@/data/health';
 import { makeStyles } from '@/components/common/useThemedStyles';
@@ -51,6 +56,15 @@ function DevComponents() {
       <Heading size="display">Components</Heading>
       <Body muted>Reduced motion is {reduceMotion ? 'on' : 'off'}.</Body>
 
+      <Section title="Look (D-85)">
+        <LookSwitcher />
+        <TopicCard title="Materials" parts={5} done={2} label="From your class" onPress={() => undefined} />
+        <View style={styles.pills}>
+          <ChoicePill kind="radio" label="Science" selected onPress={() => undefined} />
+          <ChoicePill kind="radio" label="Maths" selected={false} onPress={() => undefined} />
+        </View>
+      </Section>
+
       <Section title="atlas-dev and Sentry">
         <HealthCheck />
         <TestError />
@@ -79,7 +93,7 @@ function DevComponents() {
         <Heading size="title">Heading title, Fraunces 28</Heading>
         <Heading size="heading">Heading heading, Fraunces 20</Heading>
         <Body>Body text, Inter 16. Calm, short sentences in the second person.</Body>
-        <Body muted>Body muted, inkSoft.</Body>
+        <Body muted>Body muted, textSoft.</Body>
         <Label>Label, IBM Plex Mono</Label>
       </Section>
 
@@ -96,7 +110,7 @@ function DevComponents() {
       <Section title="Card">
         <Card>
           <Heading size="heading">Segment 1A</Heading>
-          <Body>Card background, 1px line border, radius 16, no shadow.</Body>
+          <Body>A card in the chosen style.</Body>
         </Card>
       </Section>
 
@@ -124,6 +138,53 @@ function DevComponents() {
         </View>
       </Section>
     </Screen>
+  );
+}
+
+/**
+ * D-85: every palette and style, the frosted-fill switch, and a `?look=night.glass`
+ * link so a screenshot can open the gallery in any look.
+ */
+function LookSwitcher() {
+  const styles = useStyles();
+  const { appearance, setAppearance, blurCapable } = useAppearance();
+  const forceFrosted = useDevFlags((s) => s.forceFrosted);
+  const setForceFrosted = useDevFlags((s) => s.setForceFrosted);
+  const { look } = useLocalSearchParams<{ look?: string }>();
+  useEffect(() => {
+    if (!look) return;
+    const [palette, style] = look.split('.');
+    setAppearance?.(parseAppearance(JSON.stringify({ palette, style })));
+  }, [look, setAppearance]);
+
+  return (
+    <View style={styles.pills}>
+      {PALETTE_IDS.map((palette) => (
+        <LookTile
+          key={palette}
+          look={{ palette, style: appearance.style }}
+          name={palette}
+          hint="palette"
+          selected={appearance.palette === palette}
+          onPress={() => setAppearance?.({ ...appearance, palette })}
+        />
+      ))}
+      {STYLE_IDS.map((style) => (
+        <LookTile
+          key={style}
+          look={{ palette: appearance.palette, style }}
+          name={style}
+          hint="style"
+          selected={appearance.style === style}
+          onPress={() => setAppearance?.({ ...appearance, style })}
+        />
+      ))}
+      <PillButton
+        variant="secondary"
+        label={`Frosted fill forced: ${forceFrosted ? 'on' : 'off'} (blur capable: ${blurCapable ? 'yes' : 'no'})`}
+        onPress={() => setForceFrosted(!forceFrosted)}
+      />
+    </View>
   );
 }
 
@@ -246,6 +307,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 const useStyles = makeStyles((look) => ({
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   section: {
     gap: spacing.md,
     paddingTop: spacing.lg,

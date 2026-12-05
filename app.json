@@ -8,7 +8,7 @@
     "orientation": "portrait",
     "scheme": "atlas",
     "userInterfaceStyle": "light",
-    "backgroundColor": "#F2F4F3",
+    "backgroundColor": "#0B1A3F",
     "android": {
       "package": "com.atlas.learn",
       "versionCode": 1,
@@ -60,7 +60,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#F2F4F3"
+          "backgroundColor": "#0B1A3F"
         }
       ]
     ],

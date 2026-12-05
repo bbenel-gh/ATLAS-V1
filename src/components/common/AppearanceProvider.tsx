@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { AccessibilityInfo, Platform } from 'react-native';
 
 import { DEFAULT_APPEARANCE, canBlur, type Appearance, type DeviceFacts } from '@/domain/appearance';
+import { useDevFlags } from '@/data/devFlags';
 import { useUiStore } from '@/data/uiStore';
 
 import { buildLook, type Look } from './themes';
@@ -68,7 +69,12 @@ export function AppearanceProvider({
   const chosen = useUiStore((s) => s.appearance);
   const setChosen = useUiStore((s) => s.setAppearance);
   const reduceTransparency = useReduceTransparency();
-  const blurCapable = useMemo(() => !noBlur && canBlur(deviceFacts(reduceTransparency)), [noBlur, reduceTransparency]);
+  // D-85 dev switch: see the frosted fill a low-end phone gets. Always false in a release build.
+  const forceFrosted = useDevFlags((s) => s.forceFrosted) && __DEV__;
+  const blurCapable = useMemo(
+    () => !noBlur && !forceFrosted && canBlur(deviceFacts(reduceTransparency)),
+    [noBlur, forceFrosted, reduceTransparency],
+  );
 
   const appearance = pinned ?? chosen;
   const value = useMemo<AppearanceValue>(
