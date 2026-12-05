@@ -3,6 +3,12 @@
 Portable spec for reusing the ATLAS visual identity in another application.
 Everything here is extracted verbatim from the ATLAS codebase — no invention.
 
+> **Replaced in the app on 5 Dec 2026 (D-85).** The ATLAS app no longer uses the
+> "paper/ink" tokens below. Pupils choose a palette (Night or Classic) and a style
+> (Flat, Glass, Soft, Clay, Liquid glass); see CLAUDE.md "Look",
+> `src/components/common/themes.ts` and `DESIGN.md`. This file is kept as the
+> history of the earlier identity.
+>
 > **Which system:** ATLAS has two. The **primary system** below (light, "paper/ink")
 > is what the live product uses. The dark "midnight" system in the Appendix is an
 > earlier landing-page treatment, retained only because the logo mark lives there.

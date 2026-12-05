@@ -136,9 +136,16 @@ Segment and overview videos use the "board" style: handwriting on a paper-colour
 
 ## Look
 
-App tokens (from `BRAND-HANDOFF.md`, primary "paper and ink" system): paper `#F2F4F3`, ink `#16233E`, inkSoft `#4C566B`, gold `#B9852F`, goldSoft `#E9D2A4`, teal `#2F6F5E`, tealSoft `#D6E7E1`, line `#DDE2DE`, card `#FCFCFA`.
-Board tokens (lesson video area only): board `#F6F0E6`, boardInk `#1C2740`, boardMuted `#6B6558`, boardLine `#E4DCCB`.
-Pill buttons and inputs, rounded cards with a 1px line border, no shadows. Body text Inter 16px. Headings Fraunces. Labels IBM Plex Mono.
+Pupils choose their look in Settings (D-85): a palette and a style, mixed freely. Default Night with Flat, which is also the dashboard's fixed look. Tokens live in `src/components/common/themes.ts`; `DESIGN.md` describes the system.
+
+Palettes (every palette has the same token names):
+- Night: bg `#0B1A3F`, surface `#13285C`, raised `#1A3370`, text `#FFFFFF`, textSoft `#C3CDEA`, primary (royal blue, buttons only) `#2E5BFF`, onPrimary `#FFFFFF`, accent (hot pink, highlights) `#FF3D9A`, accentText `#FF85BF`, onAccent `#0B1A3F`, accentSoft `#3A1D55`, line `#2A4382`, notice `#FFC15A`, noticeSoft `#3A3320`.
+- Classic: bg `#F5EEDC`, surface `#FFF9EC`, raised `#FFFFFF`, text `#17130E`, textSoft `#584F44`, primary `#17130E`, onPrimary `#FFF9EC`, accent (burnt orange) `#A84500`, accentText `#A84500`, onAccent `#FFFFFF`, accentSoft `#F6DCC4`, line `#DCCFB2`, notice `#7A5600`, noticeSoft `#F3E3B5`.
+
+Styles: Flat (1px line border, no shadow), Glass (see-through frosted cards over soft colour light), Soft (neumorphism: cards in the background colour, raised by a light and a dark soft shadow), Clay (puffy rounded cards with soft outer and inner shadows), Liquid glass (clearer glass with a bright edge and a sheen). Shadows only in Soft and Clay. See-through surfaces and blur only in Glass and Liquid glass, and real blur only on phones that pass `canBlur` in `src/domain/appearance.ts`; other phones get a frosted fill. Never blur over or behind the lesson video.
+Every palette and style pair keeps text at least 4.5:1 against its surface. No colour in the red part of the wheel (hue under 20 or over 340), and a highlight never marks a wrong answer.
+Board tokens (lesson video area only, unchanged): board `#F6F0E6`, boardInk `#1C2740`, boardMuted `#6B6558`, boardLine `#E4DCCB`. The video's own `boardColour` sets the area behind each video.
+Pill buttons and inputs, rounded cards. Body text Inter 16px. Headings Fraunces. Labels IBM Plex Mono.
 Errors use plain text and a retry button, never a red flash. Wrong answers are never shown in red.
 
 ## Workflow for every task

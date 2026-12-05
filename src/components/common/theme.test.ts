@@ -1,31 +1,80 @@
-import { board, borderWidth, colors, fonts, radius, spacing, typography } from './theme';
+import { board, borderWidth, fonts, radius, spacing, typography } from './theme';
+import { palettes } from './themes';
 
 /**
- * These values are quoted from CLAUDE.md "Look". The test exists so a token
- * cannot drift, and so nobody can add an ad-hoc colour without this failing.
- * If a token genuinely has to change, CLAUDE.md changes first, and only Bright
- * may change CLAUDE.md.
+ * These values are quoted from CLAUDE.md "Look" (D-85). The test exists so a
+ * token cannot drift, and so nobody can add an ad-hoc colour without this
+ * failing. If a token genuinely has to change, CLAUDE.md changes first, and
+ * only Bright may change CLAUDE.md.
  */
 
-describe('app colour tokens', () => {
-  it('matches CLAUDE.md exactly', () => {
-    expect(colors).toEqual({
-      paper: '#F2F4F3',
-      ink: '#16233E',
-      inkSoft: '#4C566B',
-      gold: '#B9852F',
-      goldSoft: '#E9D2A4',
-      teal: '#2F6F5E',
-      tealSoft: '#D6E7E1',
-      line: '#DDE2DE',
-      card: '#FCFCFA',
+const TOKEN_NAMES = [
+  'bg',
+  'surface',
+  'raised',
+  'text',
+  'textSoft',
+  'primary',
+  'onPrimary',
+  'accent',
+  'accentText',
+  'onAccent',
+  'accentSoft',
+  'line',
+  'notice',
+  'noticeSoft',
+];
+
+describe('palette colour tokens', () => {
+  it('Night matches CLAUDE.md exactly', () => {
+    expect(palettes.night.c).toEqual({
+      bg: '#0B1A3F',
+      surface: '#13285C',
+      raised: '#1A3370',
+      text: '#FFFFFF',
+      textSoft: '#C3CDEA',
+      primary: '#2E5BFF',
+      onPrimary: '#FFFFFF',
+      accent: '#FF3D9A',
+      accentText: '#FF85BF',
+      onAccent: '#0B1A3F',
+      accentSoft: '#3A1D55',
+      line: '#2A4382',
+      notice: '#FFC15A',
+      noticeSoft: '#3A3320',
     });
   });
 
-  it('has no colour outside the nine named tokens', () => {
-    expect(Object.keys(colors)).toHaveLength(9);
+  it('Classic matches CLAUDE.md exactly', () => {
+    expect(palettes.classic.c).toEqual({
+      bg: '#F5EEDC',
+      surface: '#FFF9EC',
+      raised: '#FFFFFF',
+      text: '#17130E',
+      textSoft: '#584F44',
+      primary: '#17130E',
+      onPrimary: '#FFF9EC',
+      accent: '#A84500',
+      accentText: '#A84500',
+      onAccent: '#FFFFFF',
+      accentSoft: '#F6DCC4',
+      line: '#DCCFB2',
+      notice: '#7A5600',
+      noticeSoft: '#F3E3B5',
+    });
+  });
+
+  it('has exactly the named tokens in every palette, no more', () => {
+    for (const palette of Object.values(palettes)) {
+      expect(Object.keys(palette.c).sort()).toEqual([...TOKEN_NAMES].sort());
+    }
   });
 });
+
+/** Every app colour, from every palette, keyed by palette and token name. */
+const colors: Record<string, string> = Object.fromEntries(
+  Object.entries(palettes).flatMap(([id, p]) => Object.entries(p.c).map(([k, v]) => [`${id}.${k}`, v])),
+);
 
 describe('board colour tokens', () => {
   it('matches CLAUDE.md exactly', () => {
@@ -125,8 +174,9 @@ function hueOf(hex: string): number | null {
 describe('no red anywhere', () => {
   // Runbook S02: "There is NO red in the theme. Do not add one."
   // CLAUDE.md: wrong answers are never shown in red, errors never flash red.
-  // Gold #B9852F sits at about 37 degrees, which is amber, not red. A real red
-  // lands under 20 or over 340, so that is what this rejects.
+  // Burnt orange #A84500 sits at about 25 degrees and hot pink #FF3D9A at about
+  // 331, so neither is red. A real red lands under 20 or over 340, so that is
+  // what this rejects, in every palette (D-85).
   it('has no token in the red part of the colour wheel', () => {
     for (const [name, hex] of Object.entries({ ...colors, ...board })) {
       const hue = hueOf(hex);
