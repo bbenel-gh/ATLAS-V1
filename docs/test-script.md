@@ -508,3 +508,16 @@ Needs: a **new EAS dev build** with the camera modules (S40 added `expo-image-pi
 7. **No photos kept on the server.** On the computer: `npm run try:handwriting`. Pass: "Nothing new in Supabase Storage" and "The log holds the photo size and hash, never the photo". And: `npx supabase db query --linked --read-only "select job, input from ai_calls where job = 'read_handwriting' order by id desc limit 3;"`. Pass: each input has `question`, `field`, `image_bytes`, `image_sha256`, and no long image text.
 8. The 120-a-day cap counts photo readings: the dashboard "AI usage" table shows "Handwriting" rows.
 9. Dashboard: "Turn off". Phone: leave and reopen part 1B (within a minute). Pass: the photo option is gone.
+
+## Looks: colours and style (D-85)
+
+Needs: Expo Go on the iPhone (works today), then the next EAS build on an Android phone (expo-blur, expo-device and the icon font are new native or bundled parts). Record each result as "iPhone, Expo Go" or "Android, APK".
+
+1. Open the app as a new pupil. Pass: navy background, white text, royal-blue buttons, pink highlights (Night with Flat).
+2. Home: tap the round icon at the top right. Pass: "Your look" opens with "Colours" (Night, Classic) and "Style" (Flat, Glass, Soft, Clay, Liquid glass), each tile a small picture of that look. The chosen tiles have a pink ring and a tick.
+3. Tap each style, then each colour (10 looks). Pass: the whole screen changes at once, with nothing unreadable and no red anywhere. Go back to Home and open a lesson part in at least 3 of the looks. Pass: cards, buttons, choices, the answer box and the parts list all follow the look; the lesson video area is not blurred and has no visible edge change.
+4. Close the app fully and open it again. Pass: the same look as you left it, from the first screen.
+5. Glass and Liquid glass on a phone that can blur (iPhone; Android 12 or later with 4 GB): cards are blurred over the coloured light. On an older or 2 to 3 GB Android phone: the cards are frosted, not blurred, and Settings says "On this phone, glass is frosted instead of blurred, so your lessons stay smooth." Scrolling stays smooth on the cheapest test phone in every look.
+6. iPhone: Settings app, Accessibility, Display and Text Size, "Reduce Transparency" on. Pass: Glass and Liquid glass show the frosted fill.
+7. Dashboard on a laptop (/admin). Pass: always Night with Flat, whatever any phone chose. Safeguarding flags show in the amber notice colour, never red.
+8. A wrong answer in any look. Pass: never shown in pink, orange or red; the read-back looks the same as for a right answer.

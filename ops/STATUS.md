@@ -1,10 +1,14 @@
 # ATLAS V1 status
 
-Last updated: 2 December 2026, team with Bright (release 0.9 prep). Sprint mode is on (D-30).
+Last updated: 5 December 2026, team with Bright (D-85 looks). Sprint mode is on (D-30).
 
 ## Current session
 
+D-85, 5 Dec, on `feat/UI-themes` (cut from `feat/D82-live-video`): pupils choose their look in Settings, 2 palettes (Night, Classic) by 5 styles (Flat, Glass, Soft, Clay, Liquid glass); default Night with Flat; dashboard fixed on it. typecheck, lint, test, `check:stripped` PASS; all 10 looks seen in the web build of the dev gallery. Not proven on a phone: `docs/test-script.md` "Looks: colours and style (D-85)" (Expo Go now, the Android part needs a new EAS build for expo-blur and expo-device). Bright decides whether it goes into the pilot build or V1.0, and merges.
+
 D-82, 4 Dec, on `feat/D82-live-video` (cut from `release/0.9`): lessons stream live, nothing is saved, only the next decided video is warmed up in memory, no rewatch after the answer and reason. typecheck, lint, test (2276), `check:stripped` all PASS; Android release export holds the streaming board and no download screen. Not proven on a phone: `docs/test-script.md` "B5 board video" a, f, h (needs a new build or Expo Go). BL-22: the pilot needs a connection for lessons. Bright merges.
+
+Testing plan, 4 Dec (D-83): no Android phone for about two weeks (BL-8). The QA tester runs the pupil sections of `docs/test-script.md` (B2, B3, B5 to B9) on the iPhone in Expo Go and B10 on the deployed dashboard in a browser. Waiting for an Android phone: the Keyboard section (BUG-1), B11, B12, the APK install and the "cheapest test phone" release gate. These cannot be proven before the pilot or the release unless an Android phone is found sooner.
 
 Release 0.9 prep, 2 Dec, on `release/0.9`. D-81: the free OpenRouter chain is the AI for pilot and release (BL-19 closed, BL-21 raised for the data protection consultant). Temporary icon and splash. BUG-2 fixed (`try:results` 3 of 3). EAS preview environment holds the three public atlas-dev values. **First APK built**: https://expo.dev/accounts/lumielbright/projects/atlas/builds/24877a1c-0e72-40f4-a553-380b92e04b50 . Admin dashboard redeployed: https://lumielbright-atlas--d86nvvhphv.expo.app/admin . typecheck, lint, test (2246) pass. Next: install the APK on Phone A and B, QA test script B2 to B12 and BUG-1, buy 10 OpenRouter credits, content freeze 5 Dec.
 
