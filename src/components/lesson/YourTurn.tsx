@@ -1,17 +1,18 @@
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { COPY } from '@/components/common/copy';
 import { PillButton } from '@/components/common/PillButton';
 import { Body } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
-import { colors, fonts, spacing } from '@/components/common/theme';
+import { fonts, spacing } from '@/components/common/theme';
 import { useReducedMotion } from '@/components/common/useReducedMotion';
 import { PhotoAnswer, type PhotoTarget } from '@/components/lesson/PhotoAnswer';
 import { ChoicePill } from '@/components/onboarding/ChoicePill';
 import { CHECK_TEXT_MAX } from '@/domain/check';
 import { canGoNext, type AnswerDraft, type DraftEvent } from '@/domain/segmentScreen';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 /**
  * "Your turn" under the board (runbook S21 items 3 to 7, FR-15). Typing first;
@@ -39,6 +40,7 @@ export function YourTurn({
   /** S40: the question a photo of writing answers. Left out on the re-check. */
   photo?: PhotoTarget;
 }) {
+  const styles = useStyles();
   const reduceMotion = useReducedMotion();
   const fade = reduceMotion ? undefined : FadeIn.duration(400);
 
@@ -98,9 +100,9 @@ export function YourTurn({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   stack: { gap: spacing.lg, alignSelf: 'stretch' },
-  hand: { fontFamily: fonts.hand, fontSize: 32, lineHeight: 40, color: colors.ink },
+  hand: { fontFamily: fonts.hand, fontSize: 32, lineHeight: 40, color: look.c.text },
   options: { gap: spacing.md, alignItems: 'flex-start' },
   quiet: { minHeight: 48, justifyContent: 'center', alignSelf: 'flex-start' },
-});
+}));

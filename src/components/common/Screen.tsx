@@ -9,15 +9,16 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Backdrop } from './Backdrop';
 import { KEYBOARD_MODE, keyboardLibrary } from './keyboardMode';
-import { colors, spacing } from './theme';
+import { spacing } from './theme';
 
 /** Space kept between the focused box and the top of the keyboard: just above it, as in WhatsApp (D-61). */
 const KEYBOARD_GAP = 8;
 
 /**
- * The page wrapper for every screen: paper background, safe area, scrolling,
- * 16 padding.
+ * The page wrapper for every screen: the look's background (with its coloured
+ * light in Glass and Liquid glass), safe area, scrolling, 16 padding.
  *
  * Usage:
  *   <Screen>
@@ -77,16 +78,17 @@ export function Screen({
   }
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
-      {page}
-    </SafeAreaView>
+    <Backdrop>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
+        {page}
+      </SafeAreaView>
+    </Backdrop>
   );
 }
 
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: colors.paper,
   },
   content: {
     flexGrow: 1,

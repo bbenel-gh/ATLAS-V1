@@ -1,8 +1,9 @@
 import { forwardRef, useImperativeHandle, useRef, useState, type ComponentRef } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
+import { Platform, Pressable, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 
-import { focusRing } from '@/components/common/focusRing';
-import { borderWidth, colors, fonts, radius, spacing } from '@/components/common/theme';
+import { useFocusRing } from '@/components/common/focusRing';
+import { borderWidth, fonts, radius, spacing } from '@/components/common/theme';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 type Props = {
   value: string;
@@ -34,6 +35,8 @@ export const SlotInput = forwardRef<SlotInputHandle, Props>(function SlotInput(
 ) {
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const [focused, setFocused] = useState(false);
+  const styles = useStyles();
+  const focusRing = useFocusRing();
   useImperativeHandle(ref, () => ({ focus: () => input.current?.focus() }), []);
 
   const change = (raw: string) => {
@@ -82,7 +85,7 @@ export const SlotInput = forwardRef<SlotInputHandle, Props>(function SlotInput(
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   row: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -93,17 +96,17 @@ const styles = StyleSheet.create({
     height: 60,
     borderRadius: radius.card / 2,
     borderWidth,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
+    borderColor: look.c.line,
+    backgroundColor: look.c.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxActive: { borderColor: colors.teal },
+  boxActive: { borderColor: look.c.accent },
   char: {
     fontFamily: fonts.label,
     fontSize: 28,
     lineHeight: 34,
-    color: colors.ink,
+    color: look.c.text,
   },
   // Covers the boxes so a tap lands on it, but cannot be seen.
   hidden: {
@@ -115,4 +118,4 @@ const styles = StyleSheet.create({
     opacity: Platform.OS === 'web' ? 0 : 0.011,
     color: 'transparent',
   },
-});
+}));

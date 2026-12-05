@@ -1,10 +1,11 @@
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { COPY } from '@/components/common/copy';
 import { PillButton } from '@/components/common/PillButton';
 import { Body, Heading } from '@/components/common/Text';
-import { borderWidth, colors, radius, spacing } from '@/components/common/theme';
+import { borderWidth, radius, spacing } from '@/components/common/theme';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 export type Nudge = {
   /** The topic the pupil chose. */
@@ -32,6 +33,7 @@ export function NudgeSheet({
   onAnyway: (topicCode: string) => void;
   onClose: () => void;
 }) {
+  const styles = useStyles();
   return (
     <Modal visible={nudge !== null} transparent animationType="none" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" accessibilityRole="button" />
@@ -49,17 +51,17 @@ export function NudgeSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   // A soft ink veil from the palette, not black.
-  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.ink, opacity: 0.25 },
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: look.c.text, opacity: 0.25 },
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
-    backgroundColor: colors.paper,
-    borderColor: colors.line,
+    backgroundColor: look.c.bg,
+    borderColor: look.c.line,
     borderWidth,
     borderTopLeftRadius: radius.card,
     borderTopRightRadius: radius.card,
     padding: spacing.xl,
     gap: spacing.lg,
   },
-});
+}));

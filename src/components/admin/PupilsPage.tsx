@@ -1,14 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { CalmError } from '@/components/common/CalmError';
 import { LoadingCalm } from '@/components/common/LoadingCalm';
 import { PillButton } from '@/components/common/PillButton';
 import { Body, Heading, Label } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
-import { borderWidth, colors, radius, spacing } from '@/components/common/theme';
+import { borderWidth, radius, spacing } from '@/components/common/theme';
 import {
   addPupils,
   fetchClasses,
@@ -27,11 +27,13 @@ import { consentState, parseNameList, pinState, validateConsentForm } from '@/do
 import { ADMIN_COPY, consentLabel } from './adminCopy';
 import { SmallButton } from './SmallButton';
 import { Table } from './Table';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 const C = ADMIN_COPY.pupils;
 
 /** Pupils per class (runbook S34 items 4 and 5). */
 export function PupilsPage() {
+  const styles = useStyles();
   const router = useRouter();
   const params = useLocalSearchParams<{ class?: string }>();
   const classes = useQuery({
@@ -69,6 +71,7 @@ export function PupilsPage() {
 }
 
 function ClassPupils({ cls }: { cls: ClassRow }) {
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const pupils = useQuery({
     queryKey: ['adminPupils', cls.id],
@@ -234,6 +237,7 @@ function ClassPupils({ cls }: { cls: ClassRow }) {
 }
 
 function AddPupils({ cls, onAdded }: { cls: ClassRow; onAdded: (n: number) => Promise<void> }) {
+  const styles = useStyles();
   const [one, setOne] = useState('');
   const [list, setList] = useState('');
   const [problems, setProblems] = useState<string[]>([]);
@@ -297,6 +301,7 @@ function ConsentForm({
   onSave: (date: string, formRef: string) => void;
   onCancel: () => void;
 }) {
+  const styles = useStyles();
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [formRef, setFormRef] = useState('');
   const [errors, setErrors] = useState<Partial<Record<'date' | 'formRef', string>>>({});
@@ -336,7 +341,7 @@ function ConsentForm({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   wrapRow: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -346,12 +351,12 @@ const styles = StyleSheet.create({
   panel: {
     gap: spacing.md,
     padding: spacing.xl,
-    backgroundColor: colors.card,
+    backgroundColor: look.c.surface,
     borderWidth,
-    borderColor: colors.line,
+    borderColor: look.c.line,
     borderRadius: radius.card,
   },
   columns: { flexDirection: 'row', gap: spacing.xl, flexWrap: 'wrap' },
   column: { flex: 1, minWidth: 280, gap: spacing.md },
   consent: { gap: spacing.sm },
-});
+}));

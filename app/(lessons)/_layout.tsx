@@ -1,7 +1,7 @@
 import { Stack } from 'expo-router';
 
 import { PupilGuard } from '@/components/auth/PupilGuard';
-import { colors } from '@/components/common/theme';
+import { useLook } from '@/components/common/AppearanceProvider';
 
 /**
  * Every lesson route (home, topic, segment, exam, results) sits in this group,
@@ -10,9 +10,10 @@ import { colors } from '@/components/common/theme';
  * screen. The group name does not appear in URLs.
  */
 export default function LessonsLayout() {
+  const look = useLook();
   return (
     <PupilGuard area="lessons">
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: look.c.bg } }} />
     </PupilGuard>
   );
 }

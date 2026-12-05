@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { COPY } from '@/components/common/copy';
-import { focusRing } from '@/components/common/focusRing';
+import { useFocusRing } from '@/components/common/focusRing';
 import { Body, Heading, Label } from '@/components/common/Text';
-import { borderWidth, colors, radius, spacing } from '@/components/common/theme';
+import { borderWidth, radius, spacing } from '@/components/common/theme';
 import type { TopicPart } from '@/domain/outcome';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 /**
  * The topic's parts with a quiet status (runbook S23 item 6): done, in
@@ -13,6 +14,7 @@ import type { TopicPart } from '@/domain/outcome';
  * and inkSoft only: no ticks, no red or green. Each row opens that part.
  */
 export function PartsList({ parts, onOpen }: { parts: TopicPart[]; onOpen: (code: string) => void }) {
+  const styles = useStyles();
   if (parts.length === 0) return null;
   return (
     <View style={styles.list}>
@@ -25,6 +27,8 @@ export function PartsList({ parts, onOpen }: { parts: TopicPart[]; onOpen: (code
 }
 
 function PartRow({ part, onPress }: { part: TopicPart; onPress: () => void }) {
+  const styles = useStyles();
+  const focusRing = useFocusRing();
   const [focused, setFocused] = useState(false);
   const status = COPY.topic.partStatus[part.status];
   return (
@@ -43,7 +47,7 @@ function PartRow({ part, onPress }: { part: TopicPart; onPress: () => void }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   list: { gap: spacing.sm, alignSelf: 'stretch', paddingTop: spacing.xl },
   row: {
     minHeight: 48,
@@ -53,11 +57,11 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    backgroundColor: colors.card,
-    borderColor: colors.line,
+    backgroundColor: look.c.surface,
+    borderColor: look.c.line,
     borderWidth,
     borderRadius: radius.card,
   },
   pressed: { opacity: 0.85 },
   title: { flex: 1 },
-});
+}));

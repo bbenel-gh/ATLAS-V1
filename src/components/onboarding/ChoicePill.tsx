@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 
-import { focusRing } from '@/components/common/focusRing';
-import { borderWidth, colors, radius, spacing, typography } from '@/components/common/theme';
+import { useFocusRing } from '@/components/common/focusRing';
+import { borderWidth, radius, spacing, typography } from '@/components/common/theme';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 /**
  * A pill the pupil picks: one of a set (class level, would-you-rather) or a
@@ -21,6 +22,8 @@ export function ChoicePill({
   /** radio: one of a set. checkbox: a toggle. button: tapping it answers. */
   kind: 'radio' | 'checkbox' | 'button';
 }) {
+  const styles = useStyles();
+  const focusRing = useFocusRing();
   const [focused, setFocused] = useState(false);
   return (
     <Pressable
@@ -37,7 +40,7 @@ export function ChoicePill({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   base: {
     minHeight: 48,
     paddingHorizontal: spacing.xl,
@@ -47,9 +50,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  on: { backgroundColor: colors.ink, borderColor: colors.ink },
-  off: { backgroundColor: colors.card, borderColor: colors.line },
-  onText: { color: colors.paper },
-  offText: { color: colors.ink },
+  on: { backgroundColor: look.c.text, borderColor: look.c.text },
+  off: { backgroundColor: look.c.surface, borderColor: look.c.line },
+  onText: { color: look.c.bg },
+  offText: { color: look.c.text },
   pressed: { opacity: 0.85 },
-});
+}));

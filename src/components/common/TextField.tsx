@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { TextInput, View, type TextInputProps } from 'react-native';
 
-import { focusRing } from './focusRing';
+import { useLook } from './AppearanceProvider';
+import { useFocusRing } from './focusRing';
 import { Label } from './Text';
-import { borderWidth, colors, radius, spacing, typography } from './theme';
+import { spacing, typography } from './theme';
+import { makeStyles } from './useThemedStyles';
 
 type Props = Omit<TextInputProps, 'style' | 'accessibilityLabel'> & {
   /** Required: what a screen reader says for this field. */
@@ -13,7 +15,7 @@ type Props = Omit<TextInputProps, 'style' | 'accessibilityLabel'> & {
 };
 
 /**
- * Pill-shaped text input with a 1px line border and a teal focus ring.
+ * Pill-shaped text input in the pupil's style, with a highlight-colour focus ring.
  *
  * Usage:
  *   <TextField label="Your first name" accessibilityLabel="Your first name"
@@ -25,15 +27,18 @@ type Props = Omit<TextInputProps, 'style' | 'accessibilityLabel'> & {
  */
 export function TextField({ label, accessibilityLabel, onFocus, onBlur, ...rest }: Props) {
   const [focused, setFocused] = useState(false);
+  const look = useLook();
+  const styles = useStyles();
+  const focusRing = useFocusRing();
 
   return (
     <View style={styles.wrap}>
       {label ? <Label>{label}</Label> : null}
       <TextInput
         accessibilityLabel={accessibilityLabel}
-        placeholderTextColor={colors.inkSoft}
-        selectionColor={colors.teal}
-        cursorColor={colors.ink}
+        placeholderTextColor={look.c.textSoft}
+        selectionColor={look.c.accent}
+        cursorColor={look.c.text}
         onFocus={(e) => {
           setFocused(true);
           onFocus?.(e);
@@ -49,20 +54,24 @@ export function TextField({ label, accessibilityLabel, onFocus, onBlur, ...rest 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   wrap: { gap: spacing.sm },
   input: {
     ...typography.body,
-    color: colors.ink,
+    ...look.input,
+    color: look.c.text,
     minHeight: 48,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md,
-    backgroundColor: colors.card,
-    borderColor: colors.line,
-    borderWidth,
-    borderRadius: radius.pill,
+    borderRadius: look.radius.pill,
   },
-  inputFocused: { borderColor: colors.teal },
+  inputFocused: { borderColor: look.c.accent, borderWidth: Math.max(1, look.input.borderWidth) },
   // Several lines of writing: card corners, and the text starts at the top.
-  multiline: { borderRadius: radius.card, minHeight: 96, maxHeight: 160, paddingHorizontal: spacing.lg, textAlignVertical: 'top' },
-});
+  multiline: {
+    borderRadius: look.input.borderRadius,
+    minHeight: 96,
+    maxHeight: 160,
+    paddingHorizontal: spacing.lg,
+    textAlignVertical: 'top',
+  },
+}));

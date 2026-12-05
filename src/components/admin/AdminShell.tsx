@@ -1,12 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter } from 'expo-router';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { CalmError } from '@/components/common/CalmError';
 import { LoadingCalm } from '@/components/common/LoadingCalm';
 import { Body, Heading, Label } from '@/components/common/Text';
-import { borderWidth, colors, radius, spacing, typography } from '@/components/common/theme';
+import { borderWidth, radius, spacing, typography } from '@/components/common/theme';
 import { fetchSignedIn, signOutStaff } from '@/data/admin';
 import { supabase } from '@/data/supabase';
 import { adminAccess, menuFor, signedInAsLine, type StaffRole } from '@/domain/adminAccess';
@@ -15,6 +15,7 @@ import { unhandledSafeguarding } from '@/domain/adminFlags';
 import { AdminSignIn, Centre, NotStaff } from './AdminSignIn';
 import { ADMIN_COPY } from './adminCopy';
 import { useFlags } from './FlagsPage';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 /** Present in the web bundle only; scripts/checkStripped.ts proves the Android bundles never hold it. */
 export const ADMIN_SHELL_MARKER = 'atlas-admin-shell';
@@ -78,6 +79,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
 }
 
 function Shell({ role, name, children }: { role: StaffRole; name: string; children: ReactNode }) {
+  const styles = useStyles();
   const router = useRouter();
   const pathname = usePathname();
   const queryClient = useQueryClient();
@@ -125,11 +127,11 @@ function FlagsLabel({ label }: { label: string }) {
   return <>{n > 0 ? `${label} (${n} safeguarding)` : label}</>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   frame: {
     flex: 1,
     flexDirection: 'row',
-    backgroundColor: colors.paper,
+    backgroundColor: look.c.bg,
     minHeight: '100%',
   },
   menu: {
@@ -137,8 +139,8 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
     gap: spacing.xl,
     borderRightWidth: borderWidth,
-    borderRightColor: colors.line,
-    backgroundColor: colors.card,
+    borderRightColor: look.c.line,
+    backgroundColor: look.c.surface,
   },
   items: { gap: spacing.xs, flex: 1 },
   item: {
@@ -146,10 +148,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     borderRadius: radius.pill,
   },
-  itemCurrent: { backgroundColor: colors.tealSoft },
-  itemPressed: { backgroundColor: colors.paper },
-  itemText: { color: colors.ink },
+  itemCurrent: { backgroundColor: look.c.accentSoft },
+  itemPressed: { backgroundColor: look.c.bg },
+  itemText: { color: look.c.text },
   who: { gap: spacing.sm },
-  link: { color: colors.teal, textDecorationLine: 'underline' },
+  link: { color: look.c.accent, textDecorationLine: 'underline' },
   main: { flex: 1 },
-});
+}));

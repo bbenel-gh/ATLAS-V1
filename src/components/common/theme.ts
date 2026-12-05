@@ -1,28 +1,83 @@
 /**
- * ATLAS design tokens.
- *
- * Source of truth: CLAUDE.md "Look", which takes its primary "paper and ink"
- * system from BRAND-HANDOFF.md. Do not invent a colour here. If a screen needs
- * a colour that is not in this file, raise it in ops/BLOCKERS.md first.
+ * ATLAS design tokens that do not change with the pupil's look: board colours,
+ * fonts, type, spacing. Colours that do change (palette and style, D-85) live
+ * in themes.ts and reach components through useAppearance or useThemedStyles.
  *
  * This module has no imports on purpose, so theme.test.ts can check every
  * value without pulling in React Native.
  *
- * Usage: import { colors, typography, spacing } from '@/components/common/theme';
+ * Usage: import { typography, spacing } from '@/components/common/theme';
  */
 
-/** App colours. Used everywhere except the lesson video area. */
-export const colors = {
-  paper: '#F2F4F3',
-  ink: '#16233E',
-  inkSoft: '#4C566B',
-  gold: '#B9852F',
-  goldSoft: '#E9D2A4',
-  teal: '#2F6F5E',
-  tealSoft: '#D6E7E1',
-  line: '#DDE2DE',
-  card: '#FCFCFA',
-} as const;
+export type Colours = {
+  /** Screen background. */
+  bg: string;
+  /** Cards and sheets. */
+  surface: string;
+  /** A card that sits higher than another card. */
+  raised: string;
+  /** Body text and headings. */
+  text: string;
+  /** Secondary text. */
+  textSoft: string;
+  /** Main button fill (royal blue in Night, ink in Classic). */
+  primary: string;
+  onPrimary: string;
+  /** Highlight: selection, progress, the current part. Never marks a wrong answer. */
+  accent: string;
+  /** Highlight used as text on a card (lighter in Night so it stays readable). */
+  accentText: string;
+  onAccent: string;
+  /** Tinted fill behind a selected choice. */
+  accentSoft: string;
+  /** Hairlines and borders. */
+  line: string;
+  /** Something for a teacher to notice (dashboard flags, "being checked"). Not an error colour. */
+  notice: string;
+  noticeSoft: string;
+};
+
+/**
+ * Palette colours (D-85), quoted from CLAUDE.md "Look". themes.ts builds the
+ * looks from these; theme.test.ts checks them against CLAUDE.md.
+ */
+export const paletteColours: { night: Colours; classic: Colours } = {
+  night: {
+    bg: '#0B1A3F',
+    surface: '#13285C',
+    raised: '#1A3370',
+    text: '#FFFFFF',
+    textSoft: '#C3CDEA',
+    primary: '#2E5BFF',
+    onPrimary: '#FFFFFF',
+    accent: '#FF3D9A',
+    accentText: '#FF85BF',
+    onAccent: '#0B1A3F',
+    accentSoft: '#3A1D55',
+    line: '#2A4382',
+    notice: '#FFC15A',
+    noticeSoft: '#3A3320',
+  },
+  classic: {
+    bg: '#F5EEDC',
+    surface: '#FFF9EC',
+    raised: '#FFFFFF',
+    text: '#17130E',
+    textSoft: '#584F44',
+    primary: '#17130E',
+    onPrimary: '#FFF9EC',
+    accent: '#A84500',
+    accentText: '#A84500',
+    onAccent: '#FFFFFF',
+    accentSoft: '#F6DCC4',
+    line: '#DCCFB2',
+    notice: '#7A5600',
+    noticeSoft: '#F3E3B5',
+  },
+};
+
+/** Plain white and black, used only at low opacity for highlights and shadows in Soft, Clay and the glass edges. */
+export const shadowColours = { white: '#FFFFFF', black: '#000000' } as const;
 
 /**
  * Board colours. The lesson video area only, per specs/video-board.md.
@@ -66,8 +121,18 @@ export const typography = {
   body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 24 },
   bodyStrong: { fontFamily: fonts.bodySemiBold, fontSize: 16, lineHeight: 24 },
   small: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20 },
-  label: { fontFamily: fonts.label, fontSize: 13, lineHeight: 18, letterSpacing: 0.4 },
-  caption: { fontFamily: fonts.label, fontSize: 12, lineHeight: 16, letterSpacing: 0.4 },
+  label: {
+    fontFamily: fonts.label,
+    fontSize: 13,
+    lineHeight: 18,
+    letterSpacing: 0.4,
+  },
+  caption: {
+    fontFamily: fonts.label,
+    fontSize: 12,
+    lineHeight: 16,
+    letterSpacing: 0.4,
+  },
 } as const;
 
 /**
@@ -93,7 +158,6 @@ export const radius = {
 export const borderWidth = 1;
 
 export const theme = {
-  colors,
   board,
   fonts,
   typography,

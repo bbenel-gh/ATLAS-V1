@@ -1,25 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { CalmError } from '@/components/common/CalmError';
 import { LoadingCalm } from '@/components/common/LoadingCalm';
 import { PillButton } from '@/components/common/PillButton';
 import { Body, Heading, Label } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
-import { borderWidth, colors, radius, spacing } from '@/components/common/theme';
+import { borderWidth, radius, spacing } from '@/components/common/theme';
 import { createClass, fetchClasses, fetchTeachers, setTeacherReadsFlags, updateClass, type ClassRow, type TeacherRow } from '@/data/admin';
 import { validateClassForm } from '@/domain/adminForms';
 
 import { ADMIN_COPY } from './adminCopy';
 import { SmallButton } from './SmallButton';
 import { Table } from './Table';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 const C = ADMIN_COPY.classes;
 
 /** Classes: list, create, edit (runbook S34 item 3). */
 export function ClassesPage() {
+  const styles = useStyles();
   const router = useRouter();
   const classes = useQuery({
     queryKey: ['adminClasses'],
@@ -141,6 +143,7 @@ function TeachersTable({ teachers }: { teachers: TeacherRow[] }) {
 }
 
 function ClassForm({ initial, teachers, onDone }: { initial?: ClassRow; teachers: TeacherRow[]; onDone: () => void }) {
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const [name, setName] = useState(initial?.name ?? '');
   const [level, setLevel] = useState(initial?.level ?? 'Basic 7');
@@ -193,17 +196,17 @@ function ClassForm({ initial, teachers, onDone }: { initial?: ClassRow; teachers
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   actions: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' },
   rowActions: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   choices: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   form: {
     gap: spacing.md,
     padding: spacing.xl,
-    backgroundColor: colors.card,
+    backgroundColor: look.c.surface,
     borderWidth,
-    borderColor: colors.line,
+    borderColor: look.c.line,
     borderRadius: radius.card,
     maxWidth: 640,
   },
-});
+}));

@@ -5,22 +5,26 @@ import { Inter_400Regular, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import * as Sentry from '@sentry/react-native';
 import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
+import { StatusBar } from 'expo-status-bar';
 import { Stack, useNavigationContainerRef, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { Fragment, useEffect } from 'react';
-import { AppState, Platform, StyleSheet, View } from 'react-native';
+import { Fragment, useEffect, useState } from 'react';
+import { AppState, Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { PinLock } from '@/components/auth/PinLock';
+import { AppearanceProvider, useLook } from '@/components/common/AppearanceProvider';
 import { keyboardLibrary } from '@/components/common/keyboardMode';
-import { colors } from '@/components/common/theme';
+
 import { getEnv } from '@/data/env';
 import { useLockStore } from '@/data/lockStore';
+import { loadAppearance } from '@/data/uiStore';
 import { sweepPhotoCache } from '@/data/handwriting';
 import { startOfflineQueues } from '@/data/offlineQueue';
 import { sweepSavedMedia } from '@/data/videoStream';
 import { markSpeed } from '@/data/dataMeter';
 import { scrubEvent } from '@/data/scrub';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 // S38 (dev only): JS start, for the cold start number in docs/data-use.md.
 const JS_STARTED_AT = Date.now();
@@ -81,13 +85,19 @@ function RootLayout() {
     IBMPlexMono_500Medium,
     Caveat_700Bold,
   });
+  // D-85: read the pupil's saved look before the splash hides, so the first screen is already in it.
+  const [appearanceReady, setAppearanceReady] = useState(false);
+  useEffect(() => {
+    void loadAppearance().finally(() => setAppearanceReady(true));
+  }, []);
+  const ready = (loaded || !!error) && appearanceReady;
 
   useEffect(() => {
-    if (loaded || error) {
+    if (ready) {
       SplashScreen.hideAsync();
       if (__DEV__) requestAnimationFrame(() => markSpeed('coldStart', Date.now() - JS_STARTED_AT));
     }
-  }, [loaded, error]);
+  }, [ready]);
 
   // S38 (dev only): from a navigation change to two frames later (the new screen painted).
   const navRef = useNavigationContainerRef();
@@ -113,7 +123,7 @@ function RootLayout() {
 
   // Hold the splash screen while the fonts load. If they fail, carry on with
   // the system font rather than trapping the pupil on a blank screen.
-  if (!loaded && !error) {
+  if (!ready) {
     return null;
   }
 
@@ -122,34 +132,48 @@ function RootLayout() {
       {/* BUG-1 (D-60 to D-62): the box sits above the keyboard; see Screen. */}
       <KeyboardProvider>
         <SafeAreaProvider>
-          {/* While locked, the app underneath is hidden from screen readers and covered. */}
-          <View
-            style={styles.fill}
-            importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
-            accessibilityElementsHidden={locked}
-          >
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.paper },
-              }}
-            />
-          </View>
-          {locked ? (
-            <View style={styles.cover}>
-              <PinLock />
-            </View>
-          ) : null}
+          <AppearanceProvider>
+            <AppShell locked={locked} />
+          </AppearanceProvider>
         </SafeAreaProvider>
       </KeyboardProvider>
     </QueryClientProvider>
   );
 }
 
-const styles = StyleSheet.create({
+/** Everything inside the look (D-85): the screens, the status bar, the PIN cover. */
+function AppShell({ locked }: { locked: boolean }) {
+  const look = useLook();
+  const styles = useStyles();
+  return (
+    <>
+      <StatusBar style={look.scheme === 'dark' ? 'light' : 'dark'} />
+      {/* While locked, the app underneath is hidden from screen readers and covered. */}
+      <View
+        style={styles.fill}
+        importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
+        accessibilityElementsHidden={locked}
+      >
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: look.c.bg },
+          }}
+        />
+      </View>
+      {locked ? (
+        <View style={styles.cover}>
+          <PinLock />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+const useStyles = makeStyles((look) => ({
   fill: { flex: 1 },
-  cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.paper },
-});
+  cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: look.c.bg },
+}));
 
 // S39: any screen that throws while drawing shows a calm message and "Try again" (runbook S39 item 2).
 export { ScreenError as ErrorBoundary } from '@/components/common/ScreenError';

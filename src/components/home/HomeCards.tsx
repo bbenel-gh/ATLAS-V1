@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { COPY } from '@/components/common/copy';
 import { MASTERY_COPY } from '@/components/common/masteryCopy';
-import { focusRing } from '@/components/common/focusRing';
+import { useFocusRing } from '@/components/common/focusRing';
 import { Body, Heading, Label } from '@/components/common/Text';
-import { borderWidth, colors, radius, spacing } from '@/components/common/theme';
+import { borderWidth, radius, spacing } from '@/components/common/theme';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 /**
  * Home cards (runbook S15). Rounded card, 1px line border, no shadow. The
@@ -20,6 +21,8 @@ function CardButton({
   accessibilityLabel: string;
   children: ReactNode;
 }) {
+  const styles = useStyles();
+  const focusRing = useFocusRing();
   const [focused, setFocused] = useState(false);
   return (
     <Pressable
@@ -41,6 +44,7 @@ function CardButton({
  * reader hears "2 of 5 parts done".
  */
 export function PartsLine({ parts, done }: { parts: number; done: number }) {
+  const styles = useStyles();
   if (parts === 0) return null;
   return (
     <View
@@ -74,6 +78,7 @@ export function TopicCard({
   mastered?: boolean;
   onPress: () => void;
 }) {
+  const styles = useStyles();
   const said = `${title}. ${mastered ? `${MASTERY_COPY.homeBadge}. ` : ''}${COPY.home.parts(parts)}. ${COPY.home.progress(done, parts)}`;
   return (
     <CardButton onPress={onPress} accessibilityLabel={said}>
@@ -106,20 +111,20 @@ export function NoteCard({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   card: {
     minHeight: 48,
-    backgroundColor: colors.card,
-    borderColor: colors.line,
+    backgroundColor: look.c.surface,
+    borderColor: look.c.line,
     borderWidth,
     borderRadius: radius.card,
     padding: spacing.lg,
     gap: spacing.sm,
   },
   pressed: { opacity: 0.85 },
-  mastered: { color: colors.teal },
+  mastered: { color: look.c.accent },
   line: { flexDirection: 'row', gap: spacing.xs, paddingTop: spacing.xs },
   bar: { flex: 1, height: 4, borderRadius: 2, maxWidth: 48 },
-  barDone: { backgroundColor: colors.teal },
-  barTodo: { backgroundColor: colors.line },
-});
+  barDone: { backgroundColor: look.c.accent },
+  barTodo: { backgroundColor: look.c.line },
+}));

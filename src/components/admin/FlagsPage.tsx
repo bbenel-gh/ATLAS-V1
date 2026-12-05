@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { CalmError } from '@/components/common/CalmError';
 import { LoadingCalm } from '@/components/common/LoadingCalm';
 import { PillButton } from '@/components/common/PillButton';
 import { Body, Heading, Label } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
-import { borderWidth, colors, fonts, radius, spacing } from '@/components/common/theme';
+import { borderWidth, fonts, radius, spacing } from '@/components/common/theme';
 import { decideFlag, fetchFlags, reviewTheory, type AdminFlag } from '@/data/adminFlags';
 import {
   arrangeFlags,
@@ -24,6 +24,7 @@ import {
 
 import { Chips } from './Chips';
 import { SmallButton } from './SmallButton';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 /** "Within a minute" (runbook S35 You check): the list refreshes every 30 seconds. */
 export const FLAGS_REFRESH_MS = 30_000;
@@ -50,6 +51,7 @@ const when = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)}`;
 
 /** Flags and borderline marks (runbook S35). Admin only: AdminPage checks the role. */
 export function FlagsPage() {
+  const styles = useStyles();
   const flags = useFlags();
   const [filter, setFilter] = useState<FlagFilter>({ kind: 'all', classId: null, segmentCode: null, state: 'open' });
 
@@ -102,6 +104,7 @@ export function FlagsPage() {
 }
 
 function Group({ title, rows, empty }: { title: string; rows: AdminFlag[]; empty: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.group}>
       <Heading size="heading">{title}</Heading>
@@ -111,6 +114,7 @@ function Group({ title, rows, empty }: { title: string; rows: AdminFlag[]; empty
 }
 
 function Line({ label, value }: { label: string; value: string | null | undefined }) {
+  const styles = useStyles();
   if (!value) return null;
   return (
     <View style={styles.line}>
@@ -121,6 +125,7 @@ function Line({ label, value }: { label: string; value: string | null | undefine
 }
 
 function FlagCard({ flag }: { flag: AdminFlag }) {
+  const styles = useStyles();
   const section = sectionOf(flag);
   const status = flagStatus(flag);
   const t = flag.pupil_text;
@@ -210,6 +215,7 @@ function CheckDetail({ flag }: { flag: AdminFlag }) {
 }
 
 function Decide({ flagId, section, decided }: { flagId: string; section: Section; decided: FlagAction | null }) {
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const [note, setNote] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -248,6 +254,7 @@ function Decide({ flagId, section, decided }: { flagId: string; section: Section
 }
 
 function TheoryReview({ flag }: { flag: AdminFlag }) {
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const th = flag.theory;
   const scheme = th?.scheme ?? [];
@@ -307,16 +314,16 @@ function TheoryReview({ flag }: { flag: AdminFlag }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   filters: { gap: spacing.sm },
   chipRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', alignItems: 'center' },
   box: { gap: spacing.md, padding: spacing.xl, borderWidth, borderRadius: radius.card },
-  safeguarding: { backgroundColor: colors.goldSoft, borderColor: colors.gold },
+  safeguarding: { backgroundColor: look.c.accentSoft, borderColor: look.c.accent },
   group: { gap: spacing.md },
-  card: { gap: spacing.sm, padding: spacing.lg, backgroundColor: colors.card, borderWidth, borderColor: colors.line, borderRadius: radius.card },
+  card: { gap: spacing.sm, padding: spacing.lg, backgroundColor: look.c.surface, borderWidth, borderColor: look.c.line, borderRadius: radius.card },
   cardHead: { gap: spacing.xs },
   strong: { fontFamily: fonts.bodySemiBold },
   line: { gap: spacing.xs },
   point: { gap: spacing.xs, paddingVertical: spacing.xs },
   decide: { gap: spacing.sm, marginTop: spacing.sm },
-});
+}));

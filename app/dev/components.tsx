@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/react-native';
 import { Redirect, useRouter } from 'expo-router';
 import { useState, type ComponentType, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { CalmError } from '@/components/common/CalmError';
 import { Card } from '@/components/common/Card';
@@ -10,11 +10,12 @@ import { PillButton } from '@/components/common/PillButton';
 import { Screen } from '@/components/common/Screen';
 import { Body, Heading, Label } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
-import { board, colors, fonts, spacing } from '@/components/common/theme';
+import { board, fonts, spacing } from '@/components/common/theme';
 import { useReducedMotion } from '@/components/common/useReducedMotion';
 import { FAKE_PREREQ, useDevFlags } from '@/data/devFlags';
 import { devMakeRecheckDue } from '@/data/recheck';
 import { checkSupabaseHealth, type HealthResult } from '@/data/health';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 /**
  * Dev-only gallery of every shared component. In a release build __DEV__ is
@@ -39,6 +40,7 @@ export default function DevComponentsRoute() {
 }
 
 function DevComponents() {
+  const styles = useStyles();
   const [text, setText] = useState('');
   const [presses, setPresses] = useState(0);
   const reduceMotion = useReducedMotion();
@@ -130,6 +132,7 @@ function DevComponents() {
  * re-check due now (atlas-dev only, through dev-recheck). Reopen the app.
  */
 function RecheckDue() {
+  const styles = useStyles();
   const [state, setState] = useState<'idle' | 'working' | 'done' | 'refused'>('idle');
   const run = async () => {
     setState('working');
@@ -147,6 +150,7 @@ function RecheckDue() {
 
 /** Calls the atlas-dev auth health endpoint. Shows the project ref to compare with the dashboard. */
 function HealthCheck() {
+  const styles = useStyles();
   const [state, setState] = useState<'idle' | 'checking' | HealthResult>('idle');
 
   const run = async () => {
@@ -173,6 +177,7 @@ function HealthCheck() {
  * In Sentry, the event should show `segment` but not `name` or `answer`.
  */
 function TestError() {
+  const styles = useStyles();
   const [sent, setSent] = useState<string | null>(null);
 
   const send = () => {
@@ -231,6 +236,7 @@ function BoardVideoTest() {
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
+  const styles = useStyles();
   return (
     <View style={styles.section}>
       <Label>{title}</Label>
@@ -239,12 +245,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   section: {
     gap: spacing.md,
     paddingTop: spacing.lg,
     borderTopWidth: 1,
-    borderTopColor: colors.line,
+    borderTopColor: look.c.line,
   },
   stack: { gap: spacing.sm },
   board: {
@@ -257,4 +263,4 @@ const styles = StyleSheet.create({
     lineHeight: 36,
     color: board.boardInk,
   },
-});
+}));

@@ -1,7 +1,7 @@
 import { useAudioPlayer } from 'expo-audio';
 import { router, useNavigation, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 
 import { Card } from '@/components/common/Card';
 import { EXAM_COPY } from '@/components/common/examCopy';
@@ -10,12 +10,13 @@ import { MarkingStatusCard } from '@/components/exam/MarkingStatusCard';
 import { PillButton } from '@/components/common/PillButton';
 import { Body, Heading, Label } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
-import { borderWidth, colors, fonts, radius, spacing } from '@/components/common/theme';
+import { borderWidth, fonts, radius, spacing } from '@/components/common/theme';
 import { ChoicePill } from '@/components/onboarding/ChoicePill';
 import { clearSavedExam, measureOffset, saveExam, type SavedExam } from '@/data/exam';
 import { queueExamAnswer, queueExamSubmit, submitPending, syncExam } from '@/data/examQueue';
 import { ANSWER_TEXT_MAX, reduceExam, sectionItems, unansweredCount, type ExamEvent, type ExamState } from '@/domain/examFlow';
 import { anchorClock, phoneToServer, remaining, serverNowFrom, shouldAutoSubmit, type ServerClock } from '@/domain/examTimer';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 // Our own sound (docs/sounds.md), under 2 seconds.
 const STOP_WORK = require('../../../assets/sounds/stop-work.wav') as number;
@@ -33,6 +34,7 @@ const mono = () => (typeof performance !== 'undefined' ? performance.now() : Dat
  * of any kind until it is handed in. Leaving asks first: the time keeps running.
  */
 export function ExamPaper({ exam, onDone }: { exam: SavedExam; onDone: () => void }) {
+  const styles = useStyles();
   const [state, send] = useReducer((s: ExamState, e: ExamEvent) => reduceExam(s, e, exam.items), exam.state);
   const player = useAudioPlayer(STOP_WORK);
   const navigation = useNavigation();
@@ -252,27 +254,27 @@ export function ExamPaper({ exam, onDone }: { exam: SavedExam; onDone: () => voi
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   stack: { gap: spacing.md },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   timerRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   // Calm: ink, never a colour change, never flashing.
-  timer: { fontFamily: fonts.label, fontSize: 22, color: colors.ink },
+  timer: { fontFamily: fonts.label, fontSize: 22, color: look.c.text },
   dots: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   dot: {
     minWidth: 32,
     height: 32,
     borderRadius: radius.pill,
     borderWidth,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
+    borderColor: look.c.line,
+    backgroundColor: look.c.surface,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.xs,
   },
   // Answered, not right or wrong: the same ink for every answered question.
-  dotDone: { borderColor: colors.inkSoft },
-  dotHere: { borderColor: colors.ink, borderWidth: 2 },
-  dotText: { fontFamily: fonts.label, fontSize: 13, color: colors.inkSoft },
-  dotTextDone: { color: colors.ink },
-});
+  dotDone: { borderColor: look.c.textSoft },
+  dotHere: { borderColor: look.c.text, borderWidth: 2 },
+  dotText: { fontFamily: fonts.label, fontSize: 13, color: look.c.textSoft },
+  dotTextDone: { color: look.c.text },
+}));

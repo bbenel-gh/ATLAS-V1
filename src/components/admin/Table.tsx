@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { borderWidth, colors, radius, spacing, typography } from '@/components/common/theme';
+import { borderWidth, radius, spacing, typography } from '@/components/common/theme';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 export type Column<T> = {
   key: string;
@@ -25,6 +26,7 @@ export function Table<T>({
   rowKey: (row: T) => string;
   empty: string;
 }) {
+  const styles = useStyles();
   return (
     <View style={styles.table} accessibilityRole="list">
       <View style={[styles.row, styles.head]}>
@@ -62,28 +64,28 @@ export function Table<T>({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   table: {
     borderWidth,
-    borderColor: colors.line,
+    borderColor: look.c.line,
     borderRadius: radius.card,
-    backgroundColor: colors.card,
+    backgroundColor: look.c.surface,
     overflow: 'hidden',
   },
   row: {
     flexDirection: 'row',
     borderTopWidth: borderWidth,
-    borderTopColor: colors.line,
+    borderTopColor: look.c.line,
     alignItems: 'center',
   },
-  head: { borderTopWidth: 0, backgroundColor: colors.paper },
+  head: { borderTopWidth: 0, backgroundColor: look.c.bg },
   cell: {
     flex: 1,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     gap: spacing.xs,
   },
-  headText: { color: colors.inkSoft, textTransform: 'uppercase' },
-  ink: { color: colors.ink },
-  muted: { color: colors.inkSoft },
-});
+  headText: { color: look.c.textSoft, textTransform: 'uppercase' },
+  ink: { color: look.c.text },
+  muted: { color: look.c.textSoft },
+}));

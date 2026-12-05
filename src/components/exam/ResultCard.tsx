@@ -1,10 +1,11 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Card } from '@/components/common/Card';
 import { PillButton } from '@/components/common/PillButton';
 import { Body, Label } from '@/components/common/Text';
-import { colors, spacing } from '@/components/common/theme';
+import { spacing } from '@/components/common/theme';
 import type { ResultCard as Card_ } from '@/domain/results';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 export const RESULT_CARD_COPY = {
   yourAnswer: 'Your answer',
@@ -19,6 +20,7 @@ export const RESULT_CARD_COPY = {
  * answer is in inkSoft and the good answer in teal: never red (CLAUDE.md Look).
  */
 export function ResultCard({ card, onWatch }: { card: Card_; onWatch: (segmentCode: string) => void }) {
+  const styles = useStyles();
   return (
     <Card>
       <View style={styles.stack}>
@@ -55,7 +57,7 @@ export function ResultCard({ card, onWatch }: { card: Card_; onWatch: (segmentCo
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   stack: { gap: spacing.md },
-  good: { color: colors.teal },
-});
+  good: { color: look.c.accent },
+}));

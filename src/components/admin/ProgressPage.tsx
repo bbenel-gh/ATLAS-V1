@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { CalmError } from '@/components/common/CalmError';
 import { LoadingCalm } from '@/components/common/LoadingCalm';
 import { PillButton } from '@/components/common/PillButton';
 import { Body, Heading, Label } from '@/components/common/Text';
-import { borderWidth, colors, radius, spacing } from '@/components/common/theme';
+import { borderWidth, radius, spacing } from '@/components/common/theme';
 import { fetchProgress, type PilotRow, type StallRow } from '@/data/adminProgress';
 import type { StaffRole } from '@/domain/adminAccess';
 import {
@@ -26,6 +26,7 @@ import {
 import { ADMIN_COPY } from './adminCopy';
 import { Chips } from './Chips';
 import { Table, type Column } from './Table';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 const C = ADMIN_COPY.progress;
 export const PROGRESS_REFRESH_MS = 60_000;
@@ -41,6 +42,7 @@ const classKey = (id: string | null) => id ?? NO_CLASS;
  * teachers do not read (D-73).
  */
 export function ProgressPage({ role }: { role: StaffRole }) {
+  const styles = useStyles();
   const q = useQuery({ queryKey: ['adminProgress'], queryFn: fetchProgress, refetchInterval: PROGRESS_REFRESH_MS });
   const [topicId, setTopicId] = useState<string | null>(null);
   const [classId, setClassId] = useState<string | null>(null);
@@ -132,6 +134,7 @@ const STALL_COLUMNS: Column<StallRow>[] = [
 ];
 
 function PilotBox({ pilot }: { pilot: PilotRow }) {
+  const styles = useStyles();
   return (
     <View style={styles.box} accessibilityRole="summary">
       <Heading size="heading">{C.pilotTitle}</Heading>
@@ -147,6 +150,7 @@ function PilotBox({ pilot }: { pilot: PilotRow }) {
 }
 
 function Measure({ label, value }: { label: string; value: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.measure}>
       <Label>{label}</Label>
@@ -170,10 +174,10 @@ function downloadCsv(rows: ProgressRow[], codes: string[], className: string) {
   URL.revokeObjectURL(href);
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   filters: { gap: spacing.sm },
   group: { gap: spacing.md },
   downloadRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', flexWrap: 'wrap' },
-  box: { gap: spacing.md, padding: spacing.xl, borderWidth, borderColor: colors.line, borderRadius: radius.card, backgroundColor: colors.card },
+  box: { gap: spacing.md, padding: spacing.xl, borderWidth, borderColor: look.c.line, borderRadius: radius.card, backgroundColor: look.c.surface },
   measure: { gap: spacing.xs },
-});
+}));

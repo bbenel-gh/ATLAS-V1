@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { PillButton } from '@/components/common/PillButton';
 import { Screen } from '@/components/common/Screen';
 import { Body, Heading } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
-import { borderWidth, colors, radius, spacing } from '@/components/common/theme';
+import { borderWidth, radius, spacing } from '@/components/common/theme';
 import { sendMagicLink, signOutStaff } from '@/data/admin';
 import { isStaffEmail } from '@/domain/adminAccess';
 
 import { ADMIN_COPY } from './adminCopy';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 const C = ADMIN_COPY.signIn;
 
@@ -78,6 +79,7 @@ export function NotStaff({ onSignedOut }: { onSignedOut: () => void }) {
 }
 
 export function Centre({ children }: { children: React.ReactNode }) {
+  const styles = useStyles();
   return (
     <Screen>
       <View style={styles.page}>
@@ -87,10 +89,10 @@ export function Centre({ children }: { children: React.ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   page: {
     flex: 1,
-    backgroundColor: colors.paper,
+    backgroundColor: look.c.bg,
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.xl,
@@ -100,9 +102,9 @@ const styles = StyleSheet.create({
     maxWidth: 440,
     gap: spacing.lg,
     padding: spacing.xxl,
-    backgroundColor: colors.card,
+    backgroundColor: look.c.surface,
     borderWidth,
-    borderColor: colors.line,
+    borderColor: look.c.line,
     borderRadius: radius.card,
   },
-});
+}));

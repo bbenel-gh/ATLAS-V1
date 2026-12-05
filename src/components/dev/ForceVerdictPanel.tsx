@@ -1,11 +1,12 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { PillButton } from '@/components/common/PillButton';
 import { Body, Label } from '@/components/common/Text';
-import { borderWidth, colors, radius, spacing } from '@/components/common/theme';
+import { borderWidth, radius, spacing } from '@/components/common/theme';
 import { ChoicePill } from '@/components/onboarding/ChoicePill';
 import { useDevFlags } from '@/data/devFlags';
 import { FORCE_KINDS, type ForceKind } from '@/domain/devForce';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 /** Searched for by `npm run check:stripped`: it must never be in a preview or production bundle. */
 export const DEV_FORCE_MARKER = 'atlas-dev-force-panel';
@@ -30,6 +31,7 @@ const LABELS: Record<ForceKind, string> = {
  * production bundles (`npm run check:stripped` proves it).
  */
 export function ForceVerdictPanel() {
+  const styles = useStyles();
   const armed = useDevFlags((s) => s.forceNext);
   const setForceNext = useDevFlags((s) => s.setForceNext);
   if (!__DEV__) return null;
@@ -47,14 +49,14 @@ export function ForceVerdictPanel() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   panel: {
     gap: spacing.sm,
     padding: spacing.md,
     borderWidth,
-    borderColor: colors.line,
+    borderColor: look.c.line,
     borderStyle: 'dashed',
     borderRadius: radius.card,
   },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-});
+}));

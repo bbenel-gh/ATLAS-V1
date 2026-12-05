@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, Text } from 'react-native';
 
-import { focusRing } from '@/components/common/focusRing';
-import { borderWidth, colors, radius, spacing, typography } from '@/components/common/theme';
+import { useFocusRing } from '@/components/common/focusRing';
+import { borderWidth, radius, spacing, typography } from '@/components/common/theme';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 /**
  * A compact pill for table rows on a laptop. Same look as the secondary
@@ -19,6 +20,8 @@ export function SmallButton({
   disabled?: boolean;
   accessibilityLabel?: string;
 }) {
+  const styles = useStyles();
+  const focusRing = useFocusRing();
   const [focused, setFocused] = useState(false);
   return (
     <Pressable
@@ -41,7 +44,7 @@ export function SmallButton({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   base: {
     alignSelf: 'flex-start',
     minHeight: 32,
@@ -49,11 +52,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,
     borderWidth,
-    borderColor: colors.line,
-    backgroundColor: colors.card,
+    borderColor: look.c.line,
+    backgroundColor: look.c.surface,
     justifyContent: 'center',
   },
-  pressed: { backgroundColor: colors.tealSoft },
+  pressed: { backgroundColor: look.c.accentSoft },
   disabled: { opacity: 0.5 },
-  text: { color: colors.ink },
-});
+  text: { color: look.c.text },
+}));

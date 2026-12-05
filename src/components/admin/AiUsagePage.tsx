@@ -1,18 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { CalmError } from '@/components/common/CalmError';
 import { LoadingCalm } from '@/components/common/LoadingCalm';
 import { PillButton } from '@/components/common/PillButton';
 import { Body, Heading } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
-import { borderWidth, colors, radius, spacing } from '@/components/common/theme';
+import { borderWidth, radius, spacing } from '@/components/common/theme';
 import { fetchAiUsage, saveGlobalCap, saveHandwritingEnabled } from '@/data/adminAiUsage';
 import { callsToday, parseGlobalCap, todayLine, usageLines, type UsageLine } from '@/domain/aiUsage';
 
 import { ADMIN_COPY } from './adminCopy';
 import { Table, type Column } from './Table';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 const C = ADMIN_COPY.aiUsage;
 export const AI_USAGE_REFRESH_MS = 60_000;
@@ -51,6 +52,7 @@ export function AiUsagePage() {
 
 /** S40 (D-78): the photo of handwriting switch. Off until the B12 check passes. */
 function HandwritingBox({ on }: { on: boolean }) {
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const [message, setMessage] = useState<string | null>(null);
   const flip = useMutation({
@@ -75,6 +77,7 @@ function HandwritingBox({ on }: { on: boolean }) {
 }
 
 function CapBox({ calls, cap }: { calls: number; cap: number }) {
+  const styles = useStyles();
   const queryClient = useQueryClient();
   const [text, setText] = useState(String(cap));
   const [message, setMessage] = useState<string | null>(null);
@@ -120,15 +123,15 @@ function CapBox({ calls, cap }: { calls: number; cap: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   box: {
     gap: spacing.md,
     padding: spacing.xl,
-    backgroundColor: colors.card,
+    backgroundColor: look.c.surface,
     borderWidth,
-    borderColor: colors.line,
+    borderColor: look.c.line,
     borderRadius: radius.card,
     maxWidth: 640,
   },
   actions: { flexDirection: 'row', gap: spacing.md, flexWrap: 'wrap' },
-});
+}));

@@ -1,13 +1,15 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { COPY } from '@/components/common/copy';
-import { colors, spacing } from '@/components/common/theme';
+import { spacing } from '@/components/common/theme';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 /**
  * The quiet progress line for onboarding (runbook S14): 4 small dots, no
  * numbers and no percentage on screen. A screen reader hears "Step 2 of 4".
  */
 export function ProgressDots({ current }: { current: number }) {
+  const styles = useStyles();
   return (
     <View
       style={styles.row}
@@ -23,9 +25,9 @@ export function ProgressDots({ current }: { current: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   row: { flexDirection: 'row', gap: spacing.sm, alignSelf: 'center', paddingVertical: spacing.sm },
   dot: { width: 8, height: 8, borderRadius: 4 },
-  done: { backgroundColor: colors.ink },
-  todo: { backgroundColor: colors.line },
-});
+  done: { backgroundColor: look.c.text },
+  todo: { backgroundColor: look.c.line },
+}));

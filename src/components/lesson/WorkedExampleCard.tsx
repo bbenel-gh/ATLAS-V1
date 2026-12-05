@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Image, StyleSheet } from 'react-native';
+import { Image } from 'react-native';
 
 import { Card } from '@/components/common/Card';
 import { COPY } from '@/components/common/copy';
 import { Body } from '@/components/common/Text';
-import { colors, radius } from '@/components/common/theme';
+import { radius } from '@/components/common/theme';
 import type { WorkedExample } from '@/data/segmentContent';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 /**
  * The worked-example card (runbook S23 item 3, FR-20): shown instead of a
@@ -16,6 +17,7 @@ import type { WorkedExample } from '@/data/segmentContent';
  * D-82: the photo loads live from its link; nothing is saved to the phone.
  */
 export function WorkedExampleCard({ example }: { example: WorkedExample | null }) {
+  const styles = useStyles();
   const [photoFailed, setPhotoFailed] = useState(false);
   const photo = photoFailed ? null : (example?.photoUrl ?? null);
   return (
@@ -35,6 +37,6 @@ export function WorkedExampleCard({ example }: { example: WorkedExample | null }
   );
 }
 
-const styles = StyleSheet.create({
-  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.card, backgroundColor: colors.paper },
-});
+const useStyles = makeStyles((look) => ({
+  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: radius.card, backgroundColor: look.c.bg },
+}));

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { DevSignOut } from '@/components/auth/DevSignOut';
 import { CalmError } from '@/components/common/CalmError';
@@ -9,7 +9,7 @@ import { LoadingCalm } from '@/components/common/LoadingCalm';
 import { PillButton } from '@/components/common/PillButton';
 import { Screen } from '@/components/common/Screen';
 import { Body, Heading, Label } from '@/components/common/Text';
-import { borderWidth, colors, radius, spacing } from '@/components/common/theme';
+import { borderWidth, radius, spacing } from '@/components/common/theme';
 import { NoteCard, TopicCard } from '@/components/home/HomeCards';
 import { NudgeSheet, type Nudge } from '@/components/home/NudgeSheet';
 import { ChoicePill } from '@/components/onboarding/ChoicePill';
@@ -18,6 +18,7 @@ import { useHome } from '@/data/home';
 import { fetchRecheckItems, recheckFinished, snoozedUntil } from '@/data/recheck';
 import { buildHome, decideOpen, withFakePrerequisite, type HomeInput, type RecommendedItem } from '@/domain/home';
 import { shouldPromptRecheck } from '@/domain/mastery';
+import { makeStyles } from '@/components/common/useThemedStyles';
 
 /**
  * Home (runbook S15, specs/framework.md stage 2, FR-8, FR-9).
@@ -45,6 +46,7 @@ export default function Home() {
 }
 
 function HomeView({ input: serverInput }: { input: HomeInput }) {
+  const styles = useStyles();
   const router = useRouter();
   const fakePrerequisite = useDevFlags((s) => s.fakePrerequisite);
   // S33: a re-check finished on this phone is not asked again while its answers wait to be sent.
@@ -218,7 +220,7 @@ function RecommendedCard({
   }
 }
 
-const styles = StyleSheet.create({
+const useStyles = makeStyles((look) => ({
   section: { gap: spacing.md },
   subjects: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   soon: {
@@ -227,10 +229,10 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,
     borderWidth,
-    borderColor: colors.line,
+    borderColor: look.c.line,
     borderStyle: 'dashed',
     alignItems: 'center',
     justifyContent: 'center',
   },
   dev: { gap: spacing.sm, paddingTop: spacing.xl },
-});
+}));
