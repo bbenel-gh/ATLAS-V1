@@ -30,5 +30,5 @@ export function ScreenError({ error, retry }: ErrorBoundaryProps) {
 }
 
 const useStyles = makeStyles((look) => ({
-  wrap: { flex: 1, justifyContent: 'center', gap: spacing.md, padding: spacing.xl, backgroundColor: look.c.bg },
+  wrap: { flex: 1, justifyContent: 'center', gap: spacing.md, padding: spacing.xl, backgroundColor: look.ground },
 }));

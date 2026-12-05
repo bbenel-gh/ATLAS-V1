@@ -23,7 +23,7 @@ describe.each(ALL)('$palette + $style (blur $blur)', ({ palette, style, blur }) 
   const c = look.c;
 
   /** Every opaque colour that can sit behind a card on this look. */
-  const behind = [c.bg, ...look.backdrop.glows.map((g) => composite(g.colour, c.bg))];
+  const behind = [look.ground, ...look.backdrop.glows.map((g) => composite(g.colour, look.ground))];
 
   /** The colour a card actually shows, over each thing behind it. */
   const cardFaces = behind.map((b) => composite(look.card.backgroundColor, b));

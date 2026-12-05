@@ -13,7 +13,7 @@ export default function LessonsLayout() {
   const look = useLook();
   return (
     <PupilGuard area="lessons">
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: look.c.bg } }} />
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: look.ground } }} />
     </PupilGuard>
   );
 }

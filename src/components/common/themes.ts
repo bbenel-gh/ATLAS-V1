@@ -81,6 +81,8 @@ export type Look = {
   style: StyleId;
   scheme: 'dark' | 'light';
   c: Colours;
+  /** The screen's background. The palette's bg, except Soft in Night, which sits on the lighter surface navy so both of its shadows can show. */
+  ground: string;
   radius: { card: number; control: number; pill: number };
   card: Surface;
   primaryButton: Surface;
@@ -148,41 +150,41 @@ function glows(p: Palette, strength: number): Glow[] {
     ? [
         {
           colour: withAlpha(c.primary, 0.55 * strength),
-          size: 1.1,
-          x: 0.05,
-          y: 0.08,
+          size: 1.0,
+          x: 0.18,
+          y: 0.14,
         },
         {
           colour: withAlpha(c.accent, 0.4 * strength),
           size: 0.9,
-          x: 0.95,
-          y: 0.42,
+          x: 0.82,
+          y: 0.45,
         },
         {
           colour: withAlpha(c.primary, 0.35 * strength),
           size: 1.0,
-          x: 0.2,
-          y: 0.95,
+          x: 0.3,
+          y: 0.82,
         },
       ]
     : [
         {
           colour: withAlpha(c.accentSoft, Math.min(1, 0.95 * strength)),
-          size: 1.1,
-          x: 0.05,
-          y: 0.08,
+          size: 1.0,
+          x: 0.18,
+          y: 0.14,
         },
         {
           colour: withAlpha(c.noticeSoft, Math.min(1, 0.9 * strength)),
           size: 0.9,
-          x: 0.95,
-          y: 0.42,
+          x: 0.82,
+          y: 0.45,
         },
         {
           colour: withAlpha(c.accent, 0.12 * strength),
           size: 1.0,
-          x: 0.2,
-          y: 0.95,
+          x: 0.3,
+          y: 0.82,
         },
       ];
 }
@@ -233,12 +235,13 @@ function glass(p: Palette, blur: boolean): Partial<Look> {
 function liquid(p: Palette, blur: boolean): Partial<Look> {
   const { c } = p;
   const dark = p.scheme === 'dark';
-  const edge = withAlpha(WHITE, dark ? 0.45 : 0.9);
+  // Clearer than Glass: a thinner fill, a bright 1.5px rim and a strong light sweep.
+  const edge = withAlpha(WHITE, dark ? 0.62 : 0.95);
   const fill = (alpha: number) => withAlpha(c.surface, alpha);
   return {
     radius: { card: 28, control: PILL, pill: PILL },
     card: {
-      backgroundColor: fill(blur ? 0.5 : 0.76),
+      backgroundColor: fill(blur ? 0.46 : 0.66),
       borderColor: edge,
       borderWidth: 1.5,
       borderRadius: 28,
@@ -270,23 +273,27 @@ function liquid(p: Palette, blur: boolean): Partial<Look> {
     track: { empty: withAlpha(c.text, 0.18), fill: c.accent },
     backdrop: { glows: glows(p, 1.25) },
     blur: blur ? { intensity: 60, tint: dark ? 'dark' : 'light' } : null,
-    sheen: `linear-gradient(160deg, ${withAlpha(WHITE, dark ? 0.14 : 0.6)} 0%, ${withAlpha(WHITE, 0)} 38%)`,
+    sheen: `linear-gradient(160deg, ${withAlpha(WHITE, dark ? 0.26 : 0.7)} 0%, ${withAlpha(WHITE, 0)} 34%, ${withAlpha(WHITE, 0)} 72%, ${withAlpha(WHITE, dark ? 0.1 : 0.35)} 100%)`,
   };
 }
 
 function soft(p: Palette): Partial<Look> {
   const { c } = p;
   const dark = p.scheme === 'dark';
-  const light = dark ? withAlpha(WHITE, 0.07) : withAlpha(WHITE, 0.95);
-  const shade = dark ? withAlpha(BLACK, 0.5) : withAlpha(c.notice, 0.22);
-  const raised = `-6px -6px 14px ${light}, 6px 6px 16px ${shade}`;
+  // Neumorphism needs a mid-tone ground: Night's soft cards sit on the surface navy, so the
+  // light edge can show above and the shadow below.
+  const ground = dark ? c.surface : c.bg;
+  const light = dark ? withAlpha(WHITE, 0.12) : withAlpha(WHITE, 0.95);
+  const shade = dark ? withAlpha(BLACK, 0.55) : withAlpha(c.notice, 0.22);
+  const raised = `-7px -7px 16px ${light}, 7px 7px 18px ${shade}`;
   const raisedSmall = `-3px -3px 8px ${light}, 3px 3px 9px ${shade}`;
   const pressed = `inset 3px 3px 7px ${shade}, inset -3px -3px 7px ${light}`;
   return {
     radius: { card: 24, control: PILL, pill: PILL },
+    ground,
     card: {
-      backgroundColor: c.bg,
-      borderColor: c.bg,
+      backgroundColor: ground,
+      borderColor: ground,
       borderWidth: 0,
       borderRadius: 24,
       boxShadow: raised,
@@ -299,15 +306,15 @@ function soft(p: Palette): Partial<Look> {
       boxShadow: raisedSmall,
     },
     secondaryButton: {
-      backgroundColor: c.bg,
-      borderColor: c.bg,
+      backgroundColor: ground,
+      borderColor: ground,
       borderWidth: 0,
       borderRadius: PILL,
       boxShadow: raisedSmall,
     },
     input: {
-      backgroundColor: c.bg,
-      borderColor: c.bg,
+      backgroundColor: ground,
+      borderColor: ground,
       borderWidth: 0,
       borderRadius: 18,
       boxShadow: pressed,
@@ -330,12 +337,13 @@ function soft(p: Palette): Partial<Look> {
 function clay(p: Palette): Partial<Look> {
   const { c } = p;
   const dark = p.scheme === 'dark';
-  const drop = dark ? withAlpha(BLACK, 0.4) : withAlpha(c.notice, 0.22);
-  const innerShade = dark ? withAlpha(BLACK, 0.22) : withAlpha(c.notice, 0.12);
-  const innerLight = dark ? withAlpha(WHITE, 0.12) : withAlpha(WHITE, 0.95);
-  const puffy = `0px 12px 24px ${drop}, inset -5px -7px 12px ${innerShade}, inset 5px 5px 10px ${innerLight}`;
-  const button = (fill: string) =>
-    `0px 8px 16px ${withAlpha(fill, 0.35)}, inset 0px -4px 0px ${withAlpha(BLACK, 0.22)}, inset 0px 3px 6px ${withAlpha(WHITE, 0.3)}`;
+  // Puffy, not heavy: a soft drop, a lit top-left inside and a gentle shade bottom-right inside.
+  const drop = dark ? withAlpha(BLACK, 0.26) : withAlpha(c.notice, 0.18);
+  const innerShade = dark ? withAlpha(BLACK, 0.18) : withAlpha(c.notice, 0.1);
+  const innerLight = dark ? withAlpha(WHITE, 0.2) : withAlpha(WHITE, 0.95);
+  const puffy = `0px 10px 20px ${drop}, inset -6px -8px 14px ${innerShade}, inset 6px 6px 12px ${innerLight}`;
+  const button = () =>
+    `0px 6px 12px ${withAlpha(BLACK, dark ? 0.25 : 0.16)}, inset 0px -3px 6px ${withAlpha(BLACK, 0.2)}, inset 0px 3px 6px ${withAlpha(WHITE, 0.35)}`;
   return {
     radius: { card: 28, control: PILL, pill: PILL },
     card: {
@@ -350,7 +358,7 @@ function clay(p: Palette): Partial<Look> {
       borderColor: c.primary,
       borderWidth: 0,
       borderRadius: PILL,
-      boxShadow: button(c.primary),
+      boxShadow: button(),
     },
     secondaryButton: {
       backgroundColor: c.surface,
@@ -406,6 +414,7 @@ export function buildLook(paletteId: PaletteId, style: StyleId, { blur }: { blur
     style,
     scheme: p.scheme,
     c: p.c,
+    ground: p.c.bg,
     scrim: p.scheme === 'dark' ? withAlpha(BLACK, 0.6) : withAlpha(p.c.text, 0.4),
     blur: null,
     sheen: null,

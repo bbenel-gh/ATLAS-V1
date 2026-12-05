@@ -160,7 +160,7 @@ function AppShell({ locked }: { locked: boolean }) {
         <Stack
           screenOptions={{
             headerShown: false,
-            contentStyle: { backgroundColor: look.c.bg },
+            contentStyle: { backgroundColor: look.ground },
           }}
         />
       </View>
@@ -175,7 +175,7 @@ function AppShell({ locked }: { locked: boolean }) {
 
 const useStyles = makeStyles((look) => ({
   fill: { flex: 1 },
-  cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: look.c.bg },
+  cover: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: look.ground },
 }));
 
 // S39: any screen that throws while drawing shows a calm message and "Try again" (runbook S39 item 2).

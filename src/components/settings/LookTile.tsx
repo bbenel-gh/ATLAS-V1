@@ -60,7 +60,7 @@ function Miniature() {
 const useMiniStyles = makeStyles((look) => ({
   frame: {
     height: PREVIEW_HEIGHT,
-    backgroundColor: look.c.bg,
+    backgroundColor: look.ground,
     borderRadius: 14,
     overflow: 'hidden',
     padding: spacing.md,

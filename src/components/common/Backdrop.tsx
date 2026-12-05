@@ -53,7 +53,7 @@ export function Backdrop({ children }: { children: ReactNode }) {
   const androidBlur = Platform.OS === 'android' && look.blur !== null;
 
   return (
-    <View style={[styles.fill, { backgroundColor: look.c.bg }]}>
+    <View style={[styles.fill, { backgroundColor: look.ground }]}>
       {glows.length > 0 ? (
         androidBlur ? (
           <BlurTargetView ref={target} style={styles.glows} pointerEvents="none">
