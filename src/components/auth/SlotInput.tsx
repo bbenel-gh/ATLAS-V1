@@ -2,7 +2,7 @@ import { forwardRef, useImperativeHandle, useRef, useState, type ComponentRef } 
 import { Platform, Pressable, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 
 import { useFocusRing } from '@/components/common/focusRing';
-import { borderWidth, fonts, radius, spacing } from '@/components/common/theme';
+import { fonts, spacing } from '@/components/common/theme';
 import { makeStyles } from '@/components/common/useThemedStyles';
 
 type Props = {
@@ -94,14 +94,12 @@ const useStyles = makeStyles((look) => ({
   box: {
     width: 48,
     height: 60,
-    borderRadius: radius.card / 2,
-    borderWidth,
-    borderColor: look.c.line,
-    backgroundColor: look.c.surface,
+    ...look.input,
+    borderRadius: Math.min(look.input.borderRadius, 14),
     alignItems: 'center',
     justifyContent: 'center',
   },
-  boxActive: { borderColor: look.c.accent },
+  boxActive: { borderColor: look.c.accent, borderWidth: 2 },
   char: {
     fontFamily: fonts.label,
     fontSize: 28,

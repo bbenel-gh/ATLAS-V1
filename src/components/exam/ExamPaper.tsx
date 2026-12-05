@@ -10,7 +10,7 @@ import { MarkingStatusCard } from '@/components/exam/MarkingStatusCard';
 import { PillButton } from '@/components/common/PillButton';
 import { Body, Heading, Label } from '@/components/common/Text';
 import { TextField } from '@/components/common/TextField';
-import { borderWidth, fonts, radius, spacing } from '@/components/common/theme';
+import { fonts, radius, spacing } from '@/components/common/theme';
 import { ChoicePill } from '@/components/onboarding/ChoicePill';
 import { clearSavedExam, measureOffset, saveExam, type SavedExam } from '@/data/exam';
 import { queueExamAnswer, queueExamSubmit, submitPending, syncExam } from '@/data/examQueue';
@@ -264,10 +264,10 @@ const useStyles = makeStyles((look) => ({
   dot: {
     minWidth: 32,
     height: 32,
+    ...look.secondaryButton,
     borderRadius: radius.pill,
-    borderWidth,
+    borderWidth: Math.max(1, look.secondaryButton.borderWidth),
     borderColor: look.c.line,
-    backgroundColor: look.c.surface,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.xs,

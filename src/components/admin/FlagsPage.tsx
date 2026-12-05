@@ -318,7 +318,8 @@ const useStyles = makeStyles((look) => ({
   filters: { gap: spacing.sm },
   chipRow: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap', alignItems: 'center' },
   box: { gap: spacing.md, padding: spacing.xl, borderWidth, borderRadius: radius.card },
-  safeguarding: { backgroundColor: look.c.accentSoft, borderColor: look.c.accent },
+  // Needs a teacher's eye: the notice colour, never a warning red.
+  safeguarding: { backgroundColor: look.c.noticeSoft, borderColor: look.c.notice },
   group: { gap: spacing.md },
   card: { gap: spacing.sm, padding: spacing.lg, backgroundColor: look.c.surface, borderWidth, borderColor: look.c.line, borderRadius: radius.card },
   cardHead: { gap: spacing.xs },

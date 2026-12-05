@@ -152,6 +152,6 @@ const useStyles = makeStyles((look) => ({
   itemPressed: { backgroundColor: look.c.bg },
   itemText: { color: look.c.text },
   who: { gap: spacing.sm },
-  link: { color: look.c.accent, textDecorationLine: 'underline' },
+  link: { color: look.c.accentText, textDecorationLine: 'underline' },
   main: { flex: 1 },
 }));

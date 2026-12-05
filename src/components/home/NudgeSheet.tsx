@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { COPY } from '@/components/common/copy';
 import { PillButton } from '@/components/common/PillButton';
 import { Body, Heading } from '@/components/common/Text';
-import { borderWidth, radius, spacing } from '@/components/common/theme';
+import { spacing } from '@/components/common/theme';
 import { makeStyles } from '@/components/common/useThemedStyles';
 
 export type Nudge = {
@@ -52,15 +52,16 @@ export function NudgeSheet({
 }
 
 const useStyles = makeStyles((look) => ({
-  // A soft ink veil from the palette, not black.
-  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: look.c.text, opacity: 0.25 },
+  // A soft veil from the palette (look.scrim), never a warning colour.
+  backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: look.scrim },
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
-    backgroundColor: look.c.bg,
-    borderColor: look.c.line,
-    borderWidth,
-    borderTopLeftRadius: radius.card,
-    borderTopRightRadius: radius.card,
+    ...look.card,
+    // Opaque even in Glass, so the sheet reads clearly over the veil.
+    backgroundColor: look.c.surface,
+    borderRadius: 0,
+    borderTopLeftRadius: look.card.borderRadius,
+    borderTopRightRadius: look.card.borderRadius,
     padding: spacing.xl,
     gap: spacing.lg,
   },
